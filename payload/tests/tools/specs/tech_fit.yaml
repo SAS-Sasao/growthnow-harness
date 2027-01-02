@@ -28,16 +28,16 @@ table:
     pg: {name: PgHost, names: [PgHost], checks: [DB, 言語], docs: "https://example.com/pg"}
     cloud: {name: Cloud, names: [Cloud], members: [fn, box]}
   rows:
-    - {tech: java, on: fn, state: 使える, versions: {"21": 2029-06-30, "17": 2027-06-30, "11": 2026-12-31}, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: java, on: box, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: java, on: edge, state: 条件つき, beta: true, condition: コンテナで出す, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: node, on: fn, state: 使える, versions: {"3.10": null, "3.1": null, "24": null}, others: 使えない, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: node, on: edge, state: 使える, checked: 2026-10-04, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: node, on: box, state: 使える, checked: 2026-10-03, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: next, on: edge, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: go, on: edge, state: 使えない, condition: 動かす仕組みが無い, checked: 2026-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: postgresql, on: pg, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
-    - {tech: mysql, on: pg, state: 使えない, condition: PostgreSQL だけ, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: java, at: fn, state: 使える, versions: {"21": 2029-06-30, "17": 2027-06-30, "11": 2026-12-31}, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: java, at: box, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: java, at: edge, state: 条件つき, beta: true, condition: コンテナで出す, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: node, at: fn, state: 使える, versions: {"3.10": null, "3.1": null, "24": null}, others: 使えない, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: node, at: edge, state: 使える, checked: 2026-10-04, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: node, at: box, state: 使える, checked: 2026-10-03, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: next, at: edge, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: go, at: edge, state: 使えない, condition: 動かす仕組みが無い, checked: 2026-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: postgresql, at: pg, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: mysql, at: pg, state: 使えない, condition: PostgreSQL だけ, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
 items:
   # ---- 1 つの組の結果
   - {id: TF-UT-01, what: 表にあり版も期限も合えば使える, judge: [java, "21", fn], state: 使える}
@@ -80,13 +80,13 @@ items:
     says: "fit:"
   - id: TF-UT-52
     what: 決定の記録があれば通す
-    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: mysql, on: pg, decision: DC-007}]}}, {id: TS-02, layer: x, choice: PgHost}]
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: mysql, at: pg, decision: DC-007}]}}, {id: TS-02, layer: x, choice: PgHost}]
     decisions: [DC-007]
     expect: [mysql 8 @ pg = 使えない]
     stops: 0
   - id: TF-UT-53
     what: 決定の記録に無い番号では通さない
-    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: mysql, on: pg, decision: DC-008}]}}, {id: TS-02, layer: x, choice: PgHost}]
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: mysql, at: pg, decision: DC-008}]}}, {id: TS-02, layer: x, choice: PgHost}]
     decisions: [DC-007]
     expect: [mysql 8 @ pg = 使えない]
     stops: 1
@@ -103,8 +103,8 @@ items:
     expect: [postgresql 17 @ pg = 使える]
     stops: 0
   - id: TF-UT-56
-    what: fit の on で、置く場所を絞る
-    rows: [{id: TS-01, layer: 画面, choice: Node.js 24, fit: {tech: [node], on: [edge]}}, {id: TS-02, layer: 裏側, choice: Java 21, fit: {tech: [java], on: [fn]}}, {id: TS-03, layer: x, choice: 2 か所, fit: {place: [edge, fn]}}]
+    what: fit の at で、置く場所を絞る
+    rows: [{id: TS-01, layer: 画面, choice: Node.js 24, fit: {tech: [node], at: [edge]}}, {id: TS-02, layer: 裏側, choice: Java 21, fit: {tech: [java], at: [fn]}}, {id: TS-03, layer: x, choice: 2 か所, fit: {place: [edge, fn]}}]
     expect: [node 24 @ edge = 使える, java 21 @ fn = 使える]
   - id: TF-UT-57
     what: 表に無い名前の行を、黙って落とさない
@@ -125,7 +125,7 @@ items:
     expect: [java 21 @ fn = 使える]
   - id: TF-UT-61
     what: fit の書き間違いは誤りとして出す
-    rows: [{id: TS-01, layer: 言語, choice: Java 21, fit: {tech: [jaba], on: [fnn], plase: [fn]}}]
+    rows: [{id: TS-01, layer: 言語, choice: Java 21, fit: {tech: [jaba], at: [fnn], plase: [fn]}}]
     expect: []
     problems: [jaba, fnn, plase]
   - id: TF-UT-62
@@ -142,12 +142,12 @@ items:
     rows: [{id: TS-01, layer: RDB, choice: PostgreSQL 17, rejected: ["MySQL: 理由"], candidates: [MySQL]}, {id: TS-02, layer: x, choice: PgHost}]
     expect: [postgresql 17 @ pg = 使える]
   - id: TF-UT-65
-    what: on に動かす場所だけを書いても、つなぐ DB の照らしを落とさない
-    rows: [{id: TS-01, layer: 裏側, choice: Java 21, fit: {tech: [java], on: [fn]}}, {id: TS-02, layer: x, choice: Cloud Box と PgHost}]
+    what: at に動かす場所だけを書いても、つなぐ DB の照らしを落とさない
+    rows: [{id: TS-01, layer: 裏側, choice: Java 21, fit: {tech: [java], at: [fn]}}, {id: TS-02, layer: x, choice: Cloud Box と PgHost}]
     expect: [java 21 @ fn = 使える, java 21 @ pg = 未確認]
   - id: TF-UT-66
     what: 決定で通すのは、書いた組だけ
-    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: go, on: edge, decision: DC-007}]}}, {id: TS-02, layer: x, choice: PgHost}]
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: go, at: edge, decision: DC-007}]}}, {id: TS-02, layer: x, choice: PgHost}]
     decisions: [DC-007]
     expect: [mysql 8 @ pg = 使えない]
     stops: 1
@@ -158,7 +158,7 @@ items:
   - {id: TF-UT-83, what: ベータなのに使える, broken: {rows.0.beta: true}, says: ベータ}
   - {id: TF-UT-84, what: 条件の無い条件つき, broken: {rows.2.condition: null}, says: condition}
   - {id: TF-UT-85, what: 無い技術, broken: {rows.0.tech: jaba}, says: jaba}
-  - {id: TF-UT-86, what: 同じ組が 2 行, broken: {rows.1.on: fn}, says: 2 行}
+  - {id: TF-UT-86, what: 同じ組が 2 行, broken: {rows.1.at: fn}, says: 2 行}
   - {id: TF-UT-87, what: 引用符の無い版, broken: {rows.0.versions: {3.1: null}}, says: 引用符}
   - {id: TF-UT-88, what: 知らない欄, broken: {rows.0.sorce: x}, says: sorce}
   - {id: TF-UT-89, what: 決まった語でない結果, broken: {rows.0.state: OK}, says: state}

@@ -98,7 +98,7 @@ def test_TF_UT_100_適合の試しに通っていない部品は_使えると数
 def test_TF_UT_101_総当たりで_使えるは根拠のある新しい行からだけ出る():
     """技術 × 置き場所 × 版 × 日の全部で、表の生の行から別に求めた上限を超えない。"""
     for data, days in ((SPEC["table"], (0, 60, 200, 900)), (real().data, (0, 60, 200, 900))):
-        rows = {(r["tech"], r["on"]): r for r in data["rows"]}
+        rows = {(r["tech"], r["at"]): r for r in data["rows"]}
         base = max(r["checked"] for r in data["rows"])
         seen = 0
         for d in days:
@@ -154,7 +154,7 @@ def test_TF_UT_103_行は_どれも結果か読めない名前のどちらかに
 def test_TF_UT_104_本物の表は誤りが無く_言語と置き場所の全部の組に行がある():
     t = real()
     langs = ("java", "dotnet", "python", "node", "go")
-    have = {(r["tech"], r["on"]) for r in t.data["rows"]}
+    have = {(r["tech"], r["at"]) for r in t.data["rows"]}
     need = set(itertools.product(langs, ("local", "aws-lambda", "aws-ecs", "vercel", "neon")))
     assert not need - have
     assert len(t.data["rows"]) >= 30
@@ -210,7 +210,7 @@ def test_TF_UT_113_案件が確かめた行を足せる_形の誤りは止める
     rows = {"items": [{"id": "TS-01", "layer": "言語", "choice": "Ruby 4.0"}, {"id": "TS-02", "layer": "x", "choice": "AWS Lambda"}]}
     put(tmp_path, STACK, rows)
     assert "未確認" in run(tmp_path, "check").stdout
-    own = {"rows": [{"tech": "ruby", "on": "aws-lambda", "state": "使える", "versions": {"4.0": datetime.date(2029, 3, 31)}, "checked": datetime.date(2027, 1, 2),
+    own = {"rows": [{"tech": "ruby", "at": "aws-lambda", "state": "使える", "versions": {"4.0": datetime.date(2029, 3, 31)}, "checked": datetime.date(2027, 1, 2),
                      "evidence": [{"url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md", "quote": "Ruby 4.0"}]}]}
     put(tmp_path, "docs/00-project/tech-fit.yaml", own)
     p = run(tmp_path, "check")
@@ -224,10 +224,10 @@ def test_TF_UT_113_案件が確かめた行を足せる_形の誤りは止める
 def test_TF_UT_114_頁の見直しは_消えた引用と変わった日付を出し_表を書き換えない():
     t = table()
     t.data["rows"] = [
-        {"tech": "java", "on": "fn", "evidence": [{"url": "https://e/1", "quote": "Runs  **Java** 21", "page": datetime.date(2026, 12, 1)}]},
-        {"tech": "java", "on": "box", "evidence": [{"url": "https://e/2", "quote": "gone"}]},
-        {"tech": "node", "on": "fn", "evidence": [{"url": "https://e/3", "quote": "x"}]},
-        {"tech": "node", "on": "box", "evidence": [{"url": "https://e/1", "quote": "Runs **Java** 21", "page": datetime.date(2026, 11, 1)}]}]
+        {"tech": "java", "at": "fn", "evidence": [{"url": "https://e/1", "quote": "Runs  **Java** 21", "page": datetime.date(2026, 12, 1)}]},
+        {"tech": "java", "at": "box", "evidence": [{"url": "https://e/2", "quote": "gone"}]},
+        {"tech": "node", "at": "fn", "evidence": [{"url": "https://e/3", "quote": "x"}]},
+        {"tech": "node", "at": "box", "evidence": [{"url": "https://e/1", "quote": "Runs **Java** 21", "page": datetime.date(2026, 11, 1)}]}]
     before = copy.deepcopy(t.data)
     pages, asked = {"https://e/1": "lastUpdated: 2026-12-01\nRuns\n**Java**   21 now", "https://e/2": "other"}, []
 
@@ -236,7 +236,7 @@ def test_TF_UT_114_頁の見直しは_消えた引用と変わった日付を出
         if url not in pages:
             raise OSError("404")
         return pages[url]
-    got = {(r["tech"], r["on"]): why for r, why in tool().recheck(t, fetch)}
+    got = {(r["tech"], r["at"]): why for r, why in tool().recheck(t, fetch)}
     assert set(got) == {("java", "box"), ("node", "fn"), ("node", "box")}
     assert "引用" in got["java", "box"] and "404" in got["node", "fn"] and "2026-12-01" in got["node", "box"]
     assert sorted(asked) == ["https://e/1", "https://e/2", "https://e/3"] and t.data == before

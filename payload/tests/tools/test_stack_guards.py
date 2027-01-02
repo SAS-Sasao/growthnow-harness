@@ -154,6 +154,16 @@ def test_定義のファイルは_outsideに書いても_3つの担当が書け�
     assert [g.writer(p, lambda a, p: True) for p in (DEF, JSON)] == [None, None]
 
 
+def test_直下を根にした広いglobでも_案件の外と読めない書き先は書けない(tmp_path):
+    from stacks import definition as D, guards
+    d = copy.deepcopy(SPEC["techs"]["elixir"]["definition"])
+    d["components"][0]["files"]["source"] = ["**"]
+    g = guards.Guards(tmp_path, D.Definition(D.expand(d)))
+    assert g.writer("app/a.x", lambda a, p: False) == "implementer"
+    assert {p: g.writer(p, lambda a, p: False) for p in ("../out/a.x", "app/../../a.x", "/etc/a.x", "~/a.x", "$HOME/a.x", "`pwd`/a.x", "C:/a.x")} == dict.fromkeys(
+        ("../out/a.x", "app/../../a.x", "/etc/a.x", "~/a.x", "$HOME/a.x", "`pwd`/a.x", "C:/a.x"))
+
+
 def test_定義を見つける名前は_定義の道具と同じ():
     from stacks import definition as D
     names = {D.DEFINITION, D.COMPILED, D.DEFINITION.replace(".yaml", ".yml")}

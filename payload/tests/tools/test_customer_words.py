@@ -1,5 +1,6 @@
 """客先が読む文書に、道具の操作の語が出ない（tools/customer_words.py・spec_check の N5）。"""
 import pathlib
+import subprocess
 
 import pytest
 import yaml
@@ -332,3 +333,35 @@ def test_壊れた文も_案件の許す語で外せる(tmp_path):
                                   "契約書の原本から、写しを作る", "application.yaml と deployment.yaml", "template.yaml を直す", "docs/api/ に置く", "templates/deployment.yaml"])
 def test_客先の業務と構成の普通の言葉は当てない(text):
     assert CW.find(text) == []
+
+
+def _git(root: pathlib.Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null", *args],
+                   check=True, capture_output=True)
+
+
+def test_PR_の_CI_では_変えた文書の社内の語はエラー_前からある分は警告(tmp_path, monkeypatch):
+    """PR では警告だけで通り、仕様の確定の時に初めてエラーになった（backlog 655）。"""
+    root = broken(tmp_path)
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git(root, "switch", "-qc", "work")
+    (root / "deliverables" / DECISIONS).write_text("<p>承認のタグを打つ。</p>", encoding="utf-8")   # 変えた
+    (root / "deliverables/DOC-R02_システム要件定義書.html").write_text("<p>spec_check で確かめる</p>", encoding="utf-8")   # 足した
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "change")
+
+    def levels():
+        rep = spec_check.Report()
+        spec_check.check_customer_words(spec_check.Repo(root, rep), rep)
+        return {i["where"].removeprefix("deliverables/"): i["level"] for i in rep.items if i["code"] == "N5"}
+
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    assert set(levels().values()) == {"warn"}   # PR の外
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    assert levels() == {DECISIONS: "error", "DOC-R02_システム要件定義書.html": "error",
+                        "DOC-R01_業務要件定義書.pptx": "warn", "DOC-X01_成果物一覧.xlsx": "warn"}
+    monkeypatch.setenv("GITHUB_BASE_REF", "nothing")   # 比べる枝が無ければ、前のまま
+    assert set(levels().values()) == {"warn"}

@@ -319,20 +319,21 @@ items:
 
 ## 13. 汎用版のテスト（CI）
 
-目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、次のどちらかをする。
+目標は、普段の PR の CI が 4 分以内（一番遅い組は 3 分以内）に終わることである。超えてきたら、次のどちらかをする。
 
 - `--durations` の出力を見て、重いテストを直す
-- `payload/tools/ci_shard.py` の目安の秒（SECONDS）と組の数（SHARDS）を見直す
+- `payload/tools/ci_shard.py` の目安の秒（SECONDS）と組の数（汎用版は `ci.yml` と `nightly.yml` の matrix、案件は SHARDS）を見直す
 
 案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（`ci_shard.py --measured`）。
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（6 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
+| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（9 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下と、入口の頁と図（`docs/index.html`・`docs/img/guide-entry*`）を変えた PR は全部を回す |
 | main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
 | 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |
 | 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
+| 毎週日曜（JST 22:17）と手で起動 | `tech-fit-recheck.yml` | 技術と置き場所の対応の表を、公式の頁と見直す。引用が消えた・頁が変わった・「未確認」へ落ちる 30 日前になったら Issue を立てる（同じ題の open があればコメント。前と同じ中身なら足さない）。頁が取れないだけなら赤にせず「確かめられなかった」と出す。汎用版だけで回す |
 | 手で起動と、ラベル `run-e2e` を付けた PR | `relayout-e2e.yml` | 成果物の置き場所を組み替える道具の E2E。公開の試しの案件を clone し、コミット済みの成果物と、PR の版で作り直した物を比べる。長いので、ふだんの PR では回らない |
 
 - **必須の検査**: `ci.yml` のまとめの job `test` だけである。テストを飛ばしたときも結果を返す。main の枝の保護は、最新との取り込みを求めない（strict でない。2026-12-25 に確かめた）

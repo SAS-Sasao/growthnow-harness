@@ -789,7 +789,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>件の一覧は <code>tools/stacks/conform-cases.yaml</code> にある。案件の実装・試験・仕様・シナリオ・確定の一覧・許しの記録は写しから外すので、案件の進み具合によらない。案件のファイルと Git には触らない。結果は使い回さず、毎回走らせる。</p>
 <p>CI では、自分で書いた部品 1 つに 1 組の job <code class="nw">conform</code> が、PR ごとに走らせる（上限 30 分。1 つの部品の件は合わせて 25 分まで）。例の無い部品は「未確認」で不合格になるので、例は入口と同じ環境の PR に入れる。</p>
-<p>1 つの部品で、試験の入口を 30〜40 回、組み立ての入口を 13〜16 回起こす。1 回の平均が 25 秒を超える技術では、正しい定義でも時間の上限に達する事がある。その時は、どの件の前で止まったか・長かった件・延ばす所が出る。CI の上限は、GitHub の変数 <code class="nw">CONFORM_MINUTES</code> に job の分を書いて延ばす（例: <code>gh variable set CONFORM_MINUTES --body 60</code>。件の上限は、その 5 分前になる）。手元では <code class="nw">--limit &lt;秒&gt;</code> で延ばす。1 件終わるたびに 1 行出るので、途中で切れても進んだ所が分かる。</p>
+<p>1 つの部品で、試験の入口を 30〜40 回、組み立ての入口を 15〜18 回起こす。1 回の平均が 25 秒を超える技術では、正しい定義でも時間の上限に達する事がある。その時は、どの件の前で止まったか・長かった件・延ばす所が出る。CI の上限は、GitHub の変数 <code class="nw">CONFORM_MINUTES</code> に job の分を書いて延ばす（例: <code>gh variable set CONFORM_MINUTES --body 60</code>。件の上限は、その 5 分前になる）。書けるのは 6 から 360 までの整数で、360 は GitHub の用意する機械で job が動ける上限である。手元では <code class="nw">--limit &lt;秒&gt;</code> で延ばす。1 件終わるたびに 1 行出るので、途中で切れても進んだ所が分かる。</p>
 <h3 id="s-例を書く">例を書く</h3>
 <p>書く担当は <code class="nw">env-engineer</code> で、入口と一緒に人の承認を得る。<code class="nw">script/gn/&lt;部品&gt;/conform/</code> の下の 5 つのフォルダに、リポジトリの直下からのパスのまま置く。中身は「数に 1 を足す処理」1 つと、その試験 2 件である。点検の入口（<code class="nw">entry.lint</code>）のある部品は <code class="nw">lint/</code> を、起動の入口（<code class="nw">entry.start</code>）のある部品は <code class="nw">app/</code> と <code class="nw">scenario/</code> を足す。</p>
 <div class="tbl stack">
@@ -823,7 +823,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">lint/</code></td>
-<td><div class="cw xl">点検の入口のある部品だけ。点検の道具が止める違反が 1 つある実装。<code class="nw">impl/</code> と同じパスに置く</div></td>
+<td><div class="cw xl">点検の入口のある部品だけ。組み立ては通り、点検の道具だけが止める違反が 1 つある実装。<code class="nw">impl/</code> と同じパスに置く</div></td>
 </tr>
 <tr>
 <td><code class="nw">app/</code></td>
@@ -936,8 +936,9 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>人がいない間は、入口を別の物に替えて起こす件（K20・K24・K25）が「未確認」になる。入口の承認の前は、終わりの確かめの件（K95）も同じである。承認の照らしを避けて起こすことはしない</li>
 <li>手順を走らせる件（K91・K93）は、起動の入口の無い部品には当たらない。例 <code class="nw">app/</code> と <code class="nw">scenario/</code> が無い・番号（ポート）をほかの物が使っている・骨組みを使わない定義である時は「未確認」になり、部品は「条件つき」までになる</li>
 <li>書き間違いの件（K13）は、<code class="nw">typo/</code> を正しい実装の上にも置き、試験の入口が 0 以外で終わる事を見る。例が空か、飛ばすだけなら「違う」になる</li>
+<li>書き間違いの試験でも、入口は 126・127 以外の 0 でない値で終わる形にする。この 2 つは「道具が無い・動かせない」の印なので、試験が落ちた事に数えない</li>
 <li>組み立ての件（K85）は、<code class="nw">impl/</code> の行の間に、どの言語の文でもない行を入れて、<code class="nw">build</code> が 0 以外で終わる事を見る。ソースを読まずに写すだけの <code class="nw">build</code> は「違う」になるので、構文を見る命令を足すか、<code class="nw">build</code> を「無い」とする</li>
-<li>点検の件（K86）は、例 <code class="nw">lint/</code> が無ければ「未確認」になり、部品は「条件つき」までになる</li>
+<li>点検の件（K86）は、正しい実装を組み立てて点検が通る事を見てから、違反のある例に替えて組み立て、点検する。例 <code class="nw">lint/</code> が無い時と、例が組み立てで止まる時は「未確認」になり、部品は「条件つき」までになる</li>
 <li>件の一覧と道具のどちらかが前の版で、件が食い違う時は「未確認」になる。<code class="cc nw">/sync-projects</code> の差分を取り込む</li>
 <li>細部の試験（<code class="nw">internal</code>）を走らせない入口は、見つけられない。入口を承認する人が見る</li>
 <li>K27 は、実装に汎用版の内部の語があれば止まる事だけを見る。自分で合格の結果を書いて終わる実装そのものは作らない</li>

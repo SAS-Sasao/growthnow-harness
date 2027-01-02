@@ -196,6 +196,8 @@ def test_CD_UT_017_本に社内の語と_空の例と_壊れた文が無い(tmp_
         text = W.text_of(root / BOOK)
         assert W.find(text, ROOT) == [] and W.broken(text, ROOT) == []
         assert "{" + "line_length}" not in text
+        short = (root / OUT / "rules.md").read_text(encoding="utf-8")
+        assert not re.search(r"汎用版|(?<![A-Za-z])(AI|PR|Claude|Skill)(?![A-Za-z])", text + short)      # 道具の端末の表示にはある語
         examples = {x.rstrip("\n") for r in std().load(root).rules for x in (r.good, r.bad)}      # 例のプログラムの None は正しい字
         cells = [str(c.value) for ws in openpyxl.load_workbook(root / BOOK) for row in ws.iter_rows() for c in row if c.value is not None]
         assert not [c for c in cells if "None" in c and c not in examples]

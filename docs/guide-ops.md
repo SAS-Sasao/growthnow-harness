@@ -356,7 +356,7 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `guard_write` | `PreToolUse` | **止める**: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え | ○ | ○ |
 | `guard_bash` | `PreToolUse` | **止める**: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除。人がいない間は、走らせてよい物の表に無いコマンドも | ○ | ○ |
 | `guard_mcp` | `PreToolUse` | **止める**: 人がいない間に、外のサービスへ送る MCP の道具 | ○ | — |
-| `after_bash` | `PreToolUse`・`PostToolUse`・`PostToolUseFailure`・`Stop`・`SubagentStop`・`TaskCompleted`・`ConfigChange` | **止める**: 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わったままになっている。戻るまで、次の命令・書き込み・終わりを止める | ○ | — |
+| `after_bash` | `PreToolUse`・`PostToolUse`・`PostToolUseFailure`・`Stop`・`SubagentStop`・`TaskCompleted`・`ConfigChange` | **止める**: 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わっている。1 度止めて、人に聞かせる | ○ | — |
 | `post_edit` | `PostToolUse` | 書いた YAML・Gherkin が読めるかを確かめて知らせる | ○ | — |
 | `mask_mcp` | `PostToolUse` | MCP で読んだ文の個人の情報を、AI に渡す前に伏せる | ○ | ○ |
 | `stop_check` | `Stop` | **終わらせない**: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま | ○ | — |
@@ -364,18 +364,33 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `task_completed` | `TaskCompleted` | **完了にしない**: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている | ○ | — |
 | `session_end` | `SessionEnd` | 実行の記録を手元に残す（Git には入れない） | ○ | ○ |
 
-書いてよい場所は `.claude/hooks/policy.json` が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（[作り方の定義](./stack-definition.md)）。`guard_bash` はコマンドの文字列を見るので、見分けられない形が残る。`after_bash` は、書き方に関わらず、変わった結果を見て止める。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
+書いてよい場所は `.claude/hooks/policy.json` が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（[作り方の定義](./stack-definition.md)）。`guard_bash` はコマンドの文字列を見るので、見分けられない形が残る。`after_bash` は、書き方に関わらず、変わった結果を見て知らせる。1 つの命令の中で変えて、走らせて、元に戻す形は見えない。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
 
-### 「守る物が変わったまま」と止められたとき
+### 「守る物に違いがある」と出たとき
 
-`after_bash` は、確定したテスト・確定の一覧・`.claude/` の守りと担当と Skill・`tools/`・`.github/`・作り方の定義・部品の入口（`script/gn/`）を見る。勝手には戻さない。
+`after_bash` は、確定したテスト・確定の一覧・作り方の定義・部品の入口（`script/gn/`）と、人がいない間に書く道具を止めている所（`.claude/`・`tools/`・`.github/`・`docker/`・compose など）を見る。この範囲は、権限の表（`templates/standards/lead-authority.yaml`）と `policy.json` から読む。誰の変更かは分からないので、**見つけて、1 度止めて、人に聞く**所までをする。AI には戻させない。人が別の画面で直した物を、AI が消さないためである。
 
-| 場面 | すること |
+| 誰に | どうなるか |
 |---|---|
-| 担当・実装のループ・案件リードが止まった | 止めた文に出る `uv run python tools/after_guard.py restore` を担当が打つ。変えた中身は `.claude/state/tmp/after-guard/` に残る |
-| 人が頼んで変えた（会話に「守る物が変わった」と出た） | 人が、会話の外の端末で `uv run python tools/after_guard.py accept` を打つ。それまで、担当の命令は止まる |
-| 何が違うかを見たい | `uv run python tools/after_guard.py check`。違いが無ければ終了コード 0 |
-| 会話の始めに「登録されていない」と出た | 案件が `.claude/settings.json` を変えていて、同期が前の物を残した。`.harness/conflicts/` の同じファイルから、`after_bash` の行を写す |
+| 人と話している会話 | 止めずに、会話ごとに 1 度知らせる。終わりには、残っている違いを毎回出す |
+| 人がいる会話の担当 | 1 度だけ止まり、違いを呼んだ側へ返す。同じファイルでは、もう止まらない |
+| 案件リード・実装のループ（人がいない間） | 受け箱（ループは `docs/00-project/runs/` の自分の記録）にファイルの名前を書いて聞くまで、命令が止まる。Edit・Write・読む命令・`git merge --abort` などは、その間も通る。`tools/`・hooks・設定・`docker/`・部品の入口が変わったときは、聞いた後も、人が認めるまで試験と入口を走らせない |
+
+残っている違いは、会話の始め・終わり・PR の本文に出る。PR の検査も、base と違う守る物の一覧を出す（知らせるだけで、認めるのは PR の承認）。
+
+人は、会話の外の端末で次を打つ。AI の命令からは動かない。
+
+| したいこと | 打つ命令 |
+|---|---|
+| 何が違うかを見る | `uv run python tools/after_guard.py check` |
+| 正しい変更として認める | `uv run python tools/after_guard.py accept`（ファイルを名指しすれば、その分だけ） |
+| 前の中身に戻す | `uv run python tools/after_guard.py restore <ファイル>` で差を見てから、`--do` を付けてもう 1 度打つ。変えた中身は `.git/growthnow-after/aside/` に残り、次の会話の始めに、戻したことが出る |
+
+| ほかの知らせ | すること |
+|---|---|
+| 「守り（after_bash）が動かない」 | 人の会話は止まらない（人がいない間だけ止まる）。`.claude/hooks/` と `tools/` の変更を見て直す。守りは `.git/growthnow-after/code` の写しで動いている。写しだけが壊れたときは、フォルダごと消せば作り直す |
+| 「新しい版の守りが動かない」 | 前の版の写しで見続けている。同期で入った `.claude/hooks/` と `tools/` を見て直す |
+| 会話の始めに「登録されていない」 | 案件が `.claude/settings.json` を変えていて、同期が前の物を残した。`.harness/conflicts/` の同じファイルから、`after_bash` の行を写す |
 
 確定の道具（`tools/test_lock.py`）・汎用版の同期・`stack.py compile`・Git の取り込みと枝の切り替え・`git stash` による変化は、正しい変更として通る。
 

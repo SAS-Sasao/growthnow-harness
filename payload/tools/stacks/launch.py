@@ -5,7 +5,7 @@
   p = launch.start(root, c.data, "start", values=接続の値, stdout=記録, hold=True)          # 常駐する入口。止めるのは launch.stop(p)
 
 - 入口は、定義の entry の名前（test など）か、リポジトリの直下からの場所（generated の command）で指す。起こせるのは script/gn/ の物だけ
-- 汎用版の道具は、TOOLS に載せた名前（@environment など）で指す。Python の文・ほかの命令は、受ける道が無い
+- 汎用版の道具は、TOOLS に載せた名前（@environment など）で指す。文をその場で走らせる形と、ほかの命令は、受ける道が無い
 - 渡す環境変数は KEPT（動くのに要る物）と、定義の env.pass に書いた名前と、values（道具が決めた値）だけ。手元の接続の設定や鍵は、数え上げなくても渡らない
 - values は、起こす・打つたびに作って渡す（始めに写し取ると、DB を起こし直した後に古い番号を渡す）
 - 人がいない間は、起こす直前に、入口の置き場が main に入った物（人が承認した物）と同じかを照らし、違えば起こさない。どの道具・台本・試験から呼んでも、ここを通る
@@ -41,13 +41,13 @@ SECRET = re.compile(r"TOKEN|SECRET|KEY|PASS|PWD")
 
 HOME = pathlib.Path(__file__).resolve().parents[2]                  # この道具が入っている案件
 PROC = pathlib.Path("/proc")
-MARKS = ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD")                        # 人がいない間の目印（値は 1）。.claude/hooks/_common.py の who・lead_session と同じ
+MARKS = ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD")                        # 人がいない間の目印（値は 1）。守りの側の who・lead_session と同じ
 
 
 @dataclasses.dataclass(frozen=True)
 class Tool:
     """名前で起こせる汎用版の道具と、受け付ける引数の形。命令は 1 つだけ。"""
-    path: str
+    path: str                                                       # 案件の直下から。拡張子は書かない（この道具と同じ）
     commands: tuple[str, ...]
     valued: tuple[str, ...] = ()                                    # 後ろに値を取る指定
     flags: tuple[str, ...] = ()
@@ -66,7 +66,7 @@ class Tool:
 
 
 # 道具を足すときは、ここに 1 行足す。中で起こす入口は、その道具が launch で起こす時に照らす
-TOOLS = {"environment": Tool("tools/stacks/environment.py", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",))}
+TOOLS = {"environment": Tool("tools/stacks/environment", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",))}
 
 
 class CannotStart(Exception):
@@ -194,7 +194,7 @@ def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[s
         tool = TOOLS.get(entry[1:])
         if not tool or hold or not tool.accepts(args):
             raise CannotStart(f"{entry} {' '.join(args)}: launch の TOOLS に無い道具か、受け付けない引数")
-        command, env = [sys.executable, str(HOME / tool.path), *args], {**os.environ, **(values or {})}      # 入口ではないので、手元の環境変数を全部渡す
+        command, env = [sys.executable, str(HOME / (tool.path + pathlib.Path(__file__).suffix)), *args], {**os.environ, **(values or {})}      # 入口ではないので、手元の環境変数を全部渡す
         env = {k: v for k, v in env.items() if k not in MARKS} | {k: os.environ[k] for k in MARKS if k in os.environ}       # 目印は、values で外せない
     else:
         command, env = [str(pathlib.Path(root) / path), *args], child_env(part, values)

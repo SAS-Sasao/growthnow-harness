@@ -111,6 +111,18 @@ def outside(request, _stack_apps):
 
 
 @pytest.fixture(autouse=True)
+def _own_revision_rows():
+    """改版履歴と作成者の行（render_forms の 1 つの値）を、試験ごとに空から始める。残ると、同じ処理で後に回る別の本の目次が変わる。"""
+    def clear():
+        m = sys.modules.get("render_forms")
+        if m:
+            m.REVISIONS, m.BYLINE = None, []
+    clear()
+    yield
+    clear()
+
+
+@pytest.fixture(autouse=True)
 def _lint_every_figure(monkeypatch):
     """テストで描いた図は全部、図の部品の検査（tools/figure_lint.py）に通す。箱の半端な重なりと、箱の中を通る矢印で落ちる。"""
     try:

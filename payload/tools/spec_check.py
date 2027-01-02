@@ -52,7 +52,7 @@
   LV テストの段ごとのシナリオの網羅（tools/level_cover.py。結合テストは内部結合と外部結合に分ける）:
      LV1 内部結合（画面の遷移・業務フローの機能の受け渡し）/ LV2 外部結合（外部 IF ごとのシナリオと要る観点・相手と環境）/
      LV3 総合（業務フロー・終わり・総合テストの観点）/ LV4 Gherkin の段のタグ（@外部結合・@総合）と仕様の段の食い違い
-  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
+  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / U7 題も出どころも無いケース / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
      U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -66,7 +66,7 @@
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
      N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない。
-     PR の CI で、その PR が変えた文書の分はエラー）
+     PR の CI で、その PR が足した語はエラー。案件の同期の枝では警告）
      N7 成果物の関連の図の更新漏れ: 図に箱が出るのに線が 1 本も無い文書・相手の箱も理由（map_reason）も無い map: false（エラー。
      tools/map_lint.py。統括 2026-12-25）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
@@ -1225,6 +1225,7 @@ def check_unit_spec(repo: Repo, rep: Report):
     if not need and not repo.units:
         return
     have: dict[str, int] = {}
+    untitled: list[tuple[str, str]] = []
     for where, ut in repo.units:
         src = ut.get("from", "")
         have[src] = have.get(src, 0) + 1
@@ -1232,6 +1233,12 @@ def check_unit_spec(repo: Repo, rep: Report):
             rep.err("U2", where, f"{ut.get('id')} の出どころ {src} が設計に無い")
         if empty(ut.get("expected")):
             rep.err("U2", where, f"{ut.get('id')} に期待値が無い")
+        if empty(ut.get("name")) and empty(ut.get("from")):
+            untitled.append((where, str(ut.get("id"))))
+    if untitled:
+        rep.warn("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本）。"
+                                      f"{'・'.join(i for _, i in untitled[:5])}{' ほか' if len(untitled) > 5 else ''}。"
+                                      "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く")
     for src, n in sorted(need.items()):
         if have.get(src, 0) < n:
             (rep.err if repo.units else rep.warn)(
@@ -1271,6 +1278,17 @@ def check_unit_tests(repo: Repo, rep: Report):
             for i in ids - spec_ids:
                 rep.err("U3", str(p.relative_to(repo.root)), f"{m.group(1)} の {i} が単体テスト仕様に無い")
             found |= ids
+    import test_lock
+    if g := test_lock.own(repo.root):          # 作り方の定義のある案件は、定義の契約の試験からも読む
+        from stacks import stack
+        names = stack.units(repo.root, g.d)[2]
+        for f in g.files():
+            if g.kind(f) != "test" or f.startswith("tests/unit/"):
+                continue
+            for n, _ in sorted(g.units(f, (repo.root / f).read_text(encoding="utf-8", errors="replace"))):
+                if n not in names:
+                    rep.err("U3", f, f"UT-{n:03} が単体テスト仕様に無い")
+                found.add(names.get(n, f"UT-{n:03}"))
     if not repo.units:
         return
     for i, why in sorted(unit_test_scope(repo, rep, found).items()):
@@ -1407,6 +1425,11 @@ def check_contract_tests(repo: Repo, rep: Report):
         report("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
                                  f"期待値が決まったら test_lock.py lock --feature <名前>{old}")
     bad = contract_tests.run(repo.root)
+    if g := test_lock.own(repo.root):
+        mine = [c.id for c in g.d.components if "bundle" not in c.data and c.globs["test"]]
+        if mine:
+            rep.add("info", "U4", "tests/", f"部品 {'・'.join(mine)} の試験は、ここでは走らせない（結果の照らしは、CI の parts の組と終わりの守りがする。"
+                                            "手元では uv run python tools/stacks/parts.py test --all）")
     for where, msg in bad[:20]:
         rep.err("U4", where, msg)
     if len(bad) > 20:
@@ -2711,10 +2734,15 @@ def check_customer_words(repo: Repo, rep: Report):
     hits = customer_words.scan(out, internal, repo.root)
     if hits and before is None and os.environ.get("GITHUB_BASE_REF") and _git_out(repo.root, "rev-parse", "--is-inside-work-tree") is not None:
         rep.warn("N5", DP.OUT, f"比べる枝 origin/{os.environ['GITHUB_BASE_REF']} が読めないので、今回足した語を分けられなかった（全部を警告にした）")
+    import ci_scope
+    # 同期の枝は、様式の変わった文書と新しい文書を作るので、前からある語でも「足した」に見える。止めずに知らせる
+    # 名前だけでは偽れるので、同期の記録（.harness/lock.yaml）を変えていることも条件にする
+    sync = bool(before and os.environ.get("GITHUB_HEAD_REF", "").startswith(ci_scope.SYNC_PREFIX)
+                and (_git_out(repo.root, "diff", "--name-only", "--relative", before[0], "HEAD", "--", ".harness/lock.yaml") or b"").strip())
     for rel, words in hits.items():
         where = f"{DP.OUT}/{rel}"
         new = _new_words(repo.root, where, before) if before and where in before[1] else []
-        say, why = (rep.err, f"この変更で足した語がある（{'・'.join(new[:8])}）。") if new else (rep.warn, "")
+        say, why = (rep.warn if sync else rep.err, f"この変更で足した語がある（{'・'.join(new[:8])}）。") if new else (rep.warn, "")
         if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
             say("N5", where, f"{why}案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
                              "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")

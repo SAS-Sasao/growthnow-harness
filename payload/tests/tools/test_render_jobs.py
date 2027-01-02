@@ -374,3 +374,10 @@ def test_冊の中の失敗は_並べて作っても同じ例外で止まる(tmp
 
 if __name__ == "__main__":
     run_way(sys.argv[1], *map(pathlib.Path, sys.argv[2:4]))
+
+
+@pytest.mark.parametrize("turn", [1, 2])
+def test_前の試験が残した改版履歴の行と作成者の行を_次の試験へ持ち越さない(turn):
+    """どちらも道具の全体で 1 つの値。残ると、同じ処理で後に回る別の本（成績書など）の目次に改版履歴が出て、試験の順で結果が変わる。"""
+    assert render_forms.REVISIONS is None and render_forms.BYLINE == []
+    render_forms.REVISIONS, render_forms.BYLINE = [["v1", "2026-12-01", "初版", "発注元の PM"]], [("作成者", "山田")]

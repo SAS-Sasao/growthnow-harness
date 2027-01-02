@@ -230,6 +230,27 @@ def scenario_tags(text: str) -> list[tuple[str, set[str]]]:
     return out
 
 
+def _passed(call: ast.Call, slot: tuple[int, str]):
+    """手元の関数の呼び出しで、slot（何番目・引数の名前）に渡した値。"""
+    i, param = slot
+    return call.args[i] if i < len(call.args) else next((k.value for k in call.keywords if k.arg == param), None)
+
+
+def _bind_helpers(tree: ast.Module) -> dict[str, tuple]:
+    """scenario を呼ぶだけの手元の関数（1 段）: 名前 → (feature, シナリオの名前)。それぞれ、引数なら (何番目, 引数の名前)、ほかは式。"""
+    out = {}
+    for fn in tree.body:
+        if not isinstance(fn, ast.FunctionDef):
+            continue
+        params = [a.arg for a in fn.args.args]
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) == "scenario" and len(n.args) >= 2:
+                slots = tuple((params.index(a.id), a.id) if isinstance(a, ast.Name) and a.id in params else a for a in n.args[:2])
+                if isinstance(slots[1], tuple):   # シナリオの名前を引数で受ける関数だけ
+                    out[fn.name] = slots
+    return out
+
+
 def bindings(root: pathlib.Path, dirs: tuple[str, ...] = BIND_DIRS) -> tuple[set[tuple[str, str]], list[str]]:
     """dirs（既定は tests/steps・tests/e2e・tests/external）の下の @scenario(feature, 名前) と scenarios(場所)。"""
     pairs, places = set(), []
@@ -239,11 +260,16 @@ def bindings(root: pathlib.Path, dirs: tuple[str, ...] = BIND_DIRS) -> tuple[set
         except (SyntaxError, UnicodeDecodeError):
             continue
         consts = _const_strings(tree)
+        helpers = _bind_helpers(tree)
         for n in ast.walk(tree):
             if not isinstance(n, ast.Call):
                 continue
             name = getattr(n.func, "id", getattr(n.func, "attr", ""))
-            if name == "scenario" and len(n.args) >= 2:
+            if name in helpers and isinstance(n.func, ast.Name):   # 同じ名前の持ち物（table.bind）は別の物
+                f, s = (_arg(_passed(n, slot), consts) if isinstance(slot, tuple) else _arg(slot, consts) for slot in helpers[name])
+                if f and s:
+                    pairs.add((f.strip("./"), s.strip()))
+            elif name == "scenario" and len(n.args) >= 2:
                 f, s = _arg(n.args[0], consts), _arg(n.args[1], consts)
                 if f and s:
                     pairs.add((f.strip("./"), s.strip()))
@@ -587,7 +613,7 @@ def check(root: pathlib.Path, base: str) -> dict:
     for sha, b in bones.items():
         if b["rows"]:
             items.append({"code": "DL8", "where": sha[:7], "kind": NOTICE, "msg": f"{sha[:7]} は試験の確定より前に置いた骨組み（部品 {'・'.join(r['component'] for r in b['rows'])}。実装の {b['lines']} 行を足した）。"
-                          "印と後の確定だけを見ており、確定した試験を骨組みの上で走らせ直していない。答えを書いていないかを差分で読む"})
+                          "ここでは印と後の確定だけを見ており、骨組みの上で試験を走らせ直していない（CI の parts の「赤の見直し」が走らせる）。試験の無い所に答えを書いていないかを差分で読む"})
     return {"ok": not any(i["kind"] == ERROR for i in items), "commits": len(cs), "items": items, "pending_system": pend,
             **({"skeletons": [r for b in bones.values() for r in b["rows"]]} if g else {})}
 

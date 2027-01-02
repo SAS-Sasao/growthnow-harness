@@ -35,6 +35,7 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import source_yaml as yaml  # noqa: E402
 from stacks import definition as D  # noqa: E402
+from stacks import launch  # noqa: E402
 
 SECONDS = {"setup": 900, "up": 180, "db_reset": 120}                # 待つ秒の上限
 # DB のファイルに書ける欄。ほかの組・機械・ファイルに手が届く欄と、起きない・2 つ起きる欄は、ここに入れない
@@ -43,7 +44,6 @@ SERVICE = ("image", "build", "platform", "environment", "ports", "healthcheck", 
            "shm_size", "ulimits", "mem_limit", "cap_add", "stop_grace_period")
 # ---- 接続の値
 NAME = re.compile(r"[A-Z][A-Z0-9_]*")
-TAKEN = re.compile(r"(?:GITHUB|RUNNER|ACTIONS|GN|GROWTHNOW|HARNESS|COMPOSE|DOCKER|LD|GIT|CI)_.*|PATH|HOME|SHELL|USER|CI|IFS|ENV|BASH_ENV|TMPDIR")    # 道具と箱が使う名前
 BOUND = re.compile(r"HOST|ADDR|SERVER|PORT|URL|URI|DSN|SERVICE|SOCKET|ENDPOINT")      # 名前がつなぐ先を表す。穴で書く
 PLAIN = re.compile(r"(?!\d+$|localhost$)[A-Za-z0-9_-]+", re.I)                         # 穴の無い値
 SECRET = re.compile(r"PASS|PWD|SECRET|TOKEN|KEY")
@@ -59,8 +59,6 @@ SHAPES = {
     "穴の後ろに、別の先や名前の続きがある": r"[\x01\x03](?!$|[/?;)&\s])",
     "穴のほかに、住所か番号がある": r"localhost|[\w-]\.[\w-]|::|[:,]\s*\d|\$",
 }
-# db_reset に渡してよい手元の環境変数。接続の設定（PGSERVICE・DATABASE_URL など）は数え切れないので、渡す物の方を決める
-KEPT = re.compile(r"PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_\w+|TZ|TMPDIR|TERM|XDG_\w+|CI|(?:GITHUB|RUNNER)_\w+|(?:https?|no|all)_proxy|SSL_CERT_\w+|DOCKER_CONFIG", re.I)
 LOCAL = ("unix://", "npipe://")                                     # この機械の Docker
 
 
@@ -184,7 +182,7 @@ def _check_values(data: dict, bad) -> None:
         return
     for k, v in values.items():
         at = f"x-env.{k}"
-        if not isinstance(k, str) or not NAME.fullmatch(k) or TAKEN.fullmatch(k):
+        if not isinstance(k, str) or not NAME.fullmatch(k) or launch.taken(k):
             bad(at, "使えない名前（大文字の英字から始まる英数字と _ 。PATH や GITHUB_ などの、機械と汎用版が使う名前は書けない）")
         elif isinstance(v, bool) or not isinstance(v, (str, int)) or not str(v).strip() or not str(v).isprintable():
             bad(at, "空でない 1 行の文字で書く（true などは引用符で囲む）")
@@ -360,7 +358,7 @@ class Environment:
         self.values = {k: v for values in at.values() for k, v in values.items()}
         for c in self.parts:
             if self.entry(c, "db_reset"):
-                self._run(c, "db_reset", env={**{k: v for k, v in os.environ.items() if KEPT.fullmatch(k)}, "DOCKER_HOST": self._engine, **at[self.services(c)]})
+                self._run(c, "db_reset", values={"DOCKER_HOST": self._engine, **at[self.services(c)]})
 
     def _connect(self, name: str) -> dict[str, str]:
         """今動いている自分の組に番号を聞いて、接続の値を作る。"""
@@ -396,7 +394,7 @@ class Environment:
                 print(f"部品 {c['id']}: 道具の版（{_names(tools)}）は照らしていない。setup が無い理由: {why}", flush=True)
             return
         with tempfile.TemporaryDirectory(prefix="gn-env-") as tmp:
-            self._run(c, "setup", tmp, env=dict(os.environ))
+            self._run(c, "setup", tmp, values={})
             text = pathlib.Path(tmp, "versions.txt")
             have = text.read_text(encoding="utf-8", errors="replace") if text.is_file() else ""
         if out := check_versions(tools, have):
@@ -419,39 +417,22 @@ class Environment:
                                "-f", "-", *args], cwd=self.root, env={**env, "DOCKER_HOST": self._engine}, input=served(self._texts[name]), text=True,
                               encoding="utf-8", errors="replace", stdout=subprocess.PIPE if quiet else None, stderr=subprocess.STDOUT if quiet else None)
 
-    def _run(self, c: dict, name: str, *args: str, env: dict[str, str]) -> None:
+    def _run(self, c: dict, name: str, *args: str, values: dict[str, str]) -> None:
         """入口を打つ。db_reset が docker compose を名前だけで打てるように、自分の組と、services の名前だけのファイルも渡す。"""
-        path, what, services = self.entry(c, name), f"部品 {c['id']} の {name}", self.services(c)
         with tempfile.TemporaryDirectory(prefix="gn-env-") as tmp:
-            if services:
+            if services := self.services(c):
                 only = pathlib.Path(tmp, "compose.yaml")
                 only.write_text(json.dumps({"services": {s: {"image": "already-up"} for s in _services(self.files[services])}}), encoding="utf-8")
-                env = {**env, "COMPOSE_PROJECT_NAME": group(self.root, services), "COMPOSE_FILE": str(only)}
-            try:
-                p = subprocess.Popen([str(self.root / path), *args], cwd=self.root, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
-            except OSError as e:
-                raise CannotRun(f"{what}（{path}）を走らせられない: {e.strerror}。実行の印（git update-index --chmod=+x）と、1 行目の #! と、行の終わりが CRLF でない事を見る") from None
-            try:
-                code = p.wait(SECONDS[name])
-            except subprocess.TimeoutExpired:
-                raise Failed(f"{what} が {SECONDS[name]} 秒で終わらない") from None
-            finally:
-                _stop(p)
-        if code:
-            raise Failed(f"{what} が {code} で終わった")
+                values = {**values, "COMPOSE_PROJECT_NAME": group(self.root, services), "COMPOSE_FILE": str(only)}
+            got = launch.run(self.root, c, name, args, values=values, seconds=SECONDS[name], show=True)
+        if not got.started:
+            raise CannotRun(got.why)
+        if not got.ok:
+            raise Failed(got.why)
 
 
 def _names(tools: list[dict]) -> str:
     return "・".join(f"{t['name']} {t['version']}" for t in tools)
-
-
-def _stop(p: subprocess.Popen) -> None:
-    """入口が残した子も止める。"""
-    try:
-        os.killpg(p.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    p.wait()
 
 
 def _leave(number: int, _frame) -> None:

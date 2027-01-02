@@ -250,3 +250,18 @@ def test_回の頭の後で直した時も_テストの記録の印で分かる(
     f = root / "out/evidence/unit/junit.xml"
     f.write_text(f.read_text(encoding="utf-8").replace("<properties>", '<properties><property name="dirty" value="1"/>'), encoding="utf-8")
     assert {g["result"] for g in EB.unit_results(root, f)["got"].values()} == {"未実施"}
+
+
+def test_数える段の無い記録は_道具の検査でも止まる(tmp_path, capsys):
+    root = TG.staged(tmp_path, levels=("総合テスト",))
+    TG._stage(root, counts=TG.HAND)
+    assert SR.main(["check", "--root", str(root)]) == 1 and "数える段が無い" in capsys.readouterr().out
+
+
+def test_数える段の無い記録は_設計書の検査でも止まる(tmp_path):
+    import spec_check as SC
+    root = TG.staged(tmp_path, levels=("総合テスト",))
+    TG._stage(root, counts=TG.HAND)
+    rep = SC.Report()
+    SC.check_operation_docs(SC.Repo(root), rep)
+    assert "数える段が無い" in str(vars(rep))

@@ -271,20 +271,20 @@ def test_BP_UT_11_入口の頁からリンクのあるファイルが一覧に�
     """記録を同じコミットに入れ忘れた形。黙って外すと、出ていた文書が消える。止めれば、前に配信した版が残る。"""
     main = _site(tmp_path / "m", "deliverables", "承認済み")
     (main / "00-共通").mkdir()
-    (main / "00-共通/DOC-X05_案件概要.html").write_text("<html><body>x</body></html>", encoding="utf-8")
-    (main / "index.html").write_text('<html><body><a href="00-%E5%85%B1%E9%80%9A/DOC-X05_%E6%A1%88%E4%BB%B6%E6%A6%82%E8%A6%81.html#a">概要</a></body></html>',
+    (main / "00-共通/DOC-R01_業務要件定義書.html").write_text("<html><body>x</body></html>", encoding="utf-8")
+    (main / "index.html").write_text('<html><body><a href="00-%E5%85%B1%E9%80%9A/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html#a">要件</a></body></html>',
                                      encoding="utf-8")
     _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
     assert build(main, [], tmp_path / "_site") == 1
     said = capsys.readouterr()
-    assert "00-共通/DOC-X05_案件概要.html" in said.err and "made-files" in said.err
-    _made(main, "DOC-R01.html", "DOC-R01.docx", "00-共通/DOC-X05_案件概要.html")   # 入口の頁そのものが一覧に無い
+    assert "00-共通/DOC-R01_業務要件定義書.html" in said.err and "made-files" in said.err
+    _made(main, "DOC-R01.html", "DOC-R01.docx", "00-共通/DOC-R01_業務要件定義書.html")   # 入口の頁そのものが一覧に無い
     assert build(main, [], tmp_path / "_site2") == 1
-    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx", "00-共通/DOC-X05_案件概要.html")
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx", "00-共通/DOC-R01_業務要件定義書.html")
     assert build(main, [], tmp_path / "_site3") == 0
 
 
-def test_プレビューは_リンクのある文書が外れるなら載せず_一覧が無ければ知らせる(tmp_path, capsys):
+def test_プレビューは_リンクのある文書が外れるなら載せず_一覧が無ければ全部を出す(tmp_path, capsys):
     main = _site(tmp_path / "m", "deliverables", "承認済み")
     _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
     broken = _site(tmp_path / "a", "deliverables", "足した")
@@ -295,7 +295,7 @@ def test_プレビューは_リンクのある文書が外れるなら載せず_
     assert build(main, [("3", broken, "題"), ("4", bare, "題")], out) == 0
     assert not (out / "pr/3").exists() and (out / "pr/4/DOC-R01.docx").exists()
     said = capsys.readouterr().out
-    assert "No.3" in said and "No.4" in said and "made-files" in said
+    assert "No.3" in said and "made-files" in said
 
 
 def test_成果物を_git_add_する手順は_作った物の一覧も載せる():

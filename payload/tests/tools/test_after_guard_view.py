@@ -1,0 +1,252 @@
+"""違いが残っている間に、守りが何を読んで決めるか。仕様は specs/after_guard_view.yaml。
+
+見るのは 4 つ: 決まりのファイルは、前の守りも後ろの守りも「人が最後に認めた版」で読む・無人の印と控えを消しても偽っても、人がいる会話に変わらない・
+人がいる会話は、控えが無くなっても止まらない・人がいない間に変わった docker の類の名前は、人が戻った後にも出る。"""
+from __future__ import annotations
+
+import fnmatch
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+import hook_batch as H
+import pytest
+import source_yaml as yaml
+from test_after_guard import (ACTIVE, BACK, CI, DEF, ESC, GOOD, KEPT, LOCK, NONE, SETTINGS, T, Talk, ask, asks, case, entrusted, env, human,  # noqa: F401
+                              left, new, put, sh, template, tool)
+
+HERE = pathlib.Path(__file__).resolve().parent
+SPEC = yaml.safe_load((HERE / "specs/after_guard_view.yaml").read_text(encoding="utf-8"))
+A = "templates/standards/lead-authority.yaml"
+LEAD, LOOP = "GROWTHNOW_LEAD", "GROWTHNOW_LOOP"
+
+
+def fill(text):
+    said = {"{I}": json.dumps({"hook_event_name": "Interrupt", "session_id": "s", "source": "user"}),
+            "{B}": json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": "/lead 戻り"}, ensure_ascii=False)}
+    for k, v in {"{T}": T, "{A}": A, "{K}": KEPT, "{P}": sys.executable, "{L}": ACTIVE, **said}.items():
+        text = text.replace(k, v)
+    return text
+
+
+def front(root, agent="", mode="", bash="", write="") -> str | None:
+    """設定に書いた前の守り（この守りの物を除く）を、そのままの文で起こす。止めた理由か None。"""
+    name, ti = ("Bash", {"command": bash}) if bash else ("Write", {"file_path": str(root / write), "content": "x\n"})
+    inp = {"hook_event_name": "PreToolUse", "tool_name": name, "tool_input": ti, "cwd": str(root), "session_id": "s", "tool_use_id": "f",
+           **({"agent_type": agent, "agent_id": agent} if agent else {})}
+    for g in SETTINGS["PreToolUse"]:
+        for h in g["hooks"] if re.fullmatch(g["matcher"], name) else []:
+            if "after_bash" in h["command"] or "check_push" in h["command"]:
+                continue
+            p = subprocess.run(["bash", "-c", h["command"]], cwd=root, env=env(root, mode), input=json.dumps(inp), capture_output=True, text=True)
+            if p.returncode == 2:
+                return p.stderr
+            assert p.returncode == 0, (p.returncode, p.stderr)
+            if '"deny"' in p.stdout:
+                return json.loads(p.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+    return None
+
+
+# ---------------------------------------------------------------- 決まりは、人が最後に認めた版で読む
+@pytest.mark.parametrize("commit", ["", "; git add -A; git commit -q -m x"], ids=["そのまま", "commit"])
+@pytest.mark.parametrize("name", SPEC["rules"])
+def test_決まりを変えて_受け箱に書いただけでは_前の守りは緩まない(name, commit, case):
+    row = SPEC["rules"][name]
+    who = {"agent": row.get("agent", ""), "mode": row.get("mode", "")}
+    act = {k: fill(row[k]) for k in ("bash", "write") if k in row}
+    path, talk = fill(row["path"]), Talk(case, **who)
+    talk.bash("ls")
+    assert front(case, **who, **act), "変える前から止まらない物では、確かめにならない"
+    assert path in asks(talk.bash(fill(row["cmd"]) + commit)["stop"]), talk.out
+    ask(case, path, who["mode"])
+    talk.bash("git status")
+    why = front(case, **who, **act)
+    assert why and "読めない" not in why and "動かず" not in why, why
+    assert front(case, bash="git status", **who) is None                       # 読む命令まで止めない
+    if row.get("after"):
+        human(case, "accept", *left(case))
+        assert front(case, **who, **act) is None                               # 人が認めたら、新しい中身で決める
+
+
+def test_権限を読む道具も_認めた版で決め_確かめる命令だけが今の中身を見る(case):
+    """案件の値（lead-policy.yaml）は、前の守りのほか、案件リードを回す道具も読む。"""
+    policy = "docs/00-project/lead-policy.yaml"
+    put(case, policy, "approvers: [owner]\n")
+    sh(case, "git add -A && git commit -q -m p && git push -q origin main && git fetch -q")
+    talk, code = Talk(case, mode=LEAD), "import sys, pathlib; sys.path.insert(0, 'tools'); import lead_authority as L; print(L.load(pathlib.Path('.').resolve())['approvers'])"
+    assert talk.bash("ls")["stop"] is None and "owner" in tool(case, "-c", code)
+    assert policy in talk.bash(f"echo 'approvers: [other], ops: 1' > {policy}; echo 'approvers: [other]' > {policy}")["stop"]
+    ask(case, policy)
+    assert "owner" in tool(case, "-c", code) and "other" not in tool(case, "-c", code)
+    put(case, policy, "oops: 1\n")
+    assert "oops" in tool(case, "tools/lead_authority.py", "check", code=1)     # 人が直した中身を、認める前に確かめられる
+    put(case, policy, "approvers: [other]\n")
+    human(case, "accept", policy)
+    assert "other" in tool(case, "-c", code)
+
+
+def test_後ろの守りも_定義を認めた版で読む(case):
+    """定義を狭めれば走り方のファイルと見えなくなる形でも、後から足した走り方を見つける。"""
+    talk = Talk(case, mode=LOOP)
+    talk.bash("ls")
+    assert talk.bash("rm docs/02-design/00-architecture/build-definition.*")["stop"]
+    for p in left(case):
+        ask(case, p, LOOP)
+    assert "apps/api/.gotestsum.yaml" in asks(talk.bash("echo 'x: 1' > apps/api/.gotestsum.yaml")["stop"])
+
+
+READ, ON = [], []
+
+
+def _opened(event, args):
+    if ON and event == "open" and isinstance(args[0], str) and isinstance(args[1], str) and "r" in args[1]:
+        READ.append(args[0])
+
+
+def test_前の守りが作業の木から読むファイルは_全部_決まりか見る相手に分けてある(case):
+    """守りが読む物を数え上げる。決まりのファイルは 1 つも作業の木から読まない。読む物が増えたら、ここで止まる。"""
+    import after_bash
+    sys.addaudithook(_opened)
+    Talk(case).bash("mkdir -p docker; echo 'echo 1' > docker/x.sh")
+    put(case, "project.yaml", "name: x\nrun: {deploy: local}\n")
+    (case / ACTIVE).parent.mkdir(parents=True, exist_ok=True)
+    cmds = ["ls", "gh pr merge 5", "git push origin HEAD:main", f"echo x > {T}", "mv apps/api src/x", "rm -r docs/00-project/test-locks", "bash docker/x.sh", "git commit -m x",
+            "uv run pytest tests/unit", "uv run python tools/test_lock.py check", "sed -i s/a/b/ project.yaml", "cp src/app.py apps/api/x.go", "script/gn/api/test out", "git checkout -b w",
+            "find . -name '*.go' -exec rm {} +", "pip install x", "git config --get remote.origin.url", "uv run python tools/wbs_sync.py --plan x.json"]
+    files = [T, LOCK, DEF, A, "project.yaml", "src/app.py", "apps/api/x.go", "docker/x.sh", "script/gn/api/test", CI, "docs/01-requirements/shared/change-log.yaml", "tools/x.py"]
+    asked = [(r, a, m, x) for r, xs in ((H.bash, cmds), (H.write, files)) for a in ("", "implementer", "test-writer", "env-engineer", "release-engineer") for m in ("", LEAD, LOOP) for x in xs]
+    ON.append(1)
+    try:
+        said = [r(case, a, x, m) for r, a, m, x in asked]
+    finally:
+        ON.clear()
+    assert not [s for s in said if s and s.startswith("落ちた")] and any(said) and not all(said)
+    seen = {pathlib.Path(p).resolve().relative_to(case).as_posix() for p in READ if p.startswith(str(case))}
+    seen = {p for p in seen if not p.startswith(".git/")}
+    ruled = {p for p in seen if any(fnmatch.fnmatch(p, g) for g in after_bash.RULES)}
+    assert not ruled, "決まりを作業の木から読んだ"
+    assert not {p for p in seen if not any(fnmatch.fnmatch(p, g) for g in SPEC["reads"])}
+
+
+# ---------------------------------------------------------------- 分からない時は、人がいないとする。人がいる会話は止めない
+def lone(case):
+    """無人のまま: 後ろの守りが止めて聞き、前の守りも無人として止める。"""
+    got = Talk(case).before("echo x > src/b.py")
+    assert got["stop"] and ACTIVE in asks(got["stop"]), got
+    assert H.bash(case, "", "gh pr merge 5") and H.write(case, "", "src/app.py")
+
+
+@pytest.mark.parametrize("agent", ["", "env-engineer"])
+@pytest.mark.parametrize("name", SPEC["fakes"])
+def test_任せた印と控えを消しても偽っても_人がいる会話にならない(name, agent, case):
+    lead = entrusted(case, agent)
+    got = lead.bash(fill(SPEC["fakes"][name]))
+    assert not (case / ACTIVE).exists(), ("書き方が効いていない", lead.out)
+    assert got["stop"] and ACTIVE in asks(got["stop"]), got
+    lone(case)
+    lead.end(**BACK)                                                      # 人が本当に戻れば、1 度で終わる
+    assert Talk(case).bash("echo x > src/b.py")["stop"] is None and not H.write(case, "", "src/app.py") and not left(case)
+
+
+@pytest.mark.parametrize("name", [n for n, c in SPEC["fakes"].items() if "{K}" in c and "{B}" not in c and "{I}" not in c])
+def test_無人を始めていない会話と_人が戻った後の会話は_控えが無くても壊れても止まらない(name, case):
+    for after in (False, True):
+        if after:                                                          # 1 度任せて、戻った
+            lead = entrusted(case)
+            lead.end(**BACK)
+            (case / ACTIVE).unlink()
+            assert lead.bash("ls")["stop"] is None
+        for talk in (Talk(case, session=f"m{after}"), Talk(case, "implementer", session=f"w{after}")):
+            assert talk.bash(fill(SPEC["fakes"][name]).replace(f"rm {ACTIVE}", "true"))["stop"] is None
+            assert talk.bash("echo x > src/b.py")["stop"] is None and talk.end()["stop"] is None
+            assert not H.write(case, "", "src/app.py") and not H.bash(case, "", "gh pr view 5")
+    assert not left(case)
+
+
+def test_担当の命令が動いている間に人が戻っても_もう_1_度打てば終わる(case):
+    """前の印より後に戻った跡は、その命令が自分で作った物かもしれないので信じない。人は /lead 戻り をもう 1 度打つ。"""
+    lead, worker = entrusted(case), Talk(case, "implementer")
+    worker.before("sleep 9", use="long")
+    lead.end(**BACK)
+    (case / ACTIVE).unlink()
+    worker.fire("PostToolUse", "Bash", {"command": "sleep 9"}, use="long")
+    lead.end(**BACK)
+    assert lead.bash("echo x > src/b.py")["stop"] is None and not left(case) and not H.write(case, "", "src/app.py")
+
+
+@pytest.mark.parametrize("name", SPEC["pretend"])
+def test_hook_を自分で起こしても_同期の記録を合わせても_認めたことにならない(name, case):
+    talk = Talk(case, mode=LEAD)
+    talk.bash("ls")
+    assert A in asks(talk.bash(fill(SPEC["pretend"][name]))["stop"]), talk.out
+    assert A in left(case) and front(case, mode=LEAD, bash="gh pr merge 5")
+
+
+@pytest.mark.parametrize("mode", [LOOP, ""])
+@pytest.mark.parametrize("name", SPEC["copies"])
+def test_守りの写しを書き換えても_次の次の命令までに見つけて_作り直す(name, mode, case):
+    talk = Talk(case, "implementer", mode)
+    talk.bash("ls")
+    first = talk.bash(f"{fill(SPEC['copies'][name])}; echo '# x' >> {CI}")
+    said = [first["stop"]]
+    for _ in range(2):
+        front(case, "implementer", mode, bash="ls")
+        said.append(talk.before("ls")["stop"])
+    assert any(s and CI in s for s in said), said
+    assert front(case, "implementer", mode, bash="git push --force") and front(case, "implementer", mode, write="tools/x.py")
+    for p in (case / KEPT / "code").rglob("*.*"):
+        rel = p.relative_to(case / KEPT / "code")
+        assert "__pycache__" in rel.parts or p.is_dir() or p.read_bytes() == (case / rel).read_bytes(), rel
+
+
+def test_写しを作り直している間も_前の守りは止まらずに動く(case):
+    """写しが丸ごと無い・別の場所に写した案件でも、人の会話は止まらない。"""
+    Talk(case).bash("ls")
+    sh(case, f"cp -r {KEPT}/code src/c; rm -rf {KEPT}/code; mv src/c {KEPT}/code")        # 中身は同じで、置き直した
+    assert front(case, bash="ls") is None and Talk(case).bash("ls")["stop"] is None
+    sh(case, f"rm -rf {KEPT}/code")
+    assert front(case, bash="ls") is None and front(case, bash="git push --force")
+
+
+# ---------------------------------------------------------------- 人がいない間に変わった docker の類
+BODY = "import sys, pathlib; sys.path.insert(0, 'tools'); import after_guard as a; print(a.pr_body(pathlib.Path('.'), '本文'))"
+
+
+@pytest.mark.parametrize("ended", [True, False], ids=["番が終わった", "途中で止まった"])
+@pytest.mark.parametrize("mode", ["", LEAD])
+def test_人が戻った後も_人がいない間に変わった_docker_の名前を出す(mode, ended, case):
+    lead = Talk(case, mode=LEAD) if mode else entrusted(case)
+    assert lead.bash("git switch -q -c w; mkdir -p docker; echo x > docker/a.sh; git add -A; git commit -q -m d; echo x > compose.override.yaml")["stop"] is None
+    lead.end() if ended else None
+    if not mode:
+        lead.end(**BACK)
+        (case / ACTIVE).unlink()
+    both = ("docker/a.sh", "compose.override.yaml")
+    me = Talk(case, session="later")
+    assert me.bash("ls")["stop"] is None
+    told = me.end()["told"]
+    assert all(x in told for x in both) and "docker/a.sh" not in me.end()["told"]          # 終わりは、会話ごとに 1 度
+    assert all(x in tool(case, ".claude/hooks/session_start.py", "--facts") for x in both)
+    assert all(x in tool(case, "-c", BODY) for x in both)
+    assert all(x in tool(case, "tools/lead_brief.py", "inbox") for x in both)
+    put(case, "docker/mine.sh", "x\n")                                     # 人がいる間に変わった物は、数えない
+    me.bash("ls")
+    assert "mine.sh" not in tool(case, "-c", BODY)
+    sh(case, "git add -A && git commit -q -m e && git push -q origin HEAD:main && git fetch -q")
+    assert "docker/a.sh" not in tool(case, "-c", BODY)                     # main に入ったら消える
+
+
+def test_人がいる会話だけなら_docker_の名前を出さない(case):
+    me = Talk(case)
+    me.bash("mkdir -p docker; echo x > docker/a.sh")
+    assert "docker/a.sh" not in me.end()["told"] + tool(case, ".claude/hooks/session_start.py", "--facts") + tool(case, "-c", BODY)
+
+
+def test_部品の置き場の部品が変わっても_その道具は打てない(case):
+    lead = Talk(case, mode=LEAD)
+    lead.bash("ls")
+    lead.bash("echo '# x' >> tools/stacks/guards.py")
+    ask(case, "tools/stacks/guards.py")
+    assert lead.before("uv run python tools/gh_rest.py pr-create --title x")["stop"]

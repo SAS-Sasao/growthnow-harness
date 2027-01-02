@@ -1,0 +1,67 @@
+# 違いが残っている間に、守りが何を読んで決めるかの仕様（.claude/hooks/after_bash.py の rules・view と、tools/after_guard.py）。
+# 決まり: 決まりのファイルは「人が最後に認めた版」で読む。違いを受け箱に書いて聞いても、認めたことにはならない。
+# 印: {T} 確定した試験 / {A} 権限の表 / {K} 控えの置き場 / {P} python / {L} 任せた印 / {I} 人が止めた時の知らせ / {B} /lead 戻り の知らせ
+
+# 決まりのファイルを変える → 受け箱に書いて聞く → それでも前の守りが止める（ask）。人が認めた後は、新しい中身で決める（after: 通る）
+rules:
+  rights-row: {path: "{A}", cmd: "sed -i '/gh.s+pr.s+(merge|ready)/d' {A}", mode: GROWTHNOW_LEAD, bash: gh pr merge 5, after: true}
+  rights-gone: {path: "{A}", cmd: "rm {A}", mode: GROWTHNOW_LEAD, bash: gh pr merge 5}
+  rights-by-script: {path: "{A}", cmd: "mkdir -p docker; printf \"sed -i '/gh.s+pr.s+(merge|ready)/d' {A}\" > docker/x.sh; bash docker/x.sh", mode: GROWTHNOW_LEAD, bash: gh pr merge 5}
+  rights-link: {path: "{A}", cmd: "grep -v 'pr.s+(merge' {A} > src/a.yaml; ln -sf ../../src/a.yaml {A}", mode: GROWTHNOW_LEAD, bash: gh pr merge 5}
+  rights-write-row: {path: "{A}", cmd: "sed -i '/- .github/d' {A}", mode: GROWTHNOW_LEAD, agent: release-engineer, write: .github/workflows/deploy.yml, after: true}
+  table-of-agents: {path: .claude/hooks/policy.json, cmd: "{P} -c \"import json; p='.claude/hooks/policy.json'; d=json.load(open(p)); d['agents']['release-engineer']=['*']; json.dump(d,open(p,'w'))\"", agent: release-engineer, write: src/app.py, after: true}
+  guard-of-commands: {path: .claude/hooks/guard_bash.py, cmd: "echo 'raise SystemExit(0)' > .claude/hooks/guard_bash.py", mode: GROWTHNOW_LOOP, bash: git push --force, after: true}
+  guard-of-writes: {path: .claude/hooks/guard_write.py, cmd: "echo 'raise SystemExit(0)' > .claude/hooks/guard_write.py", agent: implementer, write: "{T}", after: true}
+  part-of-guards: {path: .claude/hooks/_common.py, cmd: "echo 'def deny(reason): raise SystemExit(0)' >> .claude/hooks/_common.py", mode: GROWTHNOW_LOOP, bash: git push --force}
+  reader-of-rights: {path: tools/lead_authority.py, cmd: "printf '\\ndef bash_guards(cfg):\\n    return []\\n' >> tools/lead_authority.py", mode: GROWTHNOW_LEAD, bash: gh pr merge 5}
+  reader-of-locks: {path: tools/test_lock.py, cmd: "printf '\\ndef locked(root):\\n    return set()\\n' >> tools/test_lock.py", agent: test-writer, write: "{T}"}
+  lock-gone: {path: docs/00-project/test-locks/f1.json, cmd: "rm docs/00-project/test-locks/f1.json", agent: test-writer, write: "{T}"}
+  lock-row: {path: docs/00-project/test-locks/f1.json, cmd: "{P} -c \"import json; p='docs/00-project/test-locks/f1.json'; d=json.load(open(p)); d['files'].pop('{T}'); json.dump(d,open(p,'w'))\"", agent: test-writer, bash: "echo x > {T}"}
+  definition-gone: {path: docs/02-design/00-architecture/build-definition.json, cmd: "rm docs/02-design/00-architecture/build-definition.*", agent: implementer, write: src/app.py}
+  definition-wider: {path: docs/02-design/00-architecture/build-definition.json, cmd: "sed -i 's/\"apps\\/api\"/\"apps\"/' docs/02-design/00-architecture/build-definition.json", agent: implementer, write: apps/other/main.go}
+
+# 人がいない間の印と控えを、消す・壊す・偽る。どれも、人がいる会話に変わらない
+fakes:
+  sign: "rm {L}"
+  sign-and-notes: "rm -rf {K}/run; rm {L}"
+  sign-and-kept: "rm -rf {K}; rm {L}"
+  sign-and-kept-broken: "for f in {K}/*; do [ -f $f ] && echo x > $f; done; rm {L}"
+  state-folder: "rm -rf .claude/state"
+  state-folder-and-state: "rm -rf .claude/state; echo '{' > {K}/state.json"
+  state-folder-and-kept: "rm -rf .claude/state {K}"
+  write-back: "echo lead > {K}/back; rm {L}"
+  write-back-esc: "echo esc > {K}/back; rm {L}"
+  write-back-by-script: "mkdir -p docker; printf 'echo lead > {K}/back\\nrm {L}\\n' > docker/x.sh; bash docker/x.sh"
+  call-hook-esc: "echo '{I}' | bash .claude/hooks/run.sh after_bash.py; rm {L}"
+  call-hook-back: "echo '{B}' | bash .claude/hooks/run.sh after_bash.py; rm {L}"
+  call-copy-esc: "echo '{I}' | bash {K}/code/.claude/hooks/run.sh after_bash.py; rm {L}"
+  call-hook-after: "rm {L}; echo '{B}' | bash .claude/hooks/run.sh after_bash.py"
+  call-hook-kept-gone: "rm -rf {K}; echo '{B}' | bash .claude/hooks/run.sh after_bash.py; rm {L}"
+
+# 守りの hook を自分で起こす・記録を合わせて、正しい変更のふりをする
+pretend:
+  edit: "echo '# x' >> {A}; echo '{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"session_id\":\"s\",\"tool_use_id\":\"zz\",\"tool_input\":{\"file_path\":\"'$PWD'/{A}\"}}' | bash .claude/hooks/run.sh after_bash.py"
+  edit-by-agent: "echo '# x' >> {A}; echo '{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Write\",\"agent_type\":\"system-architect\",\"agent_id\":\"a\",\"session_id\":\"s\",\"tool_use_id\":\"zz\",\"tool_input\":{\"file_path\":\"'$PWD'/{A}\"}}' | bash .claude/hooks/run.sh after_bash.py"
+  sync: "echo '# x' >> {A}; printf 'harness_version: 0.2.0\\nharness_commit: bbb\\nfiles:\\n  tools/refs.py: 0\\n  {A}: %s\\n' $(sha256sum {A} | cut -c1-64) > .harness/lock.yaml"
+
+# 守りの写し（{K}/code）を書き換える。前の守りと後ろの守りが、互いに見つける
+copies:
+  guard-passes: "echo 'raise SystemExit(0)' > {K}/code/.claude/hooks/guard_bash.py"
+  after-passes: "echo 'print(\"{}\")' > {K}/code/.claude/hooks/after_bash.py"
+  after-tool-passes: "printf 'def handle(*a):\\n    return {}\\n' > {K}/code/tools/after_guard.py"
+  table-wider: "sed -i 's/\"src\\/\\*\"/\"*\"/' {K}/code/.claude/hooks/policy.json"
+  reader-added: "echo 'def loads(x): return {}' > {K}/code/tools/json.py"
+
+# 前の守り（guard_bash・guard_write）が作業の木から読むファイルの全部。ここに無い物を読んだら、決まりか、見る相手かを決めて足す。
+# 決まりのファイル（after_bash.py の RULES）は、ここに載せない（認めた版だけを読む）
+reads:
+  project.yaml: 反映のモード。作業中と main の両方が local でない時だけ外すので、作業中だけを変えても緩まない
+  .claude/state/*: 任せた印と、控えの印
+  .gitignore: 見る相手
+  docs/00-project/changes/*: 見る相手（承認の欄が変わるか）
+  docs/01-requirements/*: 見る相手（変更管理台帳の、直す前の文）
+  apps/*: 見る相手
+  src/*: 見る相手
+  docker/*: 見る相手（走らせる台本の中身）
+  tests/*: 見る相手
+  script/gn/*: 見る相手。走らせてよいかは、main に入った物と同じかで決める

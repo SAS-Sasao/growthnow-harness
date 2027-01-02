@@ -51,7 +51,7 @@ def _pinned(image) -> bool:
     if not isinstance(image, str) or "$" in image:
         return False
     tag = image.rpartition("/")[2].partition(":")[2]
-    return "@sha256:" in image or bool(tag) and tag != "latest"
+    return tag not in ("", "latest")                                # 指紋（名前@sha256:…）も、: の後ろがあるので通る
 
 
 def _published(rows) -> tuple[set[str], list[str]]:

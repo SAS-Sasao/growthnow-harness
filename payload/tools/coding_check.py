@@ -26,6 +26,7 @@ import tempfile
 import tokenize
 
 import coding_std as C
+import id_shapes as ID
 import source_yaml as yaml
 import test_lock
 from stacks import stack as S
@@ -278,13 +279,17 @@ SECRETS = (     # (見る場所, 形, 何か)。値の形まで見て、名前�
 )
 
 
-NUMBER = r"[A-Z]{2,}(?:-[A-Z]{1,3}\d{1,4})*(?:-[A-Z]{2,})*-[A-Z]{0,3}\d{1,4}"      # 画面・メッセージなどの番号
 TOKEN = r"[a-z]+\d?(?:-(?:[a-z]+\d?|\d{1,3}))+"                         # 色の名前・欄の名前（語と 3 桁までの数を、ハイフンでつないだ物）
+
+
+def _label(value: str) -> bool:
+    """番号か名前に見える値。番号は、英大文字・ハイフン・数字だけで 3 つまでの組（MSG-C012・MSG-C31-001）。4 つ以上の組は鍵の形にもあるので、番号と読まない。"""
+    return bool(ID.BODY_RE.fullmatch(value)) and value.count("-") <= 2 or bool(re.fullmatch(TOKEN, value))
 
 
 def _secret(value: str | None, named: bool, word: str | None) -> bool:
     """名前で見つけた値は、英数の入った 8 字以上（パスワードの名前なら 6 字以上）だけを秘密と読む（場所・画面の文・項目の名前・番号は読まない）。"""
-    return not named or bool(len(value) >= (6 if word else 8) and value.isascii() and re.search(r"\d", value) and re.search(r"[A-Za-z]", value) and not re.search(r"^/|://|[{}$<>]", value) and not re.fullmatch(f"{NUMBER}|{TOKEN}", value))
+    return not named or bool(len(value) >= (6 if word else 8) and value.isascii() and re.search(r"\d", value) and re.search(r"[A-Za-z]", value) and not re.search(r"^/|://|[{}$<>]", value) and not _label(value))
 
 
 def _secrets(root, files, out: Scan) -> None:

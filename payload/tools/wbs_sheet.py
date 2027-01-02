@@ -240,7 +240,11 @@ def deliverable_ref(it: dict, docs: dict[str, dict]) -> dict:
             if ranges is None:
                 out["target"] = paren
                 # 道具（wbs_plan）が作った行の括弧は対象の名前（シナリオ名など）。人の行の括弧は章の指定として目録と合わせる
-                if d.get("parts") and ("章" in paren or not _s(it.get("from"))):
+                # 作業範囲の名前で始まる括弧（「受注の章」「移行の要件」）は担当分の指し方で、章の指定ではない（番号を書けば章と読む）
+                scope = _s(it.get("scope"))
+                own = (scope not in ("", "共通") and re.match(re.escape(scope) + r"($|[の・（( 　])", paren) is not None
+                       and not re.search(r"\d", paren))
+                if d.get("parts") and not own and ("章" in paren or not _s(it.get("from"))):
                     out["problems"].append(f"「{paren}」は {out['doc']} の章（目録の parts）に無い")
     order = [str(p.get("part")) for p in d.get("parts") or [] if isinstance(p, dict)]
     for a, b in ranges or []:
@@ -782,6 +786,11 @@ def long_names(plan: dict, who=None, team=None) -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------- 検査（spec_check の W から呼ぶ）
+def _plain_task(v) -> str:
+    """作業の名前を比べる形（空白と括弧の中の補足を除く）。"""
+    return re.sub(r"\s|（[^（）]*）|\([^()]*\)", "", _s(v))
+
+
 def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str, str]]:
     """[(error|warn, コード, 中身)]。W1 = 作れない・逆の日付（エラー）/ W2 = 抜け・食い違い（警告）。"""
     out: list[tuple[str, str, str]] = []
@@ -801,6 +810,7 @@ def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str,
     if _s(wbs.get("delay_days")) and _s(wbs.get("delay_days")) not in DELAY_MODES:
         out.append(("warn", "W2", f"wbs の delay_days「{wbs.get('delay_days')}」は 暦日・営業日 のどちらでもない（暦日で数える）"))
     used: set[str] = set()
+    tasks: dict[str, list[str]] = {}   # フェーズの番号 → wbs のタスクの名前（W2 の二重の知らせで、重なる物を挙げる）
     for i, it in enumerate(wbs.get("items") or [], 1):
         if not isinstance(it, dict):
             out.append(("error", "W1", f"wbs の {i} 行目が辞書でない"))
@@ -814,7 +824,9 @@ def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str,
             if phases and not known:
                 out.append(("error", "W1", f"{where} のフェーズ「{it.get('phase')}」が schedule の一番上の段に無い"))
             if known:
-                used.add(next(p[0] for p in phases if p[1] == ph))
+                no = next(p[0] for p in phases if p[1] == ph)
+                used.add(no)
+                tasks.setdefault(no, []).append(_plain_task(it.get("task")))
         if not _s(it.get("task")):
             out.append(("error", "W1", f"wbs の {i} 行目に L4 のタスク（task）が無い"))
         if not _s(it.get("area")):
@@ -857,8 +869,12 @@ def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str,
     for no in sorted(used):
         kids = [r for r in sched if _s(r.get("wbs")).startswith(no + ".")]
         if kids:
+            same = [_s(r.get("task")) for r in kids
+                    if (a := _plain_task(r.get("task"))) and any(b and (a in b or b in a) for b in tasks.get(no, []))]
+            names = "・".join(f"「{x}」" for x in same[:5]) + (f" ほか {len(same) - 5} 件" if len(same) > 5 else "")
             out.append(("warn", "W2", f"フェーズ {no} の作業が schedule（{len(kids)} 行）と wbs の両方にある。"
-                                      "schedule は大日程（一番上の段）だけにし、細かい作業は wbs に寄せる（二重に持たない）"))
+                                      "schedule は大日程（一番上の段）だけにし、細かい作業は wbs に寄せる（二重に持たない）"
+                                      + (f"。同じ名前の作業: {names}" if same else "")))
     return out
 
 

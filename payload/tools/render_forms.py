@@ -116,6 +116,31 @@ def fix_zip(path: pathlib.Path, when: dt.datetime | None = None) -> None:
             z.writestr(info, data)
 
 
+# 公的な様式に埋まった、元の機関の機密ラベルの印（様式を配る機関の組織のもので、案件の成果物の区分ではない）
+LABELS_IN_FILE = ((rb'<Relationship [^>]*Target="/?docMetadata/LabelInfo\.xml"[^>]*/>', "_rels/.rels"),
+                  (rb'<Override PartName="/docMetadata/LabelInfo\.xml"[^>]*/>', "[Content_Types].xml"),
+                  (rb'<property [^>]*name="MSIP_[^>]*>.*?</property>', "docProps/custom.xml"))
+
+
+def strip_parts(path: pathlib.Path, marks: tuple = LABELS_IN_FILE) -> None:
+    """Office のファイルから、機密ラベルの部品と marks（消す形, どの部品か）の物を落とす。ほかの中身と zip の中の時刻は変えない。"""
+    with zipfile.ZipFile(path) as z:
+        items = [(i, z.read(i.filename)) for i in z.infolist()]
+    kept = []
+    for info, data in items:
+        if info.filename == "docMetadata/LabelInfo.xml":
+            continue
+        for pattern, where in marks:
+            if info.filename.startswith(where):
+                data = re.sub(pattern, b"", data, flags=re.S)
+        kept.append((info, data))
+    if [d for _, d in kept] == [d for _, d in items]:
+        return
+    with zipfile.ZipFile(path, "w") as z:
+        for info, data in kept:
+            z.writestr(info, data)
+
+
 def fill_text(text: str, ctx: dict) -> str:
     for k, v in ctx.items():
         text = text.replace("{" + k + "}", str(v))
@@ -1155,10 +1180,14 @@ def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_met
     PEOPLE = people.People(next((x.get("items") for r, x in srcs.items()
                                  if str(r).endswith("stakeholders.yaml") and isinstance(x, dict)), None))
     if form.get("kind") == "docx":
-        return fill_docx(form, tpl, d, parts, srcs, no_meta, ctx, path, h)
-    if form.get("kind") == "xlsx":
-        return fill_xlsx(form, tpl, d, parts, srcs, ctx, path)
-    return {"warnings": [f"form.kind「{form.get('kind')}」は無い（docx・xlsx）"], "skipped": True}
+        res = fill_docx(form, tpl, d, parts, srcs, no_meta, ctx, path, h)
+    elif form.get("kind") == "xlsx":
+        res = fill_xlsx(form, tpl, d, parts, srcs, ctx, path)
+    else:
+        return {"warnings": [f"form.kind「{form.get('kind')}」は無い（docx・xlsx）"], "skipped": True}
+    if tpl.parent.parts[-2:] == ("templates", "public") and path.is_file():   # 自前の様式（docs/templates/）の印は変えない
+        strip_parts(path)
+    return res
 
 
 # ---------------------------------------------------------------- 様式と対応表の照合（spec_check の X1）

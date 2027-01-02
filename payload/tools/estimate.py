@@ -958,7 +958,13 @@ def parse_steps(vals: list[str], names: list[str] = STEPS) -> dict[str, float]:
         k, _, n = v.partition("=")
         if k not in names:
             raise SystemExit(f"--step の名前「{k}」は L6 の名前（{'・'.join(names)}）でない")
-        out[k] = float(n)
+        try:
+            days = float(n)
+        except ValueError:
+            days = -1.0
+        if not 0 <= days < float("inf"):
+            raise SystemExit(f"--step「{v}」の日数は 0 以上の数で書く")
+        out[k] = days
     return out
 
 

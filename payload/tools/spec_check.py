@@ -2484,7 +2484,9 @@ def check_screens(repo: "Repo", rep: Report):
 
 
 # 全員が使う画面（V6）: ログイン・メニューの種類と、名前で分かるもの
-EVERYONE_TYPES, EVERYONE_NAMES = ("ログイン・認証", "メニュー"), re.compile(r"パスワード|エラー|ヘルプ")
+EVERYONE_TYPES = ("ログイン・認証", "メニュー")
+# 名前の形で見る（「取込エラー一覧」「ヘルプデスクの受付」のような業務の画面は当てない）
+EVERYONE_NAMES = re.compile(r"パスワードの?(変更|再設定|再発行)|^(共通の?|システム)?エラー(の?(画面|案内|表示))?$|^(操作の?)?ヘルプ(の?(画面|表示))?$")
 
 
 def check_screen_users(repo: "Repo", rep: Report, where: str, screens: list[dict]) -> None:

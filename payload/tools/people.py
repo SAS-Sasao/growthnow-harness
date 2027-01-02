@@ -286,11 +286,18 @@ class Names(People):
         return s.strip()
 
     def _named(self, s: str) -> str:
-        """「ID（その ID の名前）」は名前だけにする（ID を名前に置き換えて「帳票一覧（帳票一覧）」と重ねない）。"""
+        """「ID（その ID の名前）」「ID「名前」」「ID: 名前」は名前だけにする（ID を名前に置き換えて「帳票一覧（帳票一覧）」と重ねない）。"""
         def one(m):
-            got = m.group(2).strip()
+            got = (m.group(2) or m.group(3) or "").strip()
             return (got, True) if got == self.name(m.group(1)) != m.group(1) else (m.group(0), False)
-        return put_names(s, re.compile("(" + ANY_ID.pattern + r")[^\S\n]*[（(]([^（）()\n]+)[）)]"), one)
+
+        def before(m):   # 「ID: 名前」の「ID: 」だけを消す
+            name = self.name(m.group(1))
+            return ("", False) if name != m.group(1) and m.string.startswith(name, m.end()) else (m.group(0), False)
+        ids = "(" + ANY_ID.pattern + ")"
+        inner = r"((?:[^（）()\n]|[（(][^（）()\n]*[）)])+)"   # 名前の中の括弧は 1 段まで
+        s = put_names(s, re.compile(ids + r"[^\S\n]*(?:[（(]" + inner + r"[）)]|「([^「」\n]+)」)"), one)
+        return put_names(s, re.compile(ids + r"[^\S\n]*[:：][^\S\n]*"), before)
 
     def _swap(self, s: str) -> str:
         def one(m):

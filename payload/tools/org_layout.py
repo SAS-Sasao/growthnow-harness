@@ -107,9 +107,12 @@ def count_of(p: dict) -> int | str | None:
 def count_text(p: dict, gap: str = " ") -> str:
     """人数の出し方（「80 人」「約 80 人」）。人数が無ければ空。gap: 数と「人」の間。"""
     n = count_of(p)
-    if str(n).startswith("TBD") or n == "未定":   # 「TBD 人」と出さない
+    if n is None:
+        return ""
+    if re.match(r"(?i)TBD|未定|未確認", str(n)):   # 「TBD 人」「未確認 人」と出さない
         return "人数未定"
-    return "" if n is None else str(n) if str(n).endswith("人") else f"{n}{gap}人"
+    said = not re.search(r"\d", str(n)) or str(n).endswith("人")   # 「若干名」のように、数の無い言い方はそのまま
+    return str(n) if said else f"{n}{gap}人"
 
 
 def heads(people: list[dict]) -> int:

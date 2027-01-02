@@ -800,10 +800,10 @@ def _(box, state):
 <h3 id="s-起こす順">起こす順</h3>
 <ol>
 <li>起動の入口がある部品を全部 <code class="nw">build</code> する（1 回の実行で 1 度だけ。古い組み立てを試さないため）</li>
-<li><code class="nw">db_reset</code> を打つ。DB は <code class="nw">env.services</code> の compose で先に起こしておく</li>
+<li><code class="nw">db_reset</code> を打つ。<code class="nw">env.services</code> を書いた案件では、DB をそろえる道具（<code class="nw">tools/stacks/environment.py</code>）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる</li>
 <li>常駐する部品を全部 <code class="nw">start</code> し、どれも <code class="nw">alive.url</code> が <code class="nw">alive.expect</code> を返すまで待つ。上限は 120 秒</li>
 <li>シナリオを 1 本走らせる。次のシナリオの前に、また <code class="nw">db_reset</code> を打つ</li>
-<li>全部終わったら止める合図を送り、10 秒で終わらなければ止め切る。試験が途中で止められても、部品は残らない</li>
+<li>全部終わったら止める合図を送り、15 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない</li>
 </ol>
 <ul>
 <li>起こす前に番号（ポート）が使われていれば止まる。前に起こした古いアプリを試して、合格と読まないためである。同じ理由で、並べて走らせることはできない</li>
@@ -823,7 +823,7 @@ def _(box, state):
 </thead>
 <tbody>
 <tr>
-<td data-label="起きたこと"><div class="cw">応答か出力に <code class="nw">red.marker</code> の印がある</div></td>
+<td data-label="起きたこと"><div class="cw">応答（404 と 405 を除く）か出力に <code class="nw">red.marker</code> の印がある</div></td>
 <td data-label="出る物"><code class="nw">Unimplemented</code>（<code class="nw">AssertionError</code> の仲間）</td>
 <td data-label="読み方"><div class="cw">未実装</div></td>
 </tr>
@@ -838,15 +838,24 @@ def _(box, state):
 <td data-label="読み方"><div class="cw">環境か入口の誤り。部品の記録の終わりも出す</div></td>
 </tr>
 <tr>
-<td data-label="起きたこと"><div class="cw"><code class="nw">outside</code> を使う手順のファイルが、起動の入口を持つ部品の中を import している</div></td>
+<td data-label="起きたこと"><div class="cw"><code class="nw">outside</code> を使う手順が、起動の入口を持つ部品の中を import した</div></td>
 <td data-label="出る物"><code class="nw">StackError</code></td>
 <td data-label="読み方"><div class="cw">手順を、外から叩く形に直す</div></td>
+</tr>
+<tr>
+<td data-label="起きたこと"><div class="cw">手順が <code class="nw">Unimplemented</code> を <code class="nw">except</code> や <code class="nw">pytest.raises</code> で受けた</div></td>
+<td data-label="出る物"><code class="nw">StackError</code></td>
+<td data-label="読み方"><div class="cw">受けない形に直す。実装の前から通って見えるためである</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>骨組みを置く段では、アプリが起きて <code class="nw">alive.url</code> に応え、まだ無い機能には印を含む応答（HTTP なら 501）を返す所まで作る。起きないと、赤でなく環境の誤りになる。</p>
+<p>骨組みを置く段では、アプリが起きて <code class="nw">alive.url</code> に応え、まだ無い機能には印を含む応答（HTTP なら 501）を返す所まで作る。起きないと、赤でなく環境の誤りになる。どの道筋にも印を返す骨組みにしない。道筋の打ち間違いが、未実装に見えるためである。</p>
 <p><code class="nw">outside</code> を使った試験には、結果の記録に印（<code class="nw">outside</code>）が付く。</p>
+<ul>
+<li>手順が部品のファイルをコマンドで直に打つ形は、機械では見ない。レビューで見る</li>
+<li>「fixture 'outside' not found」と出たら、<code class="nw">tests/conftest.py</code> が前の版のままである。案件で直していると、同期で入れ替わらない。汎用版の物に合わせる</li>
+</ul>
 <h2 id="s-画面の試験の起動と見本データ">画面の試験の起動と見本データ</h2>
 <p>毎晩の画面の試験（<code class="nw">tests/e2e/</code>）の前に、部品を起こして見本データを入れる。</p>
 <div class="tbl stack">
@@ -860,25 +869,26 @@ def _(box, state):
 <tbody>
 <tr>
 <td><div class="cw"><code class="nw">bash tools/stacks/e2e-up.sh</code></div></td>
-<td><div class="cw xl"><code class="nw">docker/e2e-up.sh</code> があれば、それを打つ。無ければ次の <code class="nw">up</code> を打つ。<code class="nw">--check</code> を付けると、起こし方があるかだけを見る</div></td>
+<td><div class="cw"><code class="nw">docker/e2e-up.sh</code> があれば、それを打つ。無ければ次の <code class="nw">up</code> を打つ。<code class="nw">--check</code> を付けると、起こし方があるかだけを見る</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/outside.py up</code></div></td>
-<td><div class="cw xl"><code class="nw">env.services</code> の DB → <code class="nw">build</code> → <code class="nw">db_reset</code> → <code class="nw">start</code> → <code class="nw">seed</code> の順に打ち、部品を起こしたまま終わる。途中で落ちたら、起こした物を止めて 0 以外で終わる</div></td>
+<td><div class="cw"><code class="nw">build</code> → <code class="nw">db_reset</code> → <code class="nw">start</code> → <code class="nw">seed</code> の順に打ち、部品を起こしたまま終わる。途中で落ちたら、起こした物を止めて 0 以外で終わる</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/outside.py down</code></div></td>
-<td><div class="cw xl"><code class="nw">up</code> が起こした部品だけを止める。DB は止めない</div></td>
+<td><div class="cw"><code class="nw">up</code> が起こした部品だけを止める。DB は止めない</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/outside.py url 部品</code></div></td>
-<td><div class="cw xl">部品の URL の頭を出す</div></td>
+<td><div class="cw">部品の URL の頭を出す</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <ul>
-<li><code class="nw">up</code> は <code class="nw">db_reset</code> を打つので、<code class="nw">env.services</code> の DB の中身は消える。手で入れた値を残したい DB を <code class="nw">env.services</code> に書かない</li>
+<li>DB を使う案件では、先に <code>uv run python tools/stacks/environment.py prepare</code> で道具と DB をそろえる</li>
+<li><code class="nw">up</code> は <code class="nw">db_reset</code> を打つので、<code class="nw">env.services</code> の DB の中身は消える</li>
 <li>部品の記録は <code class="nw">out/nightly/app/</code> に残る</li>
 <li>起動の入口が無い部品（同梱の <code class="nw">python-api</code> と <code class="nw">react-web</code> など）は起こさず、名前と理由を出す。その部品も要る画面の試験は、今までどおり <code class="nw">docker/e2e-up.sh</code> を書く</li>
 </ul>

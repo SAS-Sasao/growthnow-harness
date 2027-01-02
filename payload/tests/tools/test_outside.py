@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-import http.server
 import json
 import os
 import pathlib
@@ -14,7 +13,7 @@ import signal
 import socket
 import subprocess
 import sys
-import threading
+import types
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -29,7 +28,7 @@ DEF = "docs/02-design/00-architecture/build-definition.yaml"
 
 # ---------------------------------------------------------------- 同じ働きのアプリを、違う言語で
 # GET /health → 200。POST /orders → 枠の中なら 201 と「確定」、超えたら 201 と「保留」
-PY = '''import http.server, json, os, sys
+PY = '''import http.server, json, os, sys, time
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def reply(self, code, text, **headers):
@@ -42,6 +41,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == "/old": return self.reply(302, "", Location="/health")
         if self.path == "/env": return self.reply(200, json.dumps(dict(os.environ)))
         if self.path.startswith("/echo"): return self.reply(200, self.path)
+        if self.path == "/marked": return self.reply(404, "GN_NOT_IMPLEMENTED")
+        if self.path == "/sjis": self.send_response(200); self.end_headers(); return self.wfile.write("受注".encode("cp932"))
+        if self.path == "/cut": self.send_response(200); self.send_header("Content-Length", "99"); self.end_headers(); return self.wfile.write(b"ab")
+        if self.path in ("/huge", "/drip"):
+            self.send_response(200); self.end_headers()
+            while True: self.wfile.write(b"x" * (1 << 20 if self.path == "/huge" else 1)); self.wfile.flush(); time.sleep(0 if self.path == "/huge" else 0.05)
         if self.path == "/die": self.reply(200, "bye"); self.wfile.flush(); os._exit(3)
         self.reply(404, "404 page not found")
     def do_POST(self):
@@ -288,23 +293,151 @@ def test_応答の番号が違い続ければ_上限で止まり_最後の応答
 
 
 # ---------------------------------------------------------------- 起こす・止める
-def test_番号が使われていれば_前のアプリを試さずに止まる(apps):
+@pytest.mark.parametrize("host, stops", [("127.0.0.1", True), ("0.0.0.0", True), ("::1", False)])
+def test_番号が使われていれば_前のアプリを試さずに止まる(apps, host, stops):
+    """::1 だけで開いたアプリは、127.0.0.1 あての要求に答えないので、試す相手を取り違えない。"""
     a, port = apps()
-    with http.server.ThreadingHTTPServer(("127.0.0.1", port), http.server.SimpleHTTPRequestHandler) as old:
-        threading.Thread(target=old.serve_forever, daemon=True).start()
-        with pytest.raises(outside().StackError, match=f"{port}.*使われている"), a.scenario():
-            pass
-        old.shutdown()
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as old:
+        try:
+            old.bind((host, port))
+        except OSError as e:
+            pytest.skip(f"{host} で開けない（{e}）")
+        old.listen()
+        if stops:
+            with pytest.raises(outside().StackError, match=f"(?s){port}.*使われている.*ss -ltnp"), a.scenario():
+                pass
+        else:
+            with a.scenario():
+                assert a.http("GET", "/health").text == "ok"
 
 
 def test_組み立てと初期化と起動の順と_シナリオごとの初期化(tmp_path):
     log = "#!/bin/sh\necho NAME >> order.log\n"
-    port = project(tmp_path, build=log.replace("NAME", "build"), db_reset=log.replace("NAME", "db_reset"),
+    port = project(tmp_path, build=log.replace("NAME", "build"), db_reset=log.replace("NAME", "db_reset"), seed=log.replace("NAME", "seed"),
                    start=f"#!/bin/sh\necho start >> order.log\nexec '{sys.executable}' apps/api/app.py\n")
     p = pytest_in(tmp_path)
     assert "2 passed" in p.stdout, p.stdout
     assert (tmp_path / "order.log").read_text().split() == ["build", "db_reset", "start", "db_reset"]
     assert gone(port, 0)
+
+
+def two(root: pathlib.Path, **starts) -> dict[str, int]:
+    """部品 2 つの案件。starts は、起動の入口を替える部品。"""
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    ports = {name: free_port() for name in ("api", "web")}
+    for name, port in ports.items():
+        write(root, f"apps/{name}/app.py", PY.replace("PORT", str(port)).replace("BODY", "pass"))
+        script(root, f"script/gn/{name}/start", starts.get(name) or f"#!/bin/sh\nexec '{sys.executable}' apps/{name}/app.py\n")
+    define(root, [component(port, name) for name, port in ports.items()])
+    return ports
+
+
+def test_部品が_2_つなら_どちらに送るかを書かせる(tmp_path):
+    ports = two(tmp_path)
+    a = outside().Apps(tmp_path)
+    with a.scenario():
+        for name, port in ports.items():
+            assert a.http("GET", "/health", component=name).status == 200 and a.url(name).endswith(f":{port}")
+        with pytest.raises(outside().StackError, match="api・web"):
+            a.http("GET", "/health")
+    a.stop()
+    assert all(gone(p, 0) for p in ports.values())
+
+
+@pytest.mark.parametrize("name", ["api", "web"])
+def test_部品の片方が起きなければ_もう片方も残さない(tmp_path, name):
+    ports = two(tmp_path, **{name: "#!/bin/sh\nsleep 1\nexit 5\n"})
+    with pytest.raises(outside().StackError, match=f"{name}.*終了コード 5"), outside().Apps(tmp_path).scenario():
+        pass
+    assert all(gone(p, 0) for p in ports.values())
+
+
+def test_裏へ回って先に終わる入口は_起きたと数えず_残さない(apps):
+    a, port = apps(start=f"#!/bin/sh\n'{sys.executable}' apps/api/app.py &\nsleep 1\nexit 0\n")
+    with pytest.raises(outside().StackError, match="終了コード 0.*前に出たまま"), a.scenario():
+        time.sleep(3)
+    assert gone(port, 0)
+
+
+def test_止めても番号が空かなければ_黙って終わらない(tmp_path):
+    """別の組へ移った子には、止める合図が届かない。残ると、次の回が古いアプリに当たる。"""
+    port = project(tmp_path, start=f"#!/bin/sh\nsetsid '{sys.executable}' apps/api/app.py &\necho $! > pid\nwait\n")
+    a = outside().Apps(tmp_path)
+    try:
+        with a.scenario():
+            pass
+        with pytest.raises(outside().StackError, match=f"{port}.*止めた後"):
+            a.stop()
+    finally:
+        for pid in subprocess.run(["pgrep", "-f", "^" + sys.executable + " apps/api/app.py"], capture_output=True, text=True).stdout.split():
+            if os.path.realpath(f"/proc/{pid}/cwd") == str(tmp_path.resolve()):
+                os.kill(int(pid), signal.SIGKILL)
+    assert gone(port)
+
+
+def database(monkeypatch, root: pathlib.Path, **wrong) -> list[str]:
+    """DB をそろえる道具（tools/stacks/environment）の代わり。呼ばれた物を記録する。"""
+    calls = []
+
+    class Failed(Exception):
+        pass
+
+    class Environment:
+        values = {"PGHOST": "127.0.0.1", "PGPORT": "55432"}
+
+        def __init__(self, at):
+            assert at == root.resolve()
+
+        def reset(self):
+            calls.append("reset")
+            if wrong:
+                raise Failed(wrong["why"])
+
+    fake = types.ModuleType("stacks.environment")
+    fake.Environment, fake.Failed, fake.CannotRun = Environment, Failed, type("CannotRun", (Exception,), {})
+    monkeypatch.setitem(sys.modules, "stacks.environment", fake)
+    return calls
+
+
+def with_db(root: pathlib.Path) -> int:
+    port = project(root, db_reset="#!/bin/sh\n: > wiped\n")
+    write(root, "docker/services.yaml", "services: {}\n")
+    part = component(port, db_reset="")
+    del part["absent"]["env"]
+    define(root, [part | {"env": {"services": "docker/services.yaml"}}])
+    return port
+
+
+def test_DB_は_そろえる道具に戻させ_接続の値を部品に渡す(tmp_path, monkeypatch):
+    """db_reset はデータを消す。その道具が起こした DB かを確かめずに、ここから直に打たない。"""
+    with_db(tmp_path)
+    calls = database(monkeypatch, tmp_path)
+    monkeypatch.setenv("PGHOST", "db.example.invalid")
+    a = outside().Apps(tmp_path)
+    for n in (1, 2):
+        with a.scenario():
+            assert a.http("GET", "/env").json()["PGHOST"] == "127.0.0.1" and calls == ["reset"] * n
+    a.stop()
+    assert not (tmp_path / "wiped").exists()
+
+
+@pytest.mark.parametrize("have", [True, False], ids=["道具が断る", "道具が無い"])
+def test_DB_をそろえる道具が断るか無ければ_何も消さず起こさない(tmp_path, monkeypatch, have):
+    port = with_db(tmp_path)
+    if have:
+        database(monkeypatch, tmp_path, why="先に prepare を打つ")
+    else:
+        monkeypatch.setitem(sys.modules, "stacks.environment", None)
+    with pytest.raises(outside().StackError, match="先に prepare を打つ" if have else "environment"), outside().Apps(tmp_path).scenario():
+        pass
+    assert not (tmp_path / "wiped").exists() and not used(port)
+
+
+def test_DB_をそろえる道具に_ここで使う名前がある():
+    if not (TOOLS / "stacks/environment.py").is_file():
+        pytest.skip("tools/stacks/environment.py がまだ無い（入った後に照らす）")
+    from stacks import environment as e
+    assert callable(e.Environment.reset) and isinstance(e.Environment.values, property) and issubclass(e.Failed, Exception) and issubclass(e.CannotRun, Exception)
 
 
 @pytest.mark.parametrize("name", ["build", "db_reset"])
@@ -365,11 +498,13 @@ def test_部品に_試験の道具の環境変数を渡さない(apps, monkeypat
         monkeypatch.setenv(k, "x")
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(TOOLS), "/opt/lib"]))
     monkeypatch.setenv("APP_MODE", "stub")
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    monkeypatch.setenv("GITHUB_ENV", "x")
     a, _ = apps()
     with a.scenario():
         seen = a.http("GET", "/env").json()
-    assert not [k for k in seen if k.startswith("PYTEST_") or k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E")]
-    assert seen["APP_MODE"] == "stub" and seen["PYTHONPATH"] == "/opt/lib"
+    assert not [k for k in seen if k.startswith("PYTEST_") or k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E", "GITHUB_TOKEN", "GITHUB_ENV")]
+    assert seen["APP_MODE"] == "stub" and seen["PATH"] == os.environ["PATH"] and seen["PYTHONPATH"] == "/opt/lib"
 
 
 # ---------------------------------------------------------------- 叩く
@@ -394,6 +529,33 @@ def test_未実装の印は_応答の番号によらず_未実装として上が
     with a.scenario(), pytest.raises(outside().Unimplemented, match="GN_NOT_IMPLEMENTED") as e:
         a.http("POST", "/orders", json={})
     assert isinstance(e.value, AssertionError) and not isinstance(e.value, outside().StackError)
+
+
+def test_見つからない頁の印は_未実装と読まない(apps):
+    """骨組みが全部の道筋に印を返すと、手順の道筋の打ち間違いが未実装に見える。404 と 405 の印は数えない。"""
+    a, _ = apps()
+    with a.scenario():
+        assert a.http("GET", "/marked").status == 404
+
+
+def test_未実装の知らせを手順が飲み込んだら_通さない(tmp_path):
+    project(tmp_path, "骨組み")
+    write(tmp_path, TEST, "import pytest\ndef test_a(outside):\n    with pytest.raises(AssertionError):\n        outside.http('POST', '/orders', json={})\n")
+    got = red(tmp_path)
+    assert not got["ok"] and got["counts"]["テストの誤り"] == 1 and "飲み込" in got["rows"][0]["reason"], got
+
+
+def test_文字の形の違う応答も読め_終わらない応答と大きすぎる応答と切れた応答は_部品と道筋を言って止まる(apps, monkeypatch):
+    monkeypatch.setattr(outside(), "BODY", 5 << 20)
+    a, _ = apps()
+    with a.scenario():
+        r = a.http("GET", "/sjis")
+        assert r.body.decode("cp932") == "受注" and r.text
+        for path, why in (("/huge", "5 MB"), ("/drip", "1 秒"), ("/cut", "IncompleteRead")):
+            t = time.monotonic()
+            with pytest.raises(outside().StackError, match=f"api.*{path}.*{why}"):
+                a.http("GET", path, timeout=1 if path == "/drip" else 30)
+            assert time.monotonic() - t < 15
 
 
 def batch(root: pathlib.Path, text: str) -> None:
@@ -433,15 +595,16 @@ def test_終わる部品も_印を見て_終わらなければ上限で止める
 
 
 @pytest.mark.parametrize("line, stops", [("from api.core import credit", True), ("import api.core", True), ("from api import core", True),
-                                         ("import json, calendar", False), ("from steps_helper import x", False)])
+                                         ("import json, calendar", False), ("from steps_helper import x", False),
+                                         ("import importlib; importlib.import_module('api.core')", True), ("from steps_helper import reach; reach()", True)])
 def test_外から叩く手順が_部品の中を読んだら止まる(tmp_path, line, stops):
     project(tmp_path)
     write(tmp_path, "apps/api/core.py", "credit = 1\n")
-    write(tmp_path, "tests/steps/credit/steps_helper.py", "x = 1\n")
+    write(tmp_path, "tests/steps/credit/steps_helper.py", "x = 1\ndef reach():\n    import api.core\n")
     write(tmp_path, "pyproject.toml", '[tool.pytest.ini_options]\nbdd_features_base_dir = "specs/features"\npythonpath = ["apps"]\n')
     write(tmp_path, TEST, STEPS.replace("def _(box, outside, amount):\n", f"def _(box, outside, amount):\n    {line}\n"))
     p = pytest_in(tmp_path)
-    assert ("2 failed" in p.stdout and "apps/api/core.py" in p.stdout) if stops else "2 passed" in p.stdout, p.stdout
+    assert ("2 passed" not in p.stdout.replace("2 passed, 1 error", "") and "apps/api/core.py" in p.stdout) if stops else "2 passed" in p.stdout, p.stdout
 
 
 # ---------------------------------------------------------------- 今の案件
@@ -523,19 +686,12 @@ def test_見本データの入口が無ければ知らせ_落ちれば_起こし
     assert p.returncode == 1 and "seed" in p.stderr and "得意先が無い" in p.stderr and gone(port)
 
 
-def test_up_は_DB_を先に起こし_起こさない部品の名前と理由を出す(tmp_path):
-    port = project(tmp_path, db_reset="#!/bin/sh\necho reset >> order.log\n")
-    write(tmp_path, "docker/services.yaml", "services: {}\n")
-    part = component(port, db_reset="")
-    part["env"] = {"services": "docker/services.yaml"}
-    del part["absent"]["env"]
-    define(tmp_path, [part, {"id": "web", "bundle": "react-web"}])
-    script(tmp_path, "bin/docker", '#!/bin/sh\necho "docker $*" >> order.log\n')
+def test_up_は_起こさない部品の名前と理由を出す(tmp_path):
+    port = project(tmp_path)
+    define(tmp_path, [component(port), {"id": "web", "bundle": "react-web"}])
     try:
-        p = cli(tmp_path, "up", PATH=f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
-        assert p.returncode == 0, p.stdout + p.stderr
-        assert (tmp_path / "order.log").read_text().splitlines() == ["docker compose -f docker/services.yaml up -d --wait", "reset"]
-        assert "web" in p.stdout and "compose.yaml が起こす" in p.stdout
+        p = cli(tmp_path, "up")
+        assert p.returncode == 0 and "web" in p.stdout and "compose.yaml が起こす" in p.stdout, p.stdout + p.stderr
     finally:
         cli(tmp_path, "down")
 

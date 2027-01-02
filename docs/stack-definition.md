@@ -190,10 +190,10 @@ def _(box, state):
 ### 起こす順
 
 1. 起動の入口がある部品を全部 `build` する（1 回の実行で 1 度だけ。古い組み立てを試さないため）
-2. `db_reset` を打つ。DB は `env.services` の compose で先に起こしておく
+2. `db_reset` を打つ。`env.services` を書いた案件では、DB をそろえる道具（`tools/stacks/environment.py`）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる
 3. 常駐する部品を全部 `start` し、どれも `alive.url` が `alive.expect` を返すまで待つ。上限は 120 秒
 4. シナリオを 1 本走らせる。次のシナリオの前に、また `db_reset` を打つ
-5. 全部終わったら止める合図を送り、10 秒で終わらなければ止め切る。試験が途中で止められても、部品は残らない
+5. 全部終わったら止める合図を送り、15 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない
 
 - 起こす前に番号（ポート）が使われていれば止まる。前に起こした古いアプリを試して、合格と読まないためである。同じ理由で、並べて走らせることはできない
 - シナリオの途中で部品が落ちれば、そのシナリオが落ちる。合間に落ちていれば、次のシナリオが落ちる。どちらも、その次の前に起こし直す
@@ -204,14 +204,18 @@ def _(box, state):
 
 | 起きたこと | 出る物 | 読み方 |
 |---|---|---|
-| 応答か出力に `red.marker` の印がある | `Unimplemented`（`AssertionError` の仲間） | 未実装 |
+| 応答（404 と 405 を除く）か出力に `red.marker` の印がある | `Unimplemented`（`AssertionError` の仲間） | 未実装 |
 | 印が無く、手順の `assert` が落ちた | `AssertionError` | 実装の前なら、URL や項目の名前の打ち間違いを疑う |
 | 起きない・応えない・入口が落ちた・番号が使われている | `StackError` | 環境か入口の誤り。部品の記録の終わりも出す |
-| `outside` を使う手順のファイルが、起動の入口を持つ部品の中を import している | `StackError` | 手順を、外から叩く形に直す |
+| `outside` を使う手順が、起動の入口を持つ部品の中を import した | `StackError` | 手順を、外から叩く形に直す |
+| 手順が `Unimplemented` を `except` や `pytest.raises` で受けた | `StackError` | 受けない形に直す。実装の前から通って見えるためである |
 
-骨組みを置く段では、アプリが起きて `alive.url` に応え、まだ無い機能には印を含む応答（HTTP なら 501）を返す所まで作る。起きないと、赤でなく環境の誤りになる。
+骨組みを置く段では、アプリが起きて `alive.url` に応え、まだ無い機能には印を含む応答（HTTP なら 501）を返す所まで作る。起きないと、赤でなく環境の誤りになる。どの道筋にも印を返す骨組みにしない。道筋の打ち間違いが、未実装に見えるためである。
 
 `outside` を使った試験には、結果の記録に印（`outside`）が付く。
+
+- 手順が部品のファイルをコマンドで直に打つ形は、機械では見ない。レビューで見る
+- 「fixture 'outside' not found」と出たら、`tests/conftest.py` が前の版のままである。案件で直していると、同期で入れ替わらない。汎用版の物に合わせる
 
 ## 画面の試験の起動と見本データ
 
@@ -220,11 +224,12 @@ def _(box, state):
 | 命令 | すること |
 |---|---|
 | `bash tools/stacks/e2e-up.sh` | `docker/e2e-up.sh` があれば、それを打つ。無ければ次の `up` を打つ。`--check` を付けると、起こし方があるかだけを見る |
-| `uv run python tools/stacks/outside.py up` | `env.services` の DB → `build` → `db_reset` → `start` → `seed` の順に打ち、部品を起こしたまま終わる。途中で落ちたら、起こした物を止めて 0 以外で終わる |
+| `uv run python tools/stacks/outside.py up` | `build` → `db_reset` → `start` → `seed` の順に打ち、部品を起こしたまま終わる。途中で落ちたら、起こした物を止めて 0 以外で終わる |
 | `uv run python tools/stacks/outside.py down` | `up` が起こした部品だけを止める。DB は止めない |
 | `uv run python tools/stacks/outside.py url 部品` | 部品の URL の頭を出す |
 
-- `up` は `db_reset` を打つので、`env.services` の DB の中身は消える。手で入れた値を残したい DB を `env.services` に書かない
+- DB を使う案件では、先に `uv run python tools/stacks/environment.py prepare` で道具と DB をそろえる
+- `up` は `db_reset` を打つので、`env.services` の DB の中身は消える
 - 部品の記録は `out/nightly/app/` に残る
 - 起動の入口が無い部品（同梱の `python-api` と `react-web` など）は起こさず、名前と理由を出す。その部品も要る画面の試験は、今までどおり `docker/e2e-up.sh` を書く
 

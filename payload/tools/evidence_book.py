@@ -28,12 +28,14 @@ Recorder で手順を包み、画面・api のログ（要求の ID で絞る）
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import difflib
 import functools
 import io
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -215,7 +217,9 @@ def load_runs(evdir: pathlib.Path) -> list[dict]:
                 problems.append(("読めない記録がある", f"results.jsonl の {i} 行目を読めない（{e}）"))
                 clouded = "読めない記録がある"
                 continue
-            recs.append({**EC.scrub(r), "_line": i, "_leak": EC.leaks(r)})   # 読んだ所で伏せる（判定・check・成績書は、伏せた値しか持たない）
+            clean = EC.scrub(r)
+            clean |= {k: EC.no_paths(clean[k]) for k in ("error", "capture_error", "aborted", "skipped") if isinstance(clean.get(k), str)}
+            recs.append({**clean, "_line": i, "_leak": EC.leaks(r)})   # 読んだ所で伏せる（判定・check・成績書は、伏せた値しか持たない）
         if EC.leaks(meta):
             problems.append(("伏せていない値がある", "run.json に伏せていない値がある（メール・電話・認証の情報らしい形。evidence_capture で取り直す）"))
             meta = EC.scrub(meta)
@@ -259,7 +263,7 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict], found: list[
                 if f["why"] not in bad.setdefault((f["run"], k), []):
                     bad[(f["run"], k)].append(f["why"])
     out = {}
-    outer, ran = EC.external_ids(root), ran_states(root)
+    outer, ran, tz = EC.external_ids(root), ran_states(root), zone(root)[0]
     for k, (it, p) in idx.items():
         hist = used_runs(per.get(k, []), runs, k[0] in outer)
         pr = [m for m, _ in probs.get(k, [])]
@@ -275,7 +279,7 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict], found: list[
             v, note = _outer_verdict(v, note, str(runs[n]["meta"].get("with") or ""), ran.get(" ".join(k), "未実施"))
         out[k] = {"verdict": v, "note": note, "run": runs[n]["meta"], "dir": runs[n]["dir"],
                   "steps": _by_no(recs, "step"), "expects": _by_no(recs, "expect"),
-                  "runs": len(per[k]), "previous": judged[at - 1][0] if at > 0 else "",
+                  "runs": len(per[k]), "previous": judged[at - 1][0] if at > 0 else "", "tz": tz,
                   "defects": sorted({str(r["defect"]) for r in recs if r.get("defect")})}   # 記録の任意のキー defect（不具合の管理の番号）
     return out
 
@@ -306,7 +310,7 @@ def _outer_verdict(v: str, note: str, who: str, ran: str) -> tuple[str, str]:
     if who == EC.MOCK and v in ("OK", "NG"):
         return "未実施", "。".join(x for x in (f"相手の模擬で回した記録だけがある（模擬では {v}）。本物の相手とは未実施", note) if x)
     if v == "OK" and ran != "済み":
-        return "未実施", f"外部結合テストの原本の回した記録（ran）が「{ran}」（本物の相手と回した日と結果、相手の環境を原本に書く）"
+        return "未実施", f"外部結合テスト仕様書に書いた、本物の相手と回した記録が「{ran}」（相手と回した日と結果、相手の環境を仕様書に書く）"
     return v, note
 
 
@@ -344,9 +348,21 @@ def _doubt(judged: list[tuple[str, str]], at: int, hist: list, runs: list[dict])
     if tied:
         return ("NG" if "NG" in tied else "未実施"), "開始時刻が同じ回で判定が違う（後先が決まらないので悪い方を採る）"
     for c in runs:
-        if c["clouded"] and _same_feature(c, run) and (c["at"] is None or run["at"] is None or c["at"] >= run["at"]):
+        later = c["at"] is None or run["at"] is None or c["at"] >= run["at"]
+        if c["clouded"] and _same_feature(c, run) and later:
             return "未実施", f"新しい回 {c['name']} に{c['clouded']}（途中で落ちた回の後は、取り直すまで前の回の結果を使わない）"
+        if c is not run and _cut_off(c["records"]) and _same_feature(c, run) and later:
+            return "未実施", f"新しい回 {c['name']} が途中で切れた（途中で落ちた回の後は、取り直すまで前の回の結果を使わない）"
     return v, note
+
+
+def _cut_off(recs: list[dict]) -> bool:
+    """途中で切れた回か: 手順を始めた行があるのに、その後に終わりの行が無い（プロセスごと落ちた。中断・飛ばし・NG は終わりの行に印が残る）。"""
+    open_: set[tuple] = set()
+    for r in recs:
+        k = (str(r.get("it")), str(r.get("pattern")), str(r.get("no")))
+        open_.add(k) if r.get("kind") == "begin" else open_.discard(k) if r.get("kind") == "step" else None
+    return bool(open_)
 
 
 def _same_feature(a: dict, b: dict) -> bool:
@@ -369,16 +385,53 @@ def _order(k: tuple[str, str]) -> tuple:
     return tuple(int(x) if x.isdigit() else x for part in k for x in re.split(r"(\d+)", part))
 
 
-def when(v) -> str:
-    """ISO 8601 の時刻を人が読む形に（2028-02-15T10:05:00+09:00 → 2028-02-15 10:05:00）。"""
+JST = dt.timezone(dt.timedelta(hours=9))
+LATE_OK = dt.timedelta(minutes=5)   # PC ごとの時計のずれ。これより先の時刻は「未来」
+
+
+def _clock() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def zone(root: pathlib.Path) -> tuple[dt.tzinfo, str]:
+    """成績書に出す時刻の時間帯（project.yaml の project.timezone。無ければ日本時間）と、読めないときの誤りの文。"""
+    y = _yaml(root / "project.yaml") if (root / "project.yaml").is_file() else {}
+    name = (y.get("project") or {}).get("timezone") if isinstance(y, dict) and isinstance(y.get("project"), dict) else None
+    if name in (None, "", "Asia/Tokyo"):
+        return JST, ""
+    import zoneinfo
+    try:
+        return zoneinfo.ZoneInfo(str(name)), ""
+    except (ValueError, OSError, zoneinfo.ZoneInfoNotFoundError):
+        return JST, f"project.timezone（{name}）が時間帯の名前でない（Asia/Tokyo のように書く。成績書の時刻は日本時間で出す）"
+
+
+def _time_problem(v, run: dict, now: dt.datetime) -> str:
+    """記録の時刻の誤り（時差が無い・読めない・回の始まりから終わりの外・未来）。無ければ空。"""
+    t = EC.started_at({"started": v})
+    if t is None:
+        return "時差の付いた ISO 8601 でない（例 2028-02-15T10:00:00+09:00）"
+    if t > now + LATE_OK:
+        return "未来の時刻"
+    if run["at"] and t < run["at"]:
+        return f"回の始まり（{run['meta'].get('started')}）より前"
+    end = EC.started_at({"started": run["meta"].get("finished")})
+    return f"回の終わり（{run['meta']['finished']}）より後" if end and t >= end + dt.timedelta(seconds=1) else ""   # 終わりは秒で書くので、その秒の中は入れる
+
+
+def when(v, tz: dt.tzinfo = JST) -> str:
+    """ISO 8601 の時刻を、案件の時間帯で人が読む形に（2028-02-15T01:05:00+00:00 → 2028-02-15 10:05:00）。"""
+    t = EC.started_at({"started": v})
+    if t is not None:
+        return f"{t.astimezone(tz):%Y-%m-%d %H:%M:%S}"
     m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)", str(v or ""))
     return f"{m.group(1)} {m.group(2)}" if m else str(v or "")
 
 
 def first_at(r: dict) -> str:
     """パターンの記録のうち、いちばん早い時刻（実施日時）。"""
-    ats = sorted(str(x.get("at")) for x in list(r["steps"].values()) + list(r["expects"].values()) if x.get("at"))
-    return when(ats[0]) if ats else ""
+    ats = sorted(when(x.get("at"), r.get("tz") or JST) for x in list(r["steps"].values()) + list(r["expects"].values()) if x.get("at"))
+    return ats[0] if ats else ""
 
 
 def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tuple[str, str], dict[int, dict]]:
@@ -666,6 +719,8 @@ def _db_errors(path: pathlib.Path, ent: dict) -> list[tuple[str, str, str]]:
         elif t.get("truncated"):
             out.append(("error", f"DB の記録 {f} の表 {t.get('table')} は上限 {EC.ROW_LIMIT} 行で切り捨てた（前 {t.get('total_before')} 行・"
                                  f"後 {t.get('total_after')} 行）。変わった行が見えないおそれがあるので、条件を絞って取り直す", "DB の行を上限で切り捨てた"))
+        if not t["before"] and not t["after"]:
+            out.append(("warn", f"DB の記録 {f} の表 {t.get('table')} は、前も後も 0 行（条件 {t.get('where') or 'なし'}）。条件が当たっていないか、書き込みが届いていないおそれがある", ""))
         personal = _personal(ent, t)
         bad = sorted({str(c) for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items() if EC.leaks({c: v}, personal)})
         rest = EC.leaks({k: v for k, v in t.items() if k in ("where",)})
@@ -677,9 +732,9 @@ def _db_errors(path: pathlib.Path, ent: dict) -> list[tuple[str, str, str]]:
     return out
 
 
-def _taken(d: pathlib.Path, rec: dict) -> str:
+def _taken(d: pathlib.Path, rec: dict, tz: dt.tzinfo = JST) -> str:
     """画面の見出しに添える、回の名前と撮った時刻（どの回のどの時点の画面かを、画像の名前だけに頼らない。レビューの指摘 8）。"""
-    t = when(rec.get("at"))
+    t = when(rec.get("at"), tz)
     return f"回 {d.name}" + (f"・{t}" if t else "")
 
 
@@ -862,7 +917,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
     idx = _pat_index(spec)
     ids = {i for i, _ in idx}
     ent = EC.entities(root)
-    outer = EC.external_ids(root)
+    outer, now, seen = EC.external_ids(root), _clock(), _in_git(root, runs)
     out: list[dict] = []
 
     def add(level, where, msg, n, key=None, why=""):
@@ -881,6 +936,12 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
         if meta.get("started") and run["at"] is None:
             add("error", f"{where}/run.json", f"回の頭の started（{meta['started']}）が時差の付いた ISO 8601 でない（回の後先を決められない。例 2028-02-15T10:00:00+09:00）",
                 n, why="回の頭の時刻を読めない")
+        if meta.get("started") and run["at"] is not None and run["at"] > now + LATE_OK:
+            add("error", f"{where}/run.json", f"回の頭の started（{meta['started']}）が未来の時刻（時計の狂った PC で取った。取り直す）", n, why="回の頭の時刻が未来")
+        if meta.get("finished") and ((end := EC.started_at({"started": meta["finished"]})) is None or run["at"] and end < run["at"]):
+            add("error", f"{where}/run.json", f"回の頭の finished（{meta['finished']}）が、時差の付いた ISO 8601 でないか、started より前", n, why="回の終わりの時刻が合わない")
+        for lost in seen.get((str(meta.get("spec_tag")), str(meta.get("commit"))), []):
+            add("error", f"{where}/run.json", f"回の頭の{lost}が、この Git に無い（書き間違いか、取り込んでいない版。git fetch --tags で取り込んでも無ければ、正しい版で取り直す）", n, why=f"{lost}が Git に無い")
         odd = sorted(set(meta) - set(RUN_ALL_KEYS))
         if odd:
             add("warn", f"{where}/run.json", f"回の頭の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら表紙に出ない。"
@@ -927,11 +988,43 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
                 add("error", w, f"{it} {pat} の{label} {no} の文が仕様と違う（文は書かずに道具に引かせる）", n, key, f"{label}の文が仕様と違う")
             if kind == "expect" and str(r.get("result")) not in ("OK", "NG"):
                 add("error", w, f"{it} {pat} の期待値 {no} の result が OK か NG でない（{r.get('result')}）", n, key, "判定の値が OK か NG でない")
+            if kind == "expect" and EC.no_actual(r.get("actual")):
+                add("error", w, f"{it} {pat} の期待値 {no} に、実際の値（actual）が無い（何を見て {r.get('result')} としたか分からない。見た値を入れて取り直す）", n, key, "実際の値が無い")
             if not r.get("at"):
                 add("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い", n, key, "時刻の無い記録がある")
+            elif late := _time_problem(r["at"], run, now):
+                add("error", w, f"{it} {pat} の{label} {no} の時刻（{r['at']}）が{late}", n, key, "時刻が回の始まりから終わりに合わない")
             for level, m, why in _file_errors(run["dir"], r, it, pat, kind, no, ent):
                 add(level, w, m, n, key, why)
+        pics: dict[str, list[str]] = {}
+        for r in run["records"]:
+            if r.get("kind") == "step" and r.get("image") and isinstance(r.get("sha256"), dict) and (h := r["sha256"].get(str(r["image"]))):
+                pics.setdefault(str(h), []).append(str(r["image"]))
+        if same := [v for v in pics.values() if len(set(v)) > 1]:   # 同じ画面のままの手順もあるので止めない
+            add("warn", where, f"違う手順に、中身の同じ画像が {len(same)} 組ある（{'、'.join('・'.join(v[:3]) for v in same[:5])}）。操作の前に撮っていないか、別の手順の写しでないかを見る", n)
     return out
+
+
+def _in_git(root: pathlib.Path, runs: list[dict]) -> dict:
+    """回の版（仕様のタグ・プログラムの commit）が Git に在るか。{(タグ, commit): [無い物の文]}。見られないとき（Git でない・浅い clone・タグを取り込んでいない）は {None: 理由}。"""
+    vers = {(str(r["meta"].get("spec_tag")), str(r["meta"].get("commit"))) for r in runs if r["meta"].get("spec_tag") and r["meta"].get("commit") and not EC.head_shape(r["meta"])}
+    if not vers:
+        return {}
+    shallow = _git(root, "rev-parse", "--is-shallow-repository")
+    why = "Git のリポジトリでない" if shallow is None else "履歴を途中までしか持たない浅い clone" if shallow == "true" else "仕様のタグを取り込んでいない" if not _git(root, "tag", "-l", "spec/*") else ""
+    if why:
+        return {None: why}
+    has = functools.lru_cache(maxsize=None)(lambda ref: _git(root, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}") is not None)
+    return {(tag, sha): [*([] if has(f"refs/tags/{tag}") else [f"仕様のタグ {tag}"]), *([] if has(sha) else [f" commit {sha}"])] for tag, sha in vers}
+
+
+def _git(root: pathlib.Path, *args: str) -> str | None:
+    """git の答え。失敗（無い・Git でない・git が無い）は None。"""
+    try:
+        p = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+    except OSError:
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
 
 
 def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None = None,
@@ -945,6 +1038,10 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
     out += _plan_errors(root, spec)
     runs = load_runs(evdir or root / EVIDENCE)
     found = inspect(root, spec, runs)
+    if why := _in_git(root, runs).get(None):
+        out.append(("warn", EVIDENCE, f"回の頭の版（仕様のタグと commit）が Git に在るかは、確かめていない（{why}）。全部の履歴のある所で check を回す"))
+    if bad_zone := zone(root)[1]:
+        out.append(("error", "project.yaml", bad_zone))
     out += [(f["level"], f["where"], f["msg"]) for f in found]
     targets = set(idx)
     if feature is not None:
@@ -1034,7 +1131,9 @@ def _clip(v, width: float, where: str = "記録のファイル") -> str:
 
 
 def _as_text(c) -> None:
-    """「=」で始まる値を式にしない（証跡の値は文字のまま見せる）。"""
+    """「=」で始まる値を式に、「#N/A」を誤りの値にしない（証跡の値は文字のまま見せる）。"""
+    if c.data_type == "e":
+        c.data_type = "s"
     if c.data_type == "f":
         c.data_type = "s"
         c.quotePrefix = True   # 本物の Excel でセルを開いて確定しても、文字のまま
@@ -1104,7 +1203,8 @@ def _cover(did: str, target: str, run_text: str, period: str, c: dict, today: st
 def _run_text(metas: list[dict]) -> str:
     seen = []
     for m in metas:
-        parts = [f"設計は{REV.gate_words(str(m['spec_tag']))}の時点"] if m.get("spec_tag") else []   # spec/v3 → 設計の承認（第 3 版）
+        no = re.fullmatch(r"spec/v(.+)", str(m.get("spec_tag") or ""))   # spec/v3 → 承認した時点の版（第 3 版）
+        parts = [f"設計書は承認した時点の版{f'（第 {no.group(1)} 版）' if no and no.group(1) != '1' else ''}"] if m.get("spec_tag") else []
         parts += [f"プログラムは版 {m['commit']}"] if m.get("commit") else []
         t = "、".join(parts)
         if not t:
@@ -1114,8 +1214,8 @@ def _run_text(metas: list[dict]) -> str:
     return "\n".join(seen) or "—（実施の記録が無い）"
 
 
-def _period(metas: list[dict]) -> str:
-    ds = sorted({str(m.get(k) or "")[:10] for m in metas for k in ("started", "finished") if m.get(k)})
+def _period(metas: list[dict], tz: dt.tzinfo = JST) -> str:
+    ds = sorted({when(m.get(k), tz)[:10] for m in metas for k in ("started", "finished") if m.get(k)})
     return "" if not ds else ds[0] if len(ds) == 1 else f"{ds[0]}〜{ds[-1]}"
 
 
@@ -1184,6 +1284,8 @@ def _put_image(ws, path: pathlib.Path, row: int, width_px: int) -> int:
         im.save(buf, format="PNG", optimize=True)
     img = XLImage(io.BytesIO(buf.getvalue()))
     k = width_px / w   # 表示の大きさだけを変える（画素は IMG_KEEP_W まで持つ）
+    room = DL.page_room_pt(ws, PRINT_SCALE) - (ws.row_dimensions[row - 1].height or ROW_PT) - ROW_PT
+    k *= min(1.0, room / ROW_SLACK / (h * k * 0.75))   # 縦に長い画面は、見出しと一緒に 1 頁に収まる高さまで縮める
     k *= _pair_scale(ws, row - 1, w * k, h * k)
     img.width, img.height = int(w * k), int(h * k)
     ws.add_image(img, f"A{row}")
@@ -1225,7 +1327,9 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, 
     from openpyxl.styles import Alignment, Font
     c = _cell(ws, r, 1, title)
     c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
+    c.alignment = Alignment(wrap_text=True, vertical="top")
     ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=ncol)
+    ws.row_dimensions[r].height = DL.row_height_pt(1, ST.pt("body", "excel")) + 6   # 題の下の空きは、証跡の見出し（_head）と同じ
     head = r + 1
     body = rows or [["—"] + [""] * (len(cols) - 1)]
     ws_w = [ws.column_dimensions[chr(65 + j)].width or 9 for j in range(ncol)]
@@ -1258,7 +1362,7 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, 
 # ---------------------------------------------------------------- 結合テスト成績書
 # 列の幅の合計は 61（実際の画素で 618 px）。A4 縦の印刷でほとんど縮まず、本文の 10pt が刷って 9pt 以上になる
 # （2026-12-24 の見本は幅 131 で 0.48 倍・約 5pt、幅 67 では 0.84 倍・8.4pt で読みにくかった。幅 61 で 9.2pt を PDF で測った）
-PAT_COLS = [("No.", 8), ("操作・期待値", 20), ("実際", 17), ("判定", 6), ("時刻・記録", 10)]
+PAT_COLS = [("No.", 8), ("操作・期待値", 20), ("実際", 15), ("判定", 6), ("時刻・記録", 12)]   # 時刻の列は、日付（10pt で幅 11）が折れない幅
 # 手順の表の見出し。合否は期待値ごとに 1 つ付け、手順には付けない（実務の成績書の形。手順は実施したか・どこで止まったかだけ）。
 # 「実施の結果」は PAT_COLS の 3・4 列目を結んだ 1 つの欄
 STEP_HEAD = ["No.", "操作", "実施の結果", "", "時刻・記録"]
@@ -1336,6 +1440,9 @@ def _kinds(rec: dict, d: pathlib.Path | None) -> str:
     return "・".join(k) + "（下）" if k else ""
 
 
+HEAD_LINES = 6   # 証跡の見出しに出す手順・期待値の文の行の上限
+
+
 def _head(ws, row: int, text: str, ncol: int, sub: str = "") -> int:
     """証跡の見出し。sub（ファイル名・回・時刻）は次の行に、太字にせず灰で書く（刷った字が 9pt を切らないように、大きさは変えない）。"""
     from openpyxl.cell.rich_text import CellRichText, TextBlock
@@ -1345,7 +1452,8 @@ def _head(ws, row: int, text: str, ncol: int, sub: str = "") -> int:
     sz = ST.pt("body", "excel")
     text, sub = _val(text), _val(sub)   # 折り返しを入れる前に伏せる（折った後では形が切れて見つからない）
     limit = width * WRAP - 2   # 閉じ括弧は行の終わりに付けて残すので、1 字の余裕を見る
-    text = DL.hard_wrap(text, limit)
+    lines = DL.hard_wrap(text, limit).split("\n")
+    text = "\n".join(lines if len(lines) <= HEAD_LINES else [*lines[:HEAD_LINES - 1], "…（全文は上の表）"])   # 長い手順の文で、見出しが行の高さの上限を超えない・写しを頁から押し出さない
     value = _rich(text, ST.font(), sz, True, ST.color("indigo"))
     if sub:
         if DL.dwidth(sub) > limit:   # 日時を途中で折らない。長い回の名前は、ファイル名・回・日時の区切りで行を分ける
@@ -1536,12 +1644,12 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     ent = ent or {}   # 表の名前 → 論理名（エンティティ定義）
     shots: list[tuple] = []   # 下に並べる記録 ("img", 見出し, path, ファイル名と回と時刻) / ("log", 見出し, 行, ファイル) / ("db", 見出し, 表, ファイル)
     steps = []
-    d = r["dir"]
+    d, tz = r["dir"], r.get("tz") or JST
     for i, s in enumerate(_as_list(p.get("steps")), 1):
         rec = r["steps"].get(i) or {}
         img = rec.get("image")
         if evidence_file(d, rec, "image"):
-            shots.append(("img", f"【画面】手順 {i}: {_one_line(s)}（操作の後）", d / img, f"（{img}、{_taken(d, rec)}）", ("S", i)))
+            shots.append(("img", f"【画面】手順 {i}: {_one_line(s)}（操作の後）", d / img, f"（{img}、{_taken(d, rec, tz)}）", ("S", i)))
         if evidence_file(d, rec, "log"):
             lines = _read_log(evidence_file(d, rec, "log"))
             shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"]), ("S", i)))
@@ -1557,7 +1665,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
                 tname = f"{t['name']}（{t.get('table')}）" if t.get("name") else str(t.get("table"))
                 shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t, rec["db"], ("S", i)))
         done = f"NG（ここで止まった。{rec['error']}）" if rec.get("error") else ("実施した" if rec else "記録が無い")
-        steps.append([i, s, done, None, "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
+        steps.append([i, s, done, None, "\n".join(x for x in (when(rec.get("at"), tz), _kinds(rec, d)) if x) or "—"])
     DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A4")
     from openpyxl.styles import Alignment
     title = ws.cell(row=1, column=1)
@@ -1570,9 +1678,9 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         rec = r["expects"].get(i) or {}
         img = rec.get("image")
         if evidence_file(d, rec, "image"):
-            shots.append(("img", f"【画面】期待値 {i}: {_one_line(e)}（確かめ）", d / img, f"（{img}、{_taken(d, rec)}）", ("E", i)))
+            shots.append(("img", f"【画面】期待値 {i}: {_one_line(e)}（確かめ）", d / img, f"（{img}、{_taken(d, rec, tz)}）", ("E", i)))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
-                     "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
+                     "\n".join(x for x in (when(rec.get("at"), tz), _kinds(rec, d)) if x) or "—"])
     row = _paged_grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
     width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 表の幅いっぱい。右端は越えない（越えると隣の空の列まで刷る範囲に入り、シート全体が縮む）
     groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
@@ -1589,8 +1697,24 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         # 下の空きの行: 画像は 2 行（_hold_rows の 1 行と区切りの 1 行）、ログと DB は 1 行
         groups[-1][1].append((b[0], start, row - (3 if b[0] == "img" else 2), row - 1))
     DL.settle_rows(ws)
+    last = max(ws.max_row, groups[-1][1][-1][2] if groups else 0)
+    for y in range(1, last + 1):   # 高さの無い行は、表示する側が字体から高さを決め、頁の切れ目が見込みとずれる
+        if ws.row_dimensions[y].height is None:
+            ws.row_dimensions[y].height = DL.DEFAULT_ROW_PT
     _page_groups(ws, groups)
+    _fix_breaks(ws, last)
     return ws.title
+
+
+def _fix_breaks(ws, last: int) -> None:
+    """高さで決まる頁の切れ目を、全部、手で入れた改頁にする。本物の Excel は見込みより少し多く入るので、
+    自動に任せると切れ目が下にずれ、次の頁に置いたつもりの画面の写しが 2 つに切れた。"""
+    from openpyxl.worksheet.pagebreak import Break
+    room = DL.page_room_pt(ws, PRINT_SCALE)
+    have = {int(b.id) for b in ws.row_breaks.brk}
+    for s in DL.page_starts(ws, last, room):
+        if s > 1 and s - 1 not in have:
+            ws.row_breaks.append(Break(id=s - 1))
 
 
 def _break_before(ws, row: int, gap: int, room: float) -> None:
@@ -1623,8 +1747,12 @@ def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]
         return
     room = DL.page_room_pt(ws, PRINT_SCALE)
     top = groups[0][1][0][1]
-    used = DL.rows_pt(ws, DL.page_starts(ws, top - 1, room)[-1], top - 1)   # 表の終わった頁で、もう使った高さ
     gap = top - 1   # 前の塊の下の空きの行の始まり
+    if DL.page_starts(ws, top - 1, room)[-1] >= max(gap, 2):   # 表のすぐ下の空きの行で頁が終わる（空きの行から次の頁にしない）
+        _break_before(ws, top, gap, room)
+        used = 0.0
+    else:
+        used = DL.rows_pt(ws, DL.page_starts(ws, top - 1, room)[-1], top - 1)   # 表の終わった頁で、もう使った高さ
     for _, spans in groups:
         first, core, last = spans[0][1], spans[-1][2], spans[-1][3]
         need = DL.rows_pt(ws, first, core)   # 頁の下の端に来る空きの行は数えない
@@ -1712,7 +1840,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
     res = results(root, spec, runs)
     fns = fn_names(root)
     ent = EC.entities(root)
-    project = _project_name(root)
+    project, tz = _project_name(root), zone(root)[0]
     made, index_rows = [], []
     nos = {id(it): n for n, it in enumerate(spec, 1)}   # シナリオ No. はその段の仕様書の通しの番号
     for it in spec:
@@ -1724,7 +1852,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         metas = [r["run"] for r in rs.values() if r["run"]]
         name = book_name(it)
         bk = Book(f"結合テスト成績書　{it.get('name', '')}",
-                     _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project, metas),
+                     _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas, tz), c, today, project, metas),
                      _about("DOC-T06"), f"この文書は、{sref}のシナリオごとに、テストの実施の結果を残す記録である。"
                                          f"パターンと手順・期待値の番号は{sname}と同じである。")
         bk.chapter = 1   # 1 章は結果の一覧（後で先頭に並べる）。パターンは 2-1・2-2… の枝番
@@ -1745,8 +1873,8 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
             "パターンの名前から各シートへ移る。" if not n_none else f"記録のあるパターンは名前から各シートへ移る。記録の無い {n_none} 件はシートを作らない。")
         place = _spec_place(sdid)
         bk.table("結果の一覧", f"{lead}\n手順と期待値の全部は {sref}を見る" + (f"（置き場所 {place}）。" if place else "。"),
-                 [("No.", 5, "id"), ("パターン", 20, "link"), ("観点", 7, "short"), ("判定", 6, "short"), ("実施日時", 11, "text"),
-                  ("実施者", 10, "text"), ("実施の回", 7, "short"), ("不具合 No.", 8, "text"), ("備考", 14, "text")], lst_rows)
+                 [("No.", 5, "id"), ("パターン", 20, "link"), ("観点", 7, "short"), ("判定", 6, "short"), ("実施日時", 12, "text"),
+                  ("実施者", 12, "text"), ("実施の回", 7, "short"), ("不具合 No.", 8, "text"), ("備考", 11, "text")], lst_rows)
         _landscape(bk)
         _nums(bk)
         _center(bk, 7)   # 実施の回
@@ -1761,10 +1889,10 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         bk.finish(path, today, f"本書は{sname}の元（シナリオ・パターン・手順・期待値）と、テストの実行の記録（回の頭・結果・画面の画像）から作った。")
         made.append(path)
         index_rows.append([iid, DB.Link(str(it.get("name", "")), name.replace("%", "%25").replace("#", "%23")), len(pats), c["OK"], c["NG"], c["保留"], c["未実施"],
-                           _run_text(metas), _period(metas) or "—"])
+                           _run_text(metas), _period(metas, tz) or "—"])
     total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
     metas = [r["run"] for r in res.values() if r["run"]]
-    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"{level}テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
+    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"{level}テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas, tz),
                                                total, today, project, metas),
                  _about("DOC-T06"), f"この文書は、{sref}の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
     bk.table("シナリオごとの結果", f"シナリオごとのパターンの判定の件数を示す。全体で {count_text(total)}。シナリオの名前からファイルを開く。",
@@ -1800,7 +1928,7 @@ def _junit_cases(path: pathlib.Path) -> list[dict]:
         msg = ""
         if bad is not None:
             lines = [x for x in ((bad.get("message") or "") + "\n" + (bad.text or "")).splitlines() if x.strip()]
-            msg = "\n".join(EC.clean("\n".join(lines)).splitlines()[:8])
+            msg = "\n".join(EC.no_paths(EC.clean("\n".join(lines))).splitlines()[:8])
         elif skip is not None:
             msg = "飛ばした: " + (skip.get("message") or "")
         name = tc.get("name", "")
@@ -1818,6 +1946,16 @@ def junit_results(path: pathlib.Path) -> dict[str, dict]:
             if uid not in out or rank.index(tc["result"]) < rank.index(out[uid]["result"]):
                 out[uid] = {k: tc[k] for k in ("result", "test", "time", "message")}
     return out
+
+
+def _other_commit(jpath: pathlib.Path, head: str) -> str:
+    """結果を作った時の commit（tests/conftest.py が junit.xml の property に書く）が、回の頭と違うか分からないときの誤りの文。合えば空。"""
+    made = [str(x.get("value") or "") for x in ET.parse(jpath).getroot().iter("property") if x.get("name") == "commit"]
+    again = "unit-head から回し直す"
+    if not made or not all(made):
+        return f"junit.xml に、結果を作った時の commit が無い（回の頭と同じ版で回したか分からない。tests/conftest.py を今の汎用版に合わせ、Git の中で {again}）"
+    other = sorted({m[:12] for m in made if not (m.startswith(head) or head.startswith(m))})
+    return f"回の頭の commit（{head[:12]}）と、結果を作った時の commit（{'・'.join(other)}）が違う（回の頭を使い回している。{again}）" if other else ""
 
 
 def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
@@ -1852,6 +1990,10 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
             fail("junit.xml が無い（始めたが、テストが最後まで回っていない）", "テストの記録が無い")
         elif at is None or not stamps or any(t is None or t < at for t in stamps):
             fail("junit.xml が回の頭より前に回した物か、時刻を読めない（前の版の結果が残っている。回し直す）", "回の頭と記録の時刻が合わない")
+        elif max(at, *stamps) > _clock() + LATE_OK:
+            fail("回の頭か junit.xml の時刻が未来（時計の狂った PC で取った。回し直す）", "記録の時刻が未来")
+        elif meta.get("commit") and (bad := _other_commit(jpath, str(meta["commit"]))):
+            fail(bad, "回の頭と記録の版が合わない")
     except ET.ParseError as e:
         got = {}
         fail(f"junit.xml を読めない（{e}。途中で切れた。回し直す）", "テストの記録を読めない")
@@ -1901,7 +2043,7 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
     for _, ut in units:
         c_all[(got.get(str(ut["id"])) or {}).get("result", "未実施")] += 1
     bk = Book("単体テスト成績書", _cover("DOC-T07", f"単体テスト仕様の全ケース（{len(units)} 件・{len(groups)} 機能）",
-                                         _run_text([meta]) if meta else "—（回の頭が無い）", _period([meta]) if meta else "", c_all, today,
+                                         _run_text([meta]) if meta else "—（回の頭が無い）", _period([meta], zone(root)[0]) if meta else "", c_all, today,
                                          _project_name(root), [meta] if meta else []),
                  _about("DOC-T07"), "この文書は、単体テスト仕様書（DOC-T04）のケースごとに、自動テストの実行の結果を残す記録である。ケースの番号は単体テスト仕様書と同じである。")
     bk.chapter = 1
@@ -2000,10 +2142,9 @@ def main(argv: list[str] | None = None) -> int:
         for tid, ifs in split.get("moved") or []:   # 前の版の形。止めない
             print(f"注意: {SPEC} の {tid} は外部 IF（{'・'.join(ifs)}）を通るので、外部結合の成績書に入れた"
                   f"（{TESTS}/{LC.SOURCE['外部結合']} に移すとよい）")
-        for m in split.get("errors") or []:
-            print(f"注意: {m}")
         rspec = load_spec(root)
         errs = [(f["level"], f["where"], f["msg"]) for f in inspect(root, rspec, load_runs(ev or root / EVIDENCE)) if f["level"] == "error" and f["why"]]
+        errs = [("error", TESTS, m) for m in split.get("errors") or []] + errs   # 同じ番号が 2 つの段にあると、片方の段の冊から消える
     else:
         jpath = pathlib.Path(a.junit) if a.junit else root / EVIDENCE / UNIT_DIR / "junit.xml"
         errs = [("error", str(jpath.parent), m) for m in unit_results(root, jpath)["errors"]] if load_units(root) else []

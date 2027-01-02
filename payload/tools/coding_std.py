@@ -500,7 +500,7 @@ def _check(root: pathlib.Path, s: Standard, a) -> int:
     import coding_check
     state, bad = drift(root, s)
     say = {"まだ": f"規約をまだ作っていない。検査はしていない。作る: {BUILD}", "合う": "作った物と元のずれは無い",
-           "新しい": f"はじめからある決まりが新しくなった。作り直すと入る（止めない）: {BUILD}", "ずれ": "作った物と元がずれている"}[state]
+           "新しい": f"汎用版の決まりが新しくなった。作り直すと入る（止めない）: {BUILD}", "ずれ": "作った物と元がずれている"}[state]
     r = coding_check.Judged() if a.only_made or state == "まだ" else coding_check.judge(s, root, a.base)
     code = 1 if bad or r.stop else 2 if r.blind else 0
     if a.json:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib
 import itertools
+import json
 import os
 import pathlib
 import re
@@ -545,6 +546,23 @@ def test_SE_UT_70_合言葉は出ない(home, sh):
     put(root, {FILE: dump({"x-env.DB_PASSWORD": "ci only/secret"})})
     p = sh(root, "check")
     assert p.returncode == 1 and "x-env.DB_PASSWORD" in p.stderr and "secret" not in p.stderr
+
+
+def test_SE_UT_73_接続の値をファイルで受け取る(home, tmp_path, sh):
+    root, out = project(home), tmp_path / "values.json"
+    assert sh(root, "prepare").returncode == 0
+    p = sh(root, "reset", "--values", str(out))
+    assert p.returncode == 0 and json.loads(out.read_text(encoding="utf-8")) == {"DB_HOST": "127.0.0.1", "DB_PORT": "41001", "DB_USER": "app", "DB_PASSWORD": "ci-only"}, p
+    assert out.stat().st_mode & 0o777 == 0o600
+    link, aim = tmp_path / "link", tmp_path / "aim"
+    link.symlink_to(aim)
+    for at in (out, link, tmp_path / "nai/x"):
+        sh.clear()
+        p = sh(root, "reset", "--values", str(at))
+        assert p.returncode == 2 and str(at) in p.stderr and "db_reset api" not in sh.words(), p
+    assert not aim.exists()
+    for command in ("prepare", "down", "check"):
+        assert sh(root, command, "--values", str(tmp_path / command)).returncode == 2 and not (tmp_path / command).exists()
 
 
 def test_仕様の行に試験がある():

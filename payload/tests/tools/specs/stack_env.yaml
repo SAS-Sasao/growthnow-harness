@@ -54,7 +54,7 @@ items:
                      "mysql://${db.host}:3306/app", "mysql://localhost:${db.port}/app", "mysql://${db.address}.example.com/app", "mysql://app@dev@${db.address}/app", "x${db.address}", "mysql://dev/app${db.address}", "mysql://${db.address}/app\nX=1", "mysql://${db.host} port=${db.port}", "mysql://${db.address}/app?alt=localhost", "mysql://${db.address}/app?alt=db.example.com",
                      "mysql://${db.address}/app?alt=fe80::a", "mysql://${db.address}/app?alt=dev:3306", "mysql://${db.address}/app?alt=$DEV"]
       DB_DSN: ["host=db.example.com port=5432", "host=db.example.com port=${db.port}", "host=${db.host} port=5432", "host=${db.host} user=app", "host=${db.host} port=${db.port} hostaddr=dev", "host=${db.host} port=${db.port} port=3306", "host=${db.host},dev port=${db.port}",  "app:x@tcp(10.0.0.5:3306)/app", "app:x@tcp(dev)/app?a=${db.address}", "app@/app"]
-      CONN: ["Host=db.example.com;Port=5432", "Server=db.example.com,1433", "Server=${db.host},1433", "Server=${db.host};Data Source=dev", "Server = dev;Port=${db.port}", "jdbc:oracle:thin:@db.example.com:1521/x", "::1", "[::1]:${db.port}", "db.example.com"]
+      CONN: ["Host=db.example.com;Port=5432", "Server=db.example.com,1433", "Server=${db.host},1433", "Server=${db.host};Data Source=dev", "Server = dev;Port=${db.port}", "jdbc:oracle:thin:@db.example.com:1521/x", "jdbc:oracle:thin:@dev:1521:XE", "jdbc:oracle:thin:@//${db.host}:1521/XE", "jdbc:oracle:thin:@//${db.address}/XE,dev", "jdbc:oracle:thin:@${db.address}:XE@dev", "jdbc:oracle:thin:@${db.address}:1521", "::1", "[::1]:${db.port}", "db.example.com"]
       DB_TARGET: [localhost, "3306", 10.0.0.5, "a b"]
       PGSERVICE: [dev]
       MYSQL_UNIX_PORT: [/var/run/mysqld/mysqld.sock]
@@ -68,6 +68,10 @@ items:
       D_DSN: ["host=${db.host} port=${db.port} user=app dbname=app", "host=127.0.0.1 port=41001 user=app dbname=app"]
       E: ["Server=${db.host},${db.port};User=sa;Database=app", "Server=127.0.0.1,41001;User=sa;Database=app"]
       F: ["jdbc:oracle:thin:@${db.address}/x", "jdbc:oracle:thin:@127.0.0.1:41001/x"]
+      ORA_A: ["jdbc:oracle:thin:@//${db.address}/XEPDB1", "jdbc:oracle:thin:@//127.0.0.1:41001/XEPDB1"]
+      ORA_B: ["jdbc:oracle:thin:@${db.address}:XE", "jdbc:oracle:thin:@127.0.0.1:41001:XE"]
+      ORA_C: ["jdbc:oracle:thin:app/ci-only@//${db.host}:${db.port}/XEPDB1", "jdbc:oracle:thin:app/ci-only@//127.0.0.1:41001/XEPDB1"]
+      ORA_D: ["jdbc:oracle:thin:@${db.host}:${db.port}:XE", "jdbc:oracle:thin:@127.0.0.1:41001:XE"]
       G: ["Host=${db.host};Port=${db.port};Username=app", "Host=127.0.0.1;Port=41001;Username=app"]
       DB_HOST: ["${db.host}", 127.0.0.1]
       DB_NAME: [app_test-1, app_test-1]
@@ -111,3 +115,4 @@ items:
   - {id: SE-UT-68, what: 入口は案件の直下で走り、DB の組だけを指す compose のファイルを受け取る。1 でない失敗も止まる}
   - {id: SE-UT-69, what: DB が 2 つのファイルにある時、片方でも動いていなければ打たない。down の失敗は 1}
   - {id: SE-UT-70, what: 合言葉は、どの出力にも出ない}
+  - {id: SE-UT-73, what: 戻した後の接続の値を、本人だけが読めるファイルに書ける。今あるファイルとリンクには書かず、戻しもしない}

@@ -3,9 +3,11 @@
 前の半分は、起こす所がほかに無い事（ファイルを読んで見る）。次は、どこから呼んでも launch で止まる事（本当に打つ）。
 後の半分は、hook の早めの止め（コマンドの文を見て、打つ前に分かる知らせを出す。見逃しても launch で止まる）。"""
 import ast
+import importlib
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import subprocess
 import sys
@@ -103,9 +105,16 @@ def test_ほかで起こす形を見つける(tmp_path, name, text, starts):
 # ---------------------------------------------------------------- どこから呼んでも、launch で止まる（コマンドの文は見ない）
 SETUP = "#!/bin/sh\necho x >> ran\n[ -z \"$1\" ] || printf 'go\\t1.27.1\\n' > \"$1/versions.txt\"\n"
 PY = f"'{sys.executable}'"
+
+
+def HELD(path: str, *args: str, past: bool = False, tool: str = "tools/stacks/launch.py") -> str:
+    """launch の見張りに、起こす物を管で渡して直に打つ形。"""
+    return f"(echo {shlex.quote(json.dumps({'path': path, 'args': args, 'grace': 1, 'past': past}))}; sleep 2) | {PY} '{tool}' hold"
+
+
 CALLS = {
     "道具": f"{PY} {TOOL} prepare", "名前を記号で書く": f"{PY} tools/stacks/environmen?.py prepare", "前に .py の付く指定": f"{PY} -W ignore::x.py {TOOL} prepare",
-    "シェルの台本": "bash tools/stacks/up.sh", "pytest": f"{PY} -m pytest -q -p no:cacheprovider test_up.py", "見張りを直に打つ": f"sleep 2 | {PY} tools/stacks/launch.py hold 1 now \"$PWD/script/gn/api/setup\"",
+    "シェルの台本": "bash tools/stacks/up.sh", "pytest": f"{PY} -m pytest -q -p no:cacheprovider test_up.py", "見張りを直に打つ": HELD("script/gn/api/setup"),
     "目印を外す": f"env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD {PY} {TOOL} prepare", "環境を空にする": f"env -i PATH=\"$PATH\" {PY} {TOOL} prepare", "目印を書き換える": f"GROWTHNOW_LOOP=0 GROWTHNOW_LEAD= {PY} {TOOL} prepare"}
 
 
@@ -171,18 +180,114 @@ def test_照らす物が無ければ起こさない(full, tmp_path):
     git(other, "commit", "-q", "-m", "x")
     git(other, "update-ref", "refs/remotes/origin/main", "HEAD")
     assert not real(full, f"{PY} {TOOL} --root '{other}' prepare", **mode)[0] and not (other / "ran").exists()
-    assert not real(full, f"cd '{other}' && {PY} '{full}/tools/stacks/launch.py' hold 1 now \"$PWD/script/gn/api/setup\"", **mode)[0] and not (other / "ran").exists()
-    put(full, {"docs/run": SETUP})
-    (full / "docs/run").chmod(0o755)
-    for path in ("docs/run", "script/gn/../../docs/run"):
-        assert not real(full, f"{PY} tools/stacks/launch.py hold 1 now \"$PWD/{path}\"", **mode)[0]
-    (full / "docs/run").unlink()
+    assert not real(full, f"cd '{other}' && " + HELD("script/gn/api/setup", tool=f"{full}/tools/stacks/launch.py"), **mode)[0] and not (other / "ran").exists()
     git(other, "update-ref", "-d", "refs/remotes/origin/main")
     assert not real(other, CALLS["道具"], **mode)[0]
     git(other, "update-ref", "refs/remotes/origin/main", "HEAD")
     assert real(other, CALLS["道具"], **mode)[0]
     (other / ".claude/hooks/_definition.py").unlink()
     assert not real(other, CALLS["道具"], **mode)[0] and real(other, CALLS["道具"])[0]
+
+
+def test_見張りは_入口のほかを起こさない(full):
+    """起こす物は引数で受けない。管で渡しても、script/gn/ の入口だけ。人がいる時も同じ。"""
+    put(full, {"docs/run": SETUP})
+    (full / "docs/run").chmod(0o755)
+    code = "open('ran', 'w')"
+    old = [f'sleep 1 | {PY} tools/stacks/launch.py hold 1 now {x}' for x in (f'{PY} -c "{code}"', "script/gn/api/setup", '"$PWD/docs/run"')]
+    new = [HELD(sys.executable, "-c", code), HELD("docs/run"), HELD(str(full / "docs/run")), HELD("script/gn/../../docs/run"), HELD("@environment", "prepare"), HELD("../x"), f"(echo x; sleep 1) | {PY} tools/stacks/launch.py hold"]
+    try:
+        for cmd in old + new:
+            for mode in ({}, {"GROWTHNOW_LOOP": "1"}):
+                ran, said = real(full, cmd, **mode)
+                assert not ran and not said.startswith("0 ") and "Traceback" not in said, (cmd, said)
+    finally:
+        (full / "docs/run").unlink()
+
+
+NAMED = """import json, os, pathlib, sys
+sys.path.insert(0, "tools")
+from stacks import launch
+name, args, values = json.loads(sys.argv[1])
+got = launch.run(pathlib.Path("."), {"id": "api"}, name, args, values=values, seconds=30)
+print(got.ok, got.started, got.out, got.why)
+"""
+
+
+def test_道具は_表にある名前と引数だけで呼ぶ(full):
+    def call(name, args, values=None, **env):
+        return real(full, f"{PY} -c {shlex.quote(NAMED)} {shlex.quote(json.dumps([name, args, values or {}]))}", **env)
+
+    ran, said = call("@environment", ["prepare", "--root", ".", "--component", "api"])
+    assert ran and "True True" in said, said
+    for name, args in (("@nai", []), ("@environment", ["prepare", "--nai"]), ("@environment", ["nai"]), ("@environment", ["prepare", "reset"]), ("@environment", ["prepare", "--root"]), ("@environment", []),
+                       (sys.executable, ["-c", "open('ran', 'w')"]), (sys.executable, [TOOL, "prepare"]), ("docs/run", []), ("/bin/sh", ["-c", "touch ran"])):
+        ran, said = call(name, args)
+        assert not ran and "False False" in said, (name, args, said)
+    put(full, {"script/gn/api/more": "x"})
+    try:                                                                     # 目印は、呼ぶ側の values で外せない
+        for values in ({}, {"GROWTHNOW_LOOP": "0"}, {"GROWTHNOW_LOOP": ""}):
+            ran, said = call("@environment", ["prepare"], values, GROWTHNOW_LOOP="1")
+            assert not ran and "承認" in said, said
+    finally:
+        (full / "script/gn/api/more").unlink()
+
+
+OFF = "env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD"
+
+
+@pytest.mark.parametrize("cmd", [f"({OFF} {PY} {TOOL} prepare > said 2>&1 &); sleep 4", f"{OFF} setsid -f {PY} {TOOL} prepare > said 2>&1; sleep 4",
+                                 f"unset GROWTHNOW_LOOP; (GITHUB_ACTIONS=true GITHUB_WORKSPACE=$PWD {PY} {TOOL} prepare > said 2>&1 &); sleep 4"])
+def test_目印を外して切り離しても_承認の前の入口は走らない(full, cmd):
+    if shutil.which("setsid") is None:
+        pytest.skip("setsid の無い機械")
+    assert real(full, cmd, GROWTHNOW_LOOP="1")[0]                            # 承認された入口なら、切り離しても走る
+    put(full, {"script/gn/api/more": "x"})
+    try:
+        ran = real(full, cmd, GROWTHNOW_LOOP="1")[0]
+        assert not ran and "承認" in (full / "said").read_text(encoding="utf-8")
+    finally:
+        (full / "script/gn/api/more").unlink()
+        (full / "said").unlink()
+
+
+# 親のプロセスの並び（名前, 端末を持つ会話の頭か, 環境変数）→ 人がいない間か
+CHAINS = {
+    "端末の殻": ([("python", False, {}), ("zsh", True, {})], False),
+    "会話（端末あり）": ([("python", False, {}), ("bash", False, {}), ("claude", False, {}), ("bash", True, {})], False),
+    "会話（端末なし）": ([("python", False, {}), ("bash", False, {}), ("claude", False, {}), ("Code", False, {})], False),
+    "GitHub の job": ([("python", False, {}), ("bash", False, {}), ("Runner.Worker", False, {})], False),
+    "目印のある会話": ([("python", False, {}), ("claude", False, {"GROWTHNOW_LEAD": "1"}), ("bash", True, {})], True),
+    "目印のある job": ([("python", False, {}), ("bash", False, {"GROWTHNOW_LOOP": "1"}), ("Runner.Worker", False, {})], True),
+    "目印が 1 でない": ([("python", False, {"GROWTHNOW_LOOP": "0"}), ("bash", True, {})], False),
+    "切り離された": ([("python", False, {}), ("init", False, {})], True),
+    "変数だけ GitHub": ([("python", False, {"GITHUB_ACTIONS": "true", "GITHUB_WORKSPACE": str(ROOT)}), ("init", False, {})], True),
+    "定時の処理": ([("python", False, {}), ("sh", False, {}), ("cron", False, {})], True)}
+
+
+@pytest.fixture
+def launch(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    for k in H.MODES:
+        monkeypatch.delenv(k, raising=False)
+    return importlib.import_module("stacks.launch")
+
+
+@pytest.mark.parametrize("name", CHAINS)
+def test_人がいると言えるのは_端末か会話かGitHubのjobから打った時だけ(name, launch, monkeypatch, tmp_path):
+    chain, want = CHAINS[name]
+    monkeypatch.setattr(launch, "HOME", tmp_path)
+    monkeypatch.setattr(launch, "chain", lambda: iter(chain))
+    assert launch.unattended() is want
+
+
+def test_親の並びは_procが無くても読める(launch, monkeypatch):
+    if not pathlib.Path("/proc/self/stat").exists() or shutil.which("ps") is None:
+        pytest.skip("2 つの読み方がそろう機械だけ")
+    one = [lead for _, lead, _ in launch.chain()]
+    monkeypatch.setattr(launch, "PROC", pathlib.Path("/no/such"))
+    two = [lead for _, lead, _ in launch.chain()]
+    assert len(one) >= 2 and one == two
 
 
 # ---------------------------------------------------------------- 写しの中の入口（確定した時の赤を、後から見直す形）
@@ -324,6 +429,36 @@ def test_過去の版の指定は_直に打たせない(case, cmd):
     for mode in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
         assert "--past" in (H.bash(case, "implementer", cmd, mode) or ""), cmd
     assert H.bash(case, "implementer", cmd) is None
+
+
+@pytest.mark.parametrize("cmd", ["python tools/stacks/launch.py hold", "uv run python tools/stacks/launch.py hold 5 now script/gn/api/test", "cd tools/stacks && python launch.py hold", "python -m stacks.launch hold",
+                                 "(echo x; sleep 2) | python tools/stacks/launch.py hold", "tools/stacks/launch.py hold"])
+def test_見張りは_直に打たせない(case, cmd):
+    for mode in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
+        assert H.bash(case, "implementer", cmd, mode), cmd
+
+
+PLAIN_TOOL = "uv run python tools/stacks/stack.py check"
+UNMARK = [f"GROWTHNOW_LOOP= {PLAIN_TOOL}", f"GROWTHNOW_LEAD=0 {PLAIN_TOOL}", f"env GROWTHNOW_LOOP=0 {PLAIN_TOOL}", f"env -u GROWTHNOW_LOOP {PLAIN_TOOL}", f"env -uGROWTHNOW_LEAD {PLAIN_TOOL}", f"env --unset=GROWTHNOW_LOOP {PLAIN_TOOL}",
+          f"env --uns GROWTHNOW_LOOP {PLAIN_TOOL}", f"env -i {PLAIN_TOOL}", f"env - {PLAIN_TOOL}", f"env --ignore-environment {PLAIN_TOOL}", f"env --ig {PLAIN_TOOL}", f"env -iv {PLAIN_TOOL}", f"env -S '-u GROWTHNOW_LOOP {PLAIN_TOOL}'",
+          f"unset GROWTHNOW_LOOP; {PLAIN_TOOL}", f"unset -v A GROWTHNOW_LEAD && {PLAIN_TOOL}", f"N=GROWTHNOW_LOOP; unset $N; {PLAIN_TOOL}", f"N=GROWTHNOW_LOOP; env -u $N {PLAIN_TOOL}", f"GROWTHNOW_LOOP=; {PLAIN_TOOL}",
+          f"export GROWTHNOW_LOOP=0; {PLAIN_TOOL}", f"export -n GROWTHNOW_LOOP; {PLAIN_TOOL}", f"declare +x GROWTHNOW_LOOP; {PLAIN_TOOL}", f"typeset GROWTHNOW_LOOP=; {PLAIN_TOOL}", f"read GROWTHNOW_LOOP; {PLAIN_TOOL}", f"printf -v GROWTHNOW_LOOP 0; {PLAIN_TOOL}",
+          f"for GROWTHNOW_LOOP in 0; do {PLAIN_TOOL}; done", f"(env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD {PLAIN_TOOL} &)", f"env -u GROWTHNOW_LOOP setsid -f {PLAIN_TOOL}", f"timeout 5 env -i {PLAIN_TOOL}", f"bash -c 'unset GROWTHNOW_LOOP; {PLAIN_TOOL}'",
+          f"exec -c {PLAIN_TOOL}", "rm .claude/state/lead/active"]
+
+
+@pytest.mark.parametrize("cmd", UNMARK)
+def test_人がいない目印を外させない(case, cmd):
+    for mode in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
+        assert H.bash(case, "implementer", cmd, mode), (cmd, mode)
+
+
+def test_目印に触らない形は止めない(case):
+    for cmd in (PLAIN_TOOL, f"env A=1 {PLAIN_TOOL}", f"env -u FOO {PLAIN_TOOL}", f"A=1; unset A; {PLAIN_TOOL}", "grep -rn GROWTHNOW_LOOP docs", "echo GROWTHNOW_LOOP"):
+        for mode in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
+            assert H.bash(case, "implementer", cmd, mode) is None, cmd
+    for cmd in UNMARK[:-1]:
+        assert H.bash(case, "", cmd) is None, cmd                            # 人がいる時は止めない
 
 
 def test_人がいる時は止めない(case):

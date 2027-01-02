@@ -102,7 +102,7 @@ uv run python tools/stacks/stack.py check
 
 担当は、`check` の誤りを 0 件にし、`uv run python tools/stacks/environment.py prepare`・`reset`・`down` が通ることを見てから、PR を出す。この PR に実装は入れない。
 
-適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。担当は、例を `script/gn/<部品>/conform/` に書き（書き方は [作り方の定義](stack-definition.md) の「適合の試し」）、`uv run python tools/stacks/conform.py run <部品>` を打つ。「使えない」と「未確認」は、直してから PR を出す。「条件つき」は、確かめていない件の名前と理由を PR に書く。CI も同じ試しを部品ごとに回す。
+適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。担当は、例を、入口の隣のフォルダ `conform/` に書き（書き方は [作り方の定義](stack-definition.md) の「適合の試し」）、`uv run python tools/stacks/conform.py run <部品>` を打つ。「使えない」と「未確認」は、直してから PR を出す。「条件つき」は、確かめていない件の名前と理由を PR に書く。CI も同じ試しを部品ごとに回す。
 
 ## 4. 承認する
 

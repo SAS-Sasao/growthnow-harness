@@ -941,7 +941,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
         if meta.get("finished") and ((end := EC.started_at({"started": meta["finished"]})) is None or run["at"] and end < run["at"]):
             add("error", f"{where}/run.json", f"回の頭の finished（{meta['finished']}）が、時差の付いた ISO 8601 でないか、started より前", n, why="回の終わりの時刻が合わない")
         for lost in seen.get((str(meta.get("spec_tag")), str(meta.get("commit"))), []):
-            add("error", f"{where}/run.json", f"回の頭の{lost}が、この Git に無い（書き間違いか、取り込んでいない版。git fetch --tags で取り込んでも無ければ、正しい版で取り直す）", n, why=f"{lost}が Git に無い")
+            add("error", f"{where}/run.json", f"回の頭の{lost}が、この Git に無い（書き間違いか、取り込んでいない版。git fetch --tags で取り込んでも無ければ、正しい版で取り直す）", n, why=f"{lost.strip()}が Git に無い")
         odd = sorted(set(meta) - set(RUN_ALL_KEYS))
         if odd:
             add("warn", f"{where}/run.json", f"回の頭の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら表紙に出ない。"

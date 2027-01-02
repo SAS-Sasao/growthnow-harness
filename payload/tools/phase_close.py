@@ -434,11 +434,13 @@ def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str,
     mine = of(phase)
     at = {n: {x for lv in SR.level_names(root, n)[0] for x in WPH.match(lv, phases)}   # 単体テストの段は、実装のフェーズに当たる
           for n in (_s(x.get("name")) for x in SR._rows(_load(root, SR.PLAN).get("levels")))}
+    every = master_phases(plan)
+    lone = [n for n, to in at.items() if not to & set().union(*(of(p) for p in every))]   # どのフェーズにも当たらないテストの段
+    says = lambda p: bool(of(p) & tests) or _s(p.get("name")) in at or bool(re.search("テスト|試験", _s(p.get("name"))))   # noqa: E731
     levels = [n for n, to in at.items() if mine & to]
-    if not mine:   # 名前から段の決まらないフェーズ（「結合試験」など）。どのフェーズにも当たらないテストの段があれば、ここで見る（関門の行を黙って消さない）
-        taken = set().union(*(of(p) for p in master_phases(plan)))
-        levels = [n for n, to in at.items() if not to & taken]
-    if not levels and not mine & tests:
+    if not mine and (says(phase) or not any(map(says, every))):   # 名前から段の決まらないテストのフェーズ（「結合試験」など）。「準備」などには出さない
+        levels = lone
+    if not levels and not says(phase):
         return None
     doc = _load(root, SR.FILE)
     if not levels or not doc:
@@ -446,11 +448,14 @@ def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str,
     rows, counts = {_s(r.get("level")): r for r in SR._rows(doc.get("stages"))}, SR.counted(root)[0]
     got = {n: counts.get(n) or (rows.get(n) or {}).get("counts") or {} for n in levels}
     total = lambda k: sum(c[k] for c in got.values() if SR._int(c.get(k)))   # noqa: E731
-    said = f"計画 {total('planned')}・合格 {total('ok')}"
+    verdict = {n: _s((rows.get(n) or {}).get("verdict")) for n in at}
+    unclear = {n: why for n in at if n not in levels and (why := SR.level_names(root, n)[1])}
+    rest = [f"{n}（{verdict[n] or '未判定'}）" for n in lone if n not in levels and n not in unclear]
+    said = f"計画 {total('planned')}・合格 {total('ok')}" + (f"。どのフェーズにも当たらない段: {'・'.join(rest)}" if rest else "")
     bad = [msg for lv, _, where, msg in SR.check(root) if lv == "error" and (where in (SR.FILE, SR.COUNTS) or where in {f"{SR.FILE} {n}" for n in levels})]
     if bad:
         return UNMET, f"{said}。テスト結果報告書の誤り {len(bad)} 件（{bad[0]}）", ""
-    verdict = {n: _s((rows.get(n) or {}).get("verdict")) for n in levels}
+    verdict = {n: verdict[n] for n in levels}
     if failed := [n for n, v in verdict.items() if v and v not in SR.PASSED]:
         return UNMET, f"{said}。合格でない段: {'・'.join(failed)}", ""
     if empty := [n for n, v in verdict.items() if not v]:
@@ -458,6 +463,8 @@ def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str,
     hand = {n: SR.source_text(c) for n, c in got.items() if n not in counts}
     if unsaid := [n for n, src in hand.items() if not src]:
         return UNMET, f"{said}。数えた場所・日・人のそろわない段: {'・'.join(unsaid)}", ""
+    if unclear:   # このフェーズの段かもしれない。黙って外すと、不合格の段があっても満たすになる
+        return UNKNOWN, f"{said}。どのテストの段か決まらない物がある: {'・'.join(f'{n}（{_s((rows.get(n) or {}).get("verdict")) or "未判定"}）' for n in unclear)}。{next(iter(unclear.values()))}", ""
     vers = {n: v for n, c in got.items() if len(v := c.get("versions") or []) > 1}
     parts = [f"{n} {v}・{'手で記入' if n in hand else '実行の記録から数えた'}" + (f"・違う版の結果が混ざる {'、'.join(vers[n])}" if n in vers else "") for n, v in verdict.items()]
     return MET, f"{said}（{'。'.join(parts)}）", "。".join(dict.fromkeys(hand.values()))

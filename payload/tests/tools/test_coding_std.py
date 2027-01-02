@@ -188,13 +188,17 @@ def test_CD_UT_016_2回作っても同じ(tmp_path):
 
 def test_CD_UT_017_本に社内の語と_空の例と_壊れた文が無い(tmp_path):
     import customer_words as W
+    import openpyxl
     for stack in ("sample", "java", "empty"):
         (tmp_path / stack).mkdir()
         root = project(tmp_path / stack, stack)
         assert run(root, "build").returncode == 0
         text = W.text_of(root / BOOK)
         assert W.find(text, ROOT) == [] and W.broken(text, ROOT) == []
-        assert "{" + "line_length}" not in text and "None" not in text
+        assert "{" + "line_length}" not in text
+        examples = {x.rstrip("\n") for r in std().load(root).rules for x in (r.good, r.bad)}      # 例のプログラムの None は正しい字
+        cells = [str(c.value) for ws in openpyxl.load_workbook(root / BOOK) for row in ws.iter_rows() for c in row if c.value is not None]
+        assert not [c for c in cells if "None" in c and c not in examples]
 
 
 def test_CD_UT_018_本の作成者などは名前の欄で_案件の決めから入る(tmp_path):

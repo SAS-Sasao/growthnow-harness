@@ -62,7 +62,7 @@ def test_層の向き(item, tmp_path):
         m["depends_on"] = item.get("modules", {}).get(m["id"], m["depends_on"])
     files = {MODULES: yaml.safe_dump(data, allow_unicode=True), **SPEC["layers"]["files"], **item.get("before", {})}
     root, base = built(tmp_path, files)
-    put(root, item["put"])
+    put(root, item.get("put", {}))
     code, got = result(root, "--base", base)
     assert sorted({(f["rule"], f["path"]) for f in got["stop"]}) == sorted(map(tuple, item["stop"])), got
     assert code == (1 if item["stop"] else 0)

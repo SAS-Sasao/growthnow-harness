@@ -150,12 +150,17 @@ def read(folder: pathlib.Path, numbers: Numbers, since: float) -> tuple[list[Cas
 
 # ---------------------------------------------------------------- 走らせる
 def launch(root: pathlib.Path, entry: str, args=(), limit: float | None = None, env: dict | None = None) -> tuple[int | None, str]:
-    """入口を 1 回走らせる。(終了コード, 出力の終わり)。終了コードが None なら、走らせられなかった・時間切れ。
+    """入口を 1 回走らせる。入口を起こすのは、どの段もここだけを通る。"""
+    return start([str(root / entry), *args], root, entry, limit, env)
+
+
+def start(argv: list[str], root: pathlib.Path, entry: str, limit: float | None = None, env: dict | None = None) -> tuple[int | None, str]:
+    """(終了コード, 出力の終わり)。終了コードが None なら、走らせられなかった・時間切れ。
 
     出力は一時のファイルで受ける（入口が起こしたままの子が出力を持ち続けても、待ち続けない）。時間切れは、起こした組ごと止める。"""
     with tempfile.TemporaryFile() as out:
         try:
-            p = subprocess.Popen([str(root / entry), *args], cwd=root, env={**os.environ, **(env or {})}, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            p = subprocess.Popen(argv, cwd=root, env={**os.environ, **(env or {})}, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         except OSError as e:
             return None, f"{entry} を走らせられない（{e.strerror or e}）。実行の印・1 行目（#! で始まる行）・改行（LF）・1 行目に書いた道具があるかを見る"
         try:
@@ -194,7 +199,7 @@ def environment_of(c):
 
 def environment_run(root: pathlib.Path, c, command: str, limit: float) -> tuple[int | None, str]:
     """そろえる物の命令を打つ。別の過程にするのは、出力が終わりの守りの返事に混ざらないようにするためである。"""
-    return launch(root, sys.executable, [str(environment().__file__), command, "--root", str(root), "--component", c.id], limit)
+    return start([sys.executable, str(environment().__file__), command, "--root", str(root), "--component", c.id], root, f"部品 {c.id} の道具と DB の {command}", limit)
 
 
 def database(root: pathlib.Path, c, limit: float) -> tuple[dict, str]:

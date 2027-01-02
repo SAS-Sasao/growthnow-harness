@@ -14,6 +14,9 @@ import argparse
 import ast
 import contextlib
 import dataclasses
+import fcntl
+import functools
+import hashlib
 import http.client
 import importlib.util
 import json as _json
@@ -41,6 +44,9 @@ BODY = 50 << 20      # 応答の本文の上限
 HIDDEN = ("PYTEST_", "GITHUB_", "GH_", "ACTIONS_")       # 部品に渡さない環境変数の頭。試験と CI の道具の物（鍵を含む）
 LOGS = "out/nightly/app"                                 # up が起こした部品の記録。毎晩の実行が、落ちたときに out/nightly を残す
 RECORD = "up.json"
+# 鍵の置き場所。作業場所が違っても同じ所を見るように、変えられる TMPDIR は使わない
+LOCKS = pathlib.Path("/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir()) / f"growthnow-stack-{os.getuid()}"
+RELAYS = ("docker-proxy", "rootlesskit", "rootlessport", "slirp4netns", "pasta", "conmon", "gvproxy", "com.docker.backe")     # 入れ物の番号を中継するプロセス
 
 
 class StackError(Exception):
@@ -85,21 +91,106 @@ def end(group: int, reap=lambda: None) -> None:
             time.sleep(0.05)
 
 
-def _hold(command: list[str]) -> int:
-    """入口を走らせ、標準入力が閉じたら組ごと止める。起こした側が SIGKILL で止められても、部品を残さないための見張り。"""
-    p = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True)
+def _hold(keep: bool, command: list[str]) -> int:
+    """入口を走らせ、止める合図か、標準入力が閉じたら組ごと止める。入口が先に終わっても、残った子を止める。
+    標準入力は、起こした側が SIGKILL で止められても部品を残さないための物で、keep（起こしたまま終わる up）では見ない。鍵は、この見張りが終わるまで持つ。"""
     closed = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: closed.set())
+    p = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True)
 
     def watch() -> None:
         while os.read(0, 1024):                            # sys.stdin で読むと、終わるときに読みかけの鍵で異常終了する
             pass
         closed.set()
 
-    threading.Thread(target=watch, daemon=True).start()
+    if not keep:
+        threading.Thread(target=watch, daemon=True).start()
     while p.poll() is None and not closed.wait(0.1):
         pass
     end(p.pid, p.poll)
     return p.wait()
+
+
+# ---------------------------------------------------------------- 番号（ポート）と鍵
+def taken(port: int) -> bool:
+    """番号に、答える相手がいるか。"""
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _look(port: int) -> str:
+    return f"ss -ltnp 'sport = :{port}' で相手を見る"
+
+
+class Locks:
+    """案件の根と番号の鍵。取れなければ待たずに止まる。持つプロセスが落ちれば OS が外す。"""
+
+    def __init__(self, root: pathlib.Path, ports: list[int]):
+        self.root, self.held = root, []
+        self.names = {f"root-{hashlib.sha256(str(root).encode()).hexdigest()[:16]}": "この案件", **{f"port-{p}": f"番号 {p}" for p in sorted(ports)}}
+
+    def take(self) -> None:
+        LOCKS.mkdir(mode=0o700, exist_ok=True)
+        if LOCKS.is_symlink() or LOCKS.stat().st_uid != os.getuid():
+            raise StackError(f"鍵の置き場所 {LOCKS} が、ほかの利用者の物になっている")
+        for name, what in self.names.items():
+            fd = os.open(LOCKS / name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                who = os.read(fd, 1000).decode("utf-8", errors="replace").strip()
+                os.close(fd)
+                self.release()
+                raise StackError(f"{what} は、ほかの実行が使っている（{who}）。終わるのを待つ。up で起こした物なら、そこで {SELF} down を打つ") from None
+            self.held.append(fd)
+            os.ftruncate(fd, 0)
+            os.write(fd, f"プロセス {os.getpid()}・{self.root}".encode())
+
+    def release(self) -> None:
+        while self.held:
+            os.close(self.held.pop())
+
+
+def _stat(pid: int) -> list[str]:
+    """プロセスの状態（0 = 状態・1 = 親・3 = まとまり（session）の頭・19 = 始まった時刻）。無ければ空。"""
+    try:
+        return pathlib.Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+    except OSError:
+        return []
+
+
+def listeners(port: int) -> list[int] | None:
+    """127.0.0.1 の番号への要求を受けるプロセス。調べられなければ None（/proc が無い・ほかの利用者の物）。"""
+    local = f"{int.from_bytes(socket.inet_aton('127.0.0.1'), sys.byteorder):08X}"
+    mapped = f"{0:016X}{int.from_bytes(bytes(2) + bytes([255, 255]), sys.byteorder):08X}{local}"
+    sockets: dict[str, set[str]] = {}
+    for name in ("tcp", "tcp6"):
+        with contextlib.suppress(OSError):
+            for line in pathlib.Path("/proc/net", name).read_text().splitlines()[1:]:
+                row = line.split()
+                at, _, number = row[1].partition(":")
+                if row[3] == "0A" and int(number, 16) == port:
+                    sockets.setdefault(at, set()).add(f"socket:[{row[9]}]")
+    # 宛て先の細かい方が要求を受ける
+    want = next((w for group in ((local, mapped), ("0" * 8,), ("0" * 32,)) if (w := set().union(*(sockets.get(at, ()) for at in group)))), set())
+    found, seen = [], set()
+    for d in pathlib.Path("/proc").glob("[0-9]*"):
+        with contextlib.suppress(OSError):
+            if mine := want & {os.readlink(f.path) for f in os.scandir(d / "fd")}:
+                found.append(int(d.name))
+                seen |= mine
+    return found if want and seen == want else None
+
+
+def _under(pid: int, top: int) -> bool:
+    """pid が top の子孫か、top の子孫が頭のまとまりの中か。"""
+    for start in (pid, int((_stat(pid) or [0] * 4)[3])):
+        while start > 1:
+            if start == top:
+                return True
+            start = int((_stat(start) or [0, 0])[1])
+    return False
 
 
 def _tail(path: pathlib.Path, lines: int = 20) -> str:
@@ -164,7 +255,7 @@ def _http(base: str, method: str, path: str, body: bytes | None = None, headers:
 class Part:
     """定義の部品 1 つ。入口を打つ所。"""
 
-    def __init__(self, root: pathlib.Path, component: D.Component, logs: pathlib.Path, values: dict[str, str]):
+    def __init__(self, root: pathlib.Path, component: D.Component, logs: pathlib.Path, values):
         self.root, self.id, self.data, self.logs, self.values = root, component.id, component.data, logs, values
         self.entry = self.data.get("entry") or {}
         self.proc: subprocess.Popen | None = None
@@ -201,8 +292,7 @@ class Part:
             except subprocess.TimeoutExpired:
                 raise StackError(f"部品 {self.id} の {name} が {limit} 秒で終わらない") from None
             finally:
-                if p.returncode is None:
-                    end(p.pid, p.poll)
+                end(p.pid, p.poll)                         # 正常に終わった後も、裏に残った子を止める
 
     def must(self, name: str) -> None:
         """入口があれば走らせ、落ちたら止まる。"""
@@ -214,26 +304,32 @@ class Part:
 
     def _popen(self, command: list[str], **kw) -> subprocess.Popen:
         try:
-            return subprocess.Popen(command, cwd=self.root, env=child_env(self.values), start_new_session=True, **kw)
+            return subprocess.Popen(command, cwd=self.root, env=child_env(self.values()), start_new_session=True, **kw)
         except OSError as e:
             raise StackError(f"部品 {self.id} の入口 {command[0]} を走らせられない（{e.strerror}。1 行目の #! と実行の印を見る）") from None
 
-    def taken(self) -> bool:
-        """番号（ポート）に、答える相手がいるか。"""
-        at = urllib.parse.urlsplit(self.url)
-        with socket.socket() as s:
-            s.settimeout(1)
-            return s.connect_ex((at.hostname, at.port)) == 0
-
-    def start(self, keep: bool = False) -> None:
-        """常駐する部品を起こす。keep は、起こした側が終わっても動かし続ける形。"""
-        if self.taken():
+    def free(self) -> None:
+        if taken(self.port):
             raise StackError(f"部品 {self.id} の番号 {self.port} は、ほかのプロセスに使われている。前に起こした古いアプリを試さないように止めた"
-                             f"（up で起こした物なら {SELF} down。ほかは ss -ltnp 'sport = :{self.port}' で相手を見る。試験を並べて走らせることはできない）")
-        command = [str(self.root / self.entry["start"])]
+                             f"（up で起こした物なら {SELF} down。ほかは {_look(self.port)}）")
+
+    def start(self, keep: bool = False, locks=()) -> None:
+        """常駐する部品を、見張り（hold）を通して起こす。keep は、起こした側が終わっても動かし続ける形。"""
+        self.free()
+        command = [sys.executable, str(HERE), "hold", "keep" if keep else "pipe", str(self.root / self.entry["start"])]
         with open(self.log, "wb") as log:
-            self.proc = self._popen(command if keep else [sys.executable, str(HERE), "hold", *command], stdout=log, stderr=log,
-                                    stdin=subprocess.DEVNULL if keep else subprocess.PIPE)
+            self.proc = self._popen(command, stdout=log, stderr=log, stdin=subprocess.DEVNULL if keep else subprocess.PIPE, pass_fds=tuple(locks))
+
+    def mine(self) -> None:
+        """応えたのが、起こした物かを見る。"""
+        found = listeners(self.port)
+        others = [pid for pid in found or () if not _under(pid, self.proc.pid)]
+        names = [pathlib.Path(f"/proc/{pid}/comm").read_text().strip() for pid in others if _stat(pid)]
+        if found is None or others and all(n in RELAYS for n in names):
+            print(f"部品 {self.id}: 番号 {self.port} を開いたプロセスを見分けられない（入れ物の中か、調べられない OS）。鍵だけで守る")
+        elif others:
+            what = " ".join(pathlib.Path(f"/proc/{others[0]}/cmdline").read_bytes().decode("utf-8", errors="replace").split("\0")).strip()
+            raise StackError(f"番号 {self.port} に応えたのは、部品 {self.id} の起こした物でない（プロセス {others[0]}: {what}）。止めてから走らせ直す")
 
     def fallen(self) -> StackError | None:
         code = self.proc.poll() if self.proc else None
@@ -252,25 +348,39 @@ class Part:
                 last = "応答が無い"
             else:
                 if got == alive["expect"]:
-                    return
+                    return self.mine()
                 last = f"応答は {got}"
             time.sleep(0.1)
         raise _why(f"部品 {self.id} が {WAIT} 秒で起きない（{last}。{alive['url']} に {alive['expect']} を待った）", self.log)
 
+    def lost(self) -> StackError | None:
+        """シナリオの終わりに、まだ応えるか。応えた直後に落ちた物は、見張りが気づくまで少し待つ。"""
+        if self.proc and not self.fallen():
+            try:
+                _http(self.url, "GET", self.data["alive"]["url"].removeprefix(self.url), timeout=2)
+            except ConnectionError:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    self.proc.wait(3)
+                return self.fallen() or _why(f"部品 {self.id} が応えなくなった", self.log)
+            except (OSError, http.client.HTTPException):
+                pass                                       # 遅いだけの物は、落ちたと言わない
+        return self.fallen()
+
     def stop(self) -> None:
         p, self.proc = self.proc, None
-        if p and p.stdin:                                  # 見張り（hold）が、管が閉じたのを見て組ごと止める
+        if not p:
+            return
+        if p.stdin:                                        # 見張りが、管が閉じたのを見て組ごと止める
             p.stdin.close()
-            p.wait(GRACE * 3)
-        elif p:
-            end(p.pid, p.poll)
-        if p:
-            limit = time.monotonic() + 3
-            while (held := self.taken()) and time.monotonic() < limit:
-                time.sleep(0.1)
-            if held:
-                raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）。"
-                                 f"ss -ltnp 'sport = :{self.port}' で相手を見て止め、start を前に出たまま動く形にする")
+        else:
+            p.terminate()
+        p.wait(GRACE * 3)
+        limit = time.monotonic() + 3
+        while (held := taken(self.port)) and time.monotonic() < limit:
+            time.sleep(0.1)
+        if held:
+            raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）。"
+                             f"{_look(self.port)}。止めてから、start を前に出たまま動く形にする")
 
 
 class Apps:
@@ -281,29 +391,50 @@ class Apps:
         self._temp = None if logs else tempfile.TemporaryDirectory(prefix="stack-")
         self.logs = logs or pathlib.Path(self._temp.name)
         self.definition = D.load(self.root)
-        self.database = self._database()
-        values = dict(self.database.values) if self.database else {}
-        self.all = {c.id: Part(self.root, c, self.logs, values) for c in self.definition.components}
-        self.parts = {c.id: self.all[c.id] for c in self.definition.components if (c.data.get("entry") or {}).get("start")}
+        self.all = {c.id: Part(self.root, c, self.logs, self.values) for c in self.definition.components}
+        self.parts = {k: p for k, p in self.all.items() if p.entry.get("start")}
         self.residents = [p for p in self.parts.values() if p.url]
-        self.built, self.broken, self.unimplemented = False, None, None
+        self.locks = Locks(self.root, [p.port for p in self.residents])
+        self.built, self.broken, self.unimplemented, self._peeked = False, None, None, {}
         if not self.parts:
             raise StackError(f"起動の入口（entry.start）を持つ部品が無い。{D.DEFINITION} に書く")
 
-    def _database(self):
-        """DB を使う案件で、DB を戻す道具。db_reset はデータを消すので、自分が起こした DB かを確かめる道具に任せ、ここからは打たない。"""
-        if not any((c.data.get("env") or {}).get("services") and "bundle" not in c.data for c in self.definition.components if self.definition.own):
-            return None
+    # ---- DB。データを消す db_reset は、自分が起こした DB かを確かめる道具に任せ、ここからは打たない
+    def _own_db(self) -> bool:
+        return self.definition.own and any((p.data.get("env") or {}).get("services") and "bundle" not in p.data for p in self.all.values())
+
+    @functools.cached_property
+    def database(self):
+        """DB を戻す道具。初めて要るときに作る（起こし方の確かめと url は、DB が無くても答える）。"""
         try:
             from stacks import environment
         except ImportError:
             raise StackError("DB を使う部品（env.services）があるが、DB をそろえて戻す道具 tools/stacks/environment が無い。汎用版を同期する") from None
+        return self._ask(lambda: environment.Environment(self.root))
+
+    @staticmethod
+    def _ask(what):
+        from stacks import environment
         try:
-            return environment.Environment(self.root)
+            return what()
         except (environment.Failed, environment.CannotRun) as e:
             raise StackError(f"DB をそろえられない: {e}") from None
 
+    def values(self) -> dict[str, str]:
+        """DB につなぐ値。番号は起こすたびに変わるので、打つたびに読む。"""
+        return self._ask(lambda: dict(self.database.values)) if self._own_db() else {}
+
     # ---- 起こす・止める
+    def open(self) -> None:
+        """何かを変える前の確かめ。鍵を取り、番号の空きを見る。"""
+        if self.locks.held:
+            return
+        if not self._own_db() and (bad := [f"{p.id} の {k}" for p in self.all.values() for k in ("db_reset", "seed") if p.entry.get(k)]):
+            raise StackError(f"部品 {'・'.join(bad)} を打たない。道具が起こした DB（env.services）が無いので、手元の設定が指す別の DB に届くおそれがある")
+        self.locks.take()
+        for p in self.residents:
+            p.free()
+
     def build(self) -> None:
         if not self.built:
             for p in self.parts.values():
@@ -311,18 +442,12 @@ class Apps:
             self.built = True
 
     def reset(self) -> None:
-        if self.database:
-            from stacks import environment
-            try:
-                return self.database.reset()
-            except (environment.Failed, environment.CannotRun) as e:
-                raise StackError(f"DB を戻せない: {e}") from None
-        for p in self.all.values():                        # DB だけを受け持つ部品の初期化も打つ
-            p.must("db_reset")
+        if self._own_db():
+            self._ask(self.database.reset)
 
     def start(self, keep: bool = False, started=lambda: None) -> None:
         for p in self.residents:
-            p.start(keep)
+            p.start(keep, self.locks.held)
             started()
         limit = time.monotonic() + WAIT
         for p in self.residents:
@@ -336,6 +461,7 @@ class Apps:
                 p.stop()
             except StackError as e:
                 left.append(str(e))
+        self.locks.release()
         if left:
             raise StackError("\n".join(left))
 
@@ -351,9 +477,11 @@ class Apps:
         if self.broken:                                    # 起きないと分かった物を、シナリオの数だけ待たない
             raise StackError(str(self.broken))
         if fallen := self._fallen():
-            self.stop()
+            with contextlib.suppress(StackError):
+                self.stop()
             raise StackError(f"前のシナリオの後に落ちていた。{fallen}")
         try:
+            self.open()
             self.build()
             self.reset()
             if not all(p.proc for p in self.residents):
@@ -367,8 +495,9 @@ class Apps:
         try:
             yield self
         finally:
-            if fallen := self._fallen():
-                self.stop()                                # 次のシナリオの前に起こし直す
+            if fallen := next((why for p in self.residents if (why := p.lost())), None):
+                with contextlib.suppress(StackError):
+                    self.stop()                            # 次のシナリオの前に起こし直す
         if fallen:
             raise fallen
         if self.unimplemented and not failed():
@@ -380,29 +509,47 @@ class Apps:
     def _fallen(self) -> StackError | None:
         return next((why for p in self.residents if (why := p.fallen())), None)
 
-    def peek(self, path: pathlib.Path) -> str | None:
-        """手順のファイルが import している、起動の入口を持つ部品の実装のファイル。"""
+    def peek(self, path: pathlib.Path, step: bool = True) -> str | None:
+        """手順のファイルと、そこから import する tests/ の下のファイルが import している、起動の入口を持つ部品の実装のファイル。"""
+        if path not in self._peeked:
+            self._peeked[path] = None                      # 互いに import するファイルで回り続けない
+            found = list(self._imports(path, step))
+            self._peeked[path] = next(filter(None, map(self._inner, found)), None) or \
+                next((why for f in found if f.resolve().is_relative_to(self.root / "tests") and (why := self.peek(f.resolve(), False))), None)
+        return self._peeked[path]
+
+    def _imports(self, path: pathlib.Path, inner: bool):
+        """path が import するファイル。標準の部品など、ファイルの無い物は出さない。inner は、関数の中も見るか（手伝いのファイルの関数は、呼ばれた時に見つける）。"""
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            left, tree = [ast.parse(path.read_text(encoding="utf-8"))], []
         except (OSError, SyntaxError, UnicodeDecodeError):
-            return None
-        names = [a.name for x in ast.walk(tree) if isinstance(x, ast.Import) for a in x.names]
-        for x in ast.walk(tree):
-            if isinstance(x, ast.ImportFrom) and x.module and not x.level:
-                names += [x.module, *(f"{x.module}.{a.name}" for a in x.names)]
+            return
+        while left:
+            tree.append(at := left.pop())
+            if inner or not isinstance(at, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                left += ast.iter_child_nodes(at)
+        names, bases = [a.name for x in tree if isinstance(x, ast.Import) for a in x.names], []
+        for x in tree:
+            if isinstance(x, ast.ImportFrom):
+                inside = [*([x.module] if x.module else []), *(f"{x.module}.{a.name}" if x.module else a.name for a in x.names)]
+                if x.level:
+                    bases += [path.parents[x.level - 1].joinpath(*n.split(".")) for n in inside if len(path.parents) >= x.level]
+                else:
+                    names += inside
+            elif isinstance(x, ast.Call) and getattr(x.func, "attr", getattr(x.func, "id", "")) in ("import_module", "__import__") and x.args \
+                    and isinstance(x.args[0], ast.Constant) and isinstance(x.args[0].value, str):
+                names.append(x.args[0].value)
         for name in names:
             top, *rest = name.split(".")
             try:
                 spec = importlib.util.find_spec(top)
             except (ImportError, ValueError):
                 continue
-            found = [pathlib.Path(spec.origin)] if spec and spec.origin and not rest else []
-            for base in (spec.submodule_search_locations or ()) if spec else ():
-                at = pathlib.Path(base, *rest)
-                found += [at.with_name(at.name + path.suffix), at / f"__init__{path.suffix}"]
-            if inner := next(filter(None, map(self._inner, found)), None):
-                return inner
-        return None
+            if spec and spec.origin and not rest:
+                bases.append(pathlib.Path(spec.origin).with_suffix(""))
+            bases += [pathlib.Path(base, *rest) for base in (spec and spec.submodule_search_locations or ())]
+        for at in bases:
+            yield from (f for f in (at.with_name(at.name + path.suffix), at / f"__init__{path.suffix}") if f.is_file())
 
     def _inner(self, path: pathlib.Path) -> str | None:
         """起動の入口を持つ部品の実装なら、案件の根からのパス。"""
@@ -410,7 +557,10 @@ class Apps:
             return None
         rel = path.resolve().relative_to(self.root).as_posix()
         place = self.definition.place(rel)
-        return rel if place.component in self.parts and place.kind in ("source", "generated") else None
+        if place.component not in self.parts or place.kind not in ("source", "generated"):
+            return None
+        unseen = subprocess.run(["git", "check-ignore", "-q", rel], cwd=self.root, capture_output=True).returncode == 0     # 入れた部品の置き場所（.venv など）
+        return None if unseen else rel
 
     # ---- 叩く
     def _seek(self, part: Part, text: str) -> None:
@@ -460,24 +610,24 @@ class Apps:
 # ---------------------------------------------------------------- 画面の試験の前に起こす
 def _born(pid: int) -> str:
     """プロセスの始まった時刻。同じ番号を後で取った、別のプロセスと見分ける。無ければ空。"""
-    stat = pathlib.Path(f"/proc/{pid}/stat")
-    if stat.parent.parent.joinpath("self").exists():       # 0.01 秒の刻み。ps は 1 秒の刻みなので、/proc の無い OS でだけ使う
-        try:
-            return stat.read_text().rpartition(")")[2].split()[19]
-        except OSError:
-            return ""
+    if pathlib.Path("/proc/self/stat").exists():           # 0.01 秒の刻み。ps は 1 秒の刻みなので、/proc の無い OS でだけ使う
+        row = _stat(pid)
+        return row[19] if row and row[0] != "Z" else ""
     return subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout.strip()
 
 
-def _running(root: pathlib.Path) -> list[dict]:
-    """up が起こした物のうち、まだ動いている物。"""
+def _recorded(root: pathlib.Path) -> list[dict]:
+    """up が起こした物の記録。"""
     path = root / LOGS / RECORD
-    rows = _json.loads(path.read_text(encoding="utf-8"))["running"] if path.is_file() else []
-    return [r for r in rows if r["born"] and _born(r["pid"]) == r["born"]]
+    return _json.loads(path.read_text(encoding="utf-8"))["running"] if path.is_file() else []
+
+
+def _runs(row: dict) -> bool:
+    return bool(row["born"]) and _born(row["pid"]) == row["born"]
 
 
 def up(root: pathlib.Path) -> None:
-    if rows := _running(root):
+    if rows := [r for r in _recorded(root) if _runs(r)]:
         raise StackError(f"もう起きている（{'・'.join(r['id'] for r in rows)}）。止める: {SELF} down")
     logs = root / LOGS
     logs.mkdir(parents=True, exist_ok=True)
@@ -487,10 +637,11 @@ def up(root: pathlib.Path) -> None:
             print(f"起こさない部品: {c.id}（{(c.data.get('absent') or {}).get('start')}）")
 
     def note() -> None:                                    # 起こすたびに書く。途中で止め切られても、down で止められる
-        rows = [{"id": p.id, "pid": p.proc.pid, "born": _born(p.proc.pid)} for p in apps.residents if p.proc]
+        rows = [{"id": p.id, "pid": p.proc.pid, "born": _born(p.proc.pid), "port": p.port} for p in apps.residents if p.proc]
         (logs / RECORD).write_text(_json.dumps({"running": rows}), encoding="utf-8")
 
     try:
+        apps.open()
         apps.build()
         apps.reset()
         apps.start(keep=True, started=note)
@@ -498,6 +649,8 @@ def up(root: pathlib.Path) -> None:
             p.must("seed")
         if not any(p.entry.get("seed") for p in apps.parts.values()):
             print("見本データの入口（entry.seed）を持つ部品が無い。見本データは空のまま")
+        if fallen := next((why for p in apps.residents if (why := p.lost())), None):
+            raise fallen
     except BaseException:
         with contextlib.suppress(StackError):              # 初めの理由を言う
             apps.stop()
@@ -508,15 +661,33 @@ def up(root: pathlib.Path) -> None:
 
 
 def down(root: pathlib.Path) -> None:
-    for r in _running(root):
-        end(r["pid"])
+    rows, held = _recorded(root), []
+    for r in rows:
+        if not _runs(r):
+            print(f"もう終わっていた: {r['id']}")
+            continue
+        os.kill(r["pid"], signal.SIGTERM)                  # 見張りが、部品を組ごと止める
+        limit = time.monotonic() + GRACE * 3
+        while _runs(r) and time.monotonic() < limit:
+            time.sleep(0.05)
         print(f"止めた: {r['id']}")
+    for r in rows:
+        mark = Locks(root, [r["port"]])
+        try:
+            mark.take()                                    # 取れなければ、ほかの作業場所が後から使っている番号
+        except StackError:
+            continue
+        if taken(r["port"]):
+            held.append(f"部品 {r['id']} の番号 {r['port']} が、まだ使われている。止める合図の届かない子が残っている。{_look(r['port'])}")
+        mark.release()
+    if held:
+        raise StackError("\n".join(held))
     (root / LOGS / RECORD).unlink(missing_ok=True)
 
 
 def main() -> int:
     if sys.argv[1:2] == ["hold"]:
-        return _hold(sys.argv[2:]) & 0xFF
+        return _hold(sys.argv[2] == "keep", sys.argv[3:]) & 0xFF
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=pathlib.Path, default=ROOT)
     sub = ap.add_subparsers(dest="command", required=True)

@@ -228,6 +228,7 @@ class _Form:
         for c in parts:
             self.component(c, f"components.{c.get('id')}")
         self.ports(parts)
+        self.seeds(parts)
         if self.typed("outside", d.get("outside"), "outside"):
             for o in d.get("outside") or []:
                 self.reasoned("outside", o)
@@ -388,6 +389,14 @@ class _Form:
         for k, low, high in (("expect", 100, 599), ("exit", 0, 255)):
             if k in alive and not low <= alive[k] <= high:
                 self.bad(f"{at}.alive.{k}", f"{low} から {high} で書く")
+
+    def seeds(self, parts: list[dict]) -> None:
+        """見本データは、道具が起こした DB にだけ入れる。"""
+        entry, env = ([x if isinstance(x := c.get(k), dict) else {} for c in parts] for k in ("entry", "env"))
+        if not any(e.get("services") for e in env):
+            for c, e in zip(parts, entry, strict=True):
+                if e.get("seed"):
+                    self.bad(f"components.{c.get('id')}.entry.seed", "道具が起こす DB（env.services）が無い案件には書けない。手元の設定が指す、開発用や外の DB に入る")
 
     def ports(self, parts: list[dict]) -> None:
         """部品を一緒に起こすので、番号（ポート）は重ねられない。"""

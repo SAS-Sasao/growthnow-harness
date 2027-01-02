@@ -252,12 +252,12 @@ class Anchor:
         if why:
             why += [f"目標: {re.split('（', s(k.get('name')))[0]}を{s(k.get('target'))}" for k in _dicts(br.get("kpi")) if _set(k.get("target"))]
         checks = {_number(c.get("principle")): c for c in self.checks_of(fid)}
-        names = {s(u.get("id")): s(u.get("name")) for u in m.units}
+        names = {s(u.get("id")): _set(u.get("name")) for u in m.units}
         rules = []
         for p in _dicts(fr.get("principles")):
             c = checks.get(_number(p.get("number"))) or {}
             tests = [s(x) for x in as_list(c.get("scenarios")) if s(x)] + \
-                [f"{names.get(s(u)) or s(u)}（単体テスト）" for u in as_list(c.get("units")) if s(u)]
+                [" ".join(x for x in (s(u), names.get(s(u))) if x) + "（単体テスト）" for u in as_list(c.get("units")) if s(u)]
             rules.append({"number": _number(p.get("number")), "label": f"原則 {s(p.get('number'))}", "text": s(p.get("text")),
                           "basis": "\n".join(x for x in (self.basis_text(p), self._changed().get((fid, s(p.get("number"))), "")) if x), "tests": tests, "gap": s(c.get("gap")), "units": [s(u) for u in as_list(c.get("units"))],
                           "chosen": s(p.get("status")) == "採用"})

@@ -1,0 +1,11 @@
+# コーディング規約の、案件の決め（はじめからある決まりとの足し引き）。同期では上書きされない。決まりの番号は規約の本（deliverables/50-実装/コーディング規約/コーディング規約.xlsx）で引く。
+# 変えたら作り直す: uv run python tools/coding_std.py build
+#
+# values: {line_length: 100}                       # 値を変える。書けるのは line_length（1 行の長さ（字））・max_branches（1 つの関数の分岐の数）・file_lines（1 つのファイルの行数の目安）
+# drop:                                            # 外す。理由が要る
+#   - {id: CS-509, reason: 画面の枠組みが既定の公開を求める}
+# change:                                          # 文・強さ・例を変える。理由が要る
+#   - {id: CS-104, level: 必須, reason: 分けるのが案件の約束}
+# book: {version: "0.1", updated: 2030-04-01, author: P-001, reviewer: P-002, approver: P-003}      # 名前は参画者の番号で書く
+# add:                                             # 足す。番号は PJ-001 から。自動の検査は足せない（レビューで見る）
+#   - {id: PJ-001, chapter: 4, name: 短い名前, title: 決まりの 1 文, level: 必須, why: 理由, see: レビューで見る所, good: 良い例, bad: 悪い例}

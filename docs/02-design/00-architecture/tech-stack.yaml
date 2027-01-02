@@ -1,0 +1,4 @@
+meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: "2"}]}
+fit_required: true
+items:
+  - {id: TS-01, layer: 裏側, choice: Node.js 24 と TypeScript, status: 確定, version: "24", fit: {tech: [node@24]}, nf: []}

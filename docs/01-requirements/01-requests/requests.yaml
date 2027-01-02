@@ -1,0 +1,2 @@
+items:
+  - {id: RQ-001, text: 預けた時間を入れると料金が分かるようにしたい, source: [RFP-001], handling: 要件にした}

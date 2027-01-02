@@ -1,0 +1,2 @@
+items:
+  - {id: MD-01, name: 料金, fn: [FN-001], component: locker}

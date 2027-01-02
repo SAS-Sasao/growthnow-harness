@@ -1,0 +1,4 @@
+processes:
+  - {id: BP-01, name: 料金の案内}
+items:
+  - {id: BR-001, target_roles: [SH-01], process: BP-01, requests: [RQ-001], system_scope: [{step: 料金の計算, by: システム}]}

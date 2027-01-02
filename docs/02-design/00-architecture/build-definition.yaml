@@ -1,0 +1,25 @@
+schema: 1
+components:
+  - id: locker
+    stack: [TS-01]
+    roots: [apps/locker]
+    files:
+      source:   ["apps/locker/src/**/*.ts"]
+      test:     ["apps/locker/test/**/*.test.ts"]
+      internal: ["apps/locker/detail/**/*.test.ts"]
+      depends:  ["apps/locker/package.json", "apps/locker/package-lock.json"]
+      other:    [{glob: apps/locker/tsconfig.json, reason: 型の確かめの設定}]
+    entry:
+      setup: script/gn/locker/setup
+      lint: script/gn/locker/lint
+      test: script/gn/locker/test
+      start: script/gn/locker/start
+    results: {unit: junit-xml}
+    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED}
+    alive: {url: "http://127.0.0.1:18080/health", expect: 200}
+    env: {tools: [{name: node, version: "24.16.0"}]}
+    dependency_commands: [npm install, npm ci, npm update]
+    absent:
+      build: Node が型を外して直に走らせるので、組み立てが無い
+      screens: 画面が無い
+      layers: レビューで見る

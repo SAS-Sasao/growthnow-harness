@@ -700,7 +700,8 @@ if (reason := answer_reason(cmd) or record_reason(cmd) or placed_answer) and (ag
 
 # 確定した試験を外す承認の記録は、人だけが書く（guard_write.py と同じ決まり）
 import _unlock_record  # noqa: E402 この守りに要る行を、この 1 か所にまとめる
-if (any(reaches(t, "docs/00-project/test-unlocks.yaml") for t in targets + sources) or _unlock_record.record_written(cmd)) and (agent in pol["agents"] or nobody(inp)):
+if (any(covers(t, _unlock_record.PATH) or (root(inp) / _unlock_record.PATH).is_file() and ("{}" not in t or t in FOUND) and spreads(t, _unlock_record.PATH) for t in targets + sources)
+        or _unlock_record.record_written(cmd)) and (agent in pol["agents"] or nobody(inp)):
     deny(_unlock_record.TOLD)
 
 

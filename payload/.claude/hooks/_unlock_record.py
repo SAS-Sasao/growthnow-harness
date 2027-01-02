@@ -10,7 +10,8 @@ from _lead_bash import SHELLS, segments, shell_args, unwrap
 from _shell_text import read_shell
 
 NAME = "test-unlocks"
-TOLD = "docs/00-project/test-unlocks.yaml（確定した試験を外す承認の記録）は人だけが書く。理由を書いて tools/lock_release.py ask で申し出て、次へ進む"
+PATH = f"docs/00-project/{NAME}.yaml"
+TOLD = f"{PATH}（確定した試験を外す承認の記録）は人だけが書く。理由を書いて tools/lock_release.py ask で申し出て、次へ進む"
 READS = ("cat", "head", "tail", "less", "grep", "rg", "egrep", "fgrep", "ls", "wc", "stat", "file", "diff", "cmp", "sha256sum", "test", "[", "[[", "echo", "printf", "yq", "jq", "git-tag-read", "cd", "sort", "uniq", "cut")
 CODE = re.compile(r"(python[\d.]*|node|perl|ruby|php|deno|bun|awk|gawk)")
 GIT_WRITES = {"apply", "am", "checkout", "restore", "update-index", "rm", "mv", "read-tree", "hash-object", "cherry-pick", "revert", "stash", "reset", "fast-import"}

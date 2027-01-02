@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import functools
+import hashlib
 import json
 import pathlib
 import re
@@ -287,10 +288,32 @@ def history(root: pathlib.Path, commits: list[tuple[int, str]], base: str) -> tu
     rows = approvals(root, base)
     taken, free = removals(root, commits, base, rows)
     errors = [(sha, f"確定の一覧 {name} で、" + reason_of(root, rows, name, left)) for sha, name, left in taken]
+    errors += planted(root, base)
     for name, doc in locks_at(root, "HEAD").items():
         if doc and (why := stale(root, base, name, doc)):
             errors.append((test_lock.git(root, "log", "-1", "--format=%H", "--", f"{test_lock.LOCKS}/{name}.json").stdout.strip(), why))
     return errors, free
+
+
+def planted(root: pathlib.Path, base: str) -> list[tuple[str, str]]:
+    """一覧に足した指紋が、そのコミットにある試験の中身と違い、その指紋が今も残る物。先に緩めた中身の指紋を書き、後から中身を合わせると、一覧どうしの比べでは見えない。"""
+    head, out = locks_at(root, "HEAD"), []
+    for sha in test_lock.git(root, "rev-list", "--reverse", "--full-history", f"{base}..HEAD", "--", test_lock.LOCKS).stdout.split():
+        before = [locks_at(root, p) for p in test_lock.git(root, "rev-parse", f"{sha}^@").stdout.split()]
+        for name, doc in locks_at(root, sha).items():
+            new = {f: s for f, s in ((doc or {}).get("files") or {}).items() if _holds(head.get(name), f, s) and not any(s == ((b.get(name) or {}).get("files") or {}).get(f) for b in before)}
+            if bad := [f for f, s in new.items() if _print_at(root, sha, f) not in (s, None)]:
+                out.append((sha, f"確定の一覧 {name} に、このコミットにある試験の中身と違う指紋を書いた: {names(bad)}。指紋は手で書かない。"
+                            f"試験を赤を見た中身に戻し、確定し直す: uv run python tools/test_lock.py lock --feature {quoted(name)}"))
+    return out
+
+
+def _print_at(root: pathlib.Path, rev: str, path: str) -> str | None:
+    """rev にあるファイルの指紋（test_lock.digest と同じ決まり）。無ければ空。大きいファイルの置き換え（LFS）は読めないので None。"""
+    p = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{rev}:{path}"], capture_output=True)
+    if p.returncode != 0:
+        return ""
+    return None if p.stdout.startswith(b"version https://git-lfs") else hashlib.sha256(p.stdout.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def removals(root: pathlib.Path, commits: list[tuple[int, str]], base: str, rows: list[dict]) -> tuple[list[tuple[str, str, dict[str, str]]], list[tuple[int, str, set[str]]]]:

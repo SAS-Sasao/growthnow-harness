@@ -20,7 +20,8 @@
       tests/steps の結び付けは外部結合を済ませたことにならない）。@総合 のシナリオは結び付けを求めず「総合 未実施」として数える
       （手で回す分は総合テスト仕様書の Excel に記録する。自動にするときは tests/e2e に結び付ける）
   DL6 題の形: src/ を変えたコミットの題が `feat: 緑 …`・`fix: 緑 …`・`refactor: …` でない・テストのコミットの題が
-      `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い
+      `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い・
+      もう緑の番号だけを題に書いて（直前の緑より後に、その番号の赤が無い）、新しい実装のファイルを足した（tools/loop_fresh.py）
   DL7 実装だけの変更の理由（知らせるだけで止めない）: src/ を変え、仕様（specs/・要件と設計の原本）もテストも変えていない範囲で、理由の無いコミットごと。
       理由は、緑の題の UT 番号かシナリオ・コミットの本文の「仕様を変えない理由: …」の行・実行の記録の loop_allow のどれか。
       機能要件の範囲（project.yaml の anchor_businesses）を書いた案件だけで見る
@@ -28,8 +29,9 @@
   DL8 骨組みの見直し（作り方の定義のある案件だけ）: 題が `feat: 骨組み …` のコミットは、定義で骨組みを使う部品（red.skeleton と entry.test）に
       限り、試験の確定より前に置ける。未実装の印（red.marker）を足していないか、後に同じ部品の確定が無ければ止める
   DL9 確定した試験を外せるのは人だけ: 範囲の中のコミットが、確定の一覧から試験を外した・指紋を変えた・一覧を消した・名前を変えた・別の一覧へ移したのに、
-      仕様の改訂でも、比べる元（main）に入った人の承認の記録（docs/00-project/test-unlocks.yaml。tools/lock_release.py）でもない。
+      仕様の改訂でも、比べる元（main）に入った人の承認の記録（docs/00-project/test-unlocks.yaml。tools/lock_release.py）でもない。一覧に足した指紋が、そのコミットにある試験の中身と違う。
       記録の形の誤りも言う。元に戻せば消える。下の loop_allow では許さない（AI が書ける記録なので）
+  DL10 読まれない実装（知らせるだけで止めない）: 範囲で足した実装のファイルの名前が、確定した試験にも、そこからたどれる実装にも出てこない
 
 案件が作り方の定義（build-definition.yaml）を持てば、どれが実装・試験・走り方かは定義の分類で決まり（tools/stacks/guards.py）、DL2 は部品ごとに見る。
 定義の変更と実装の変更は同じ範囲に入れない（DL3）。無い案件は、このファイルの決めで動く。
@@ -52,6 +54,7 @@ import sys
 
 import id_shapes
 import lock_release
+import loop_fresh
 import own_definition
 import test_lock
 
@@ -481,6 +484,7 @@ def check(root: pathlib.Path, base: str) -> dict:
     order = Order(root, g, cs) if g else None
     impl = g.impl if g else _is_impl
     is_red = lambda p: _is_test(p, RED_DIRS)  # noqa: E731
+    is_case = lambda p: _is_test(p) or test_lock.is_web_test(p) or bool(g and g.kind(p) == "test")  # noqa: E731
     allow = allowances(root)
     items: list[dict] = []
 
@@ -594,6 +598,9 @@ def check(root: pathlib.Path, base: str) -> dict:
                 for n in ids:
                     if not _grep_tree(root, f"{c['sha']}^", UNIT, rf"def test_UT_0*{int(n)}(_|\()") and not (g and order.red_before(c["sha"], int(n))):
                         add("DL6", short(c), f"{short(c)}「{c['title']}」: UT-{n} の赤のテスト（test_UT_{n}_…）が、このコミットより前に無い", c["sha"])
+                if more := loop_fresh.again(root, base, cs, cs.index(c), [int(n) for n in ids], impl, is_case):
+                    add("DL6", short(c), f"{short(c)}「{c['title']}」が、もう緑の番号だけを題に書いて、新しい実装のファイル（{more[0]}{' ほか' if len(more) > 1 else ''}）を足した。"
+                        "新しい動きなら、先に試験を書いて「test: 赤 …」の commit を置く。動きを変えずに分けただけなら、題を「refactor: …」にする", c["sha"])
         elif red_files and not RED_TITLE.match(c["title"]):
             add("DL6", short(c), f"{short(c)}「{c['title']}」: テストのコミットの題は「test: 赤 <UT 番号かシナリオ>」にする", c["sha"])
 
@@ -621,6 +628,9 @@ def check(root: pathlib.Path, base: str) -> dict:
             if items[-1]["kind"] == ERROR:
                 items[-1]["kind"] = NOTICE
 
+    if loose := loop_fresh.unread(root, base, cs, impl):
+        items.append({"code": "DL10", "where": loose[0], "kind": NOTICE, "msg": f"確定した試験からたどれない実装のファイルを {len(loose)} 件足した: {lock_release.names(loose)}。"
+                      "試験の無い動きを足していないかを差分で読む（ファイルの名前が、試験にも、試験からたどれる実装にも出てこない）"})
     for sha, after in order.passed.items() if g else []:
         items.append({"code": "DL2", "where": sha[:7], "kind": NOTICE, "msg": f"{sha[:7]}「{next(c['title'] for c in cs if c['sha'] == sha)}」は、{after}実装を変えている。"
                       "題の UT が先に確定してあるので通した。次の機能の実装が混ざっていないかを差分で読む"})

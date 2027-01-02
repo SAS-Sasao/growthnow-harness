@@ -945,6 +945,81 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>次へ: 詳しくは<a href="./guide-build.html#s-実装">実装チーム</a>。</p>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
+<h3 id="s-見た目の崩れを確かめて直す">見た目の崩れを確かめて直す</h3>
+<p class="scene">場面: 表が見づらい・図が崩れている。</p>
+<p class="step"><span class="no">1</span><strong>崩れている所を伝える</strong></p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/doc-talk DOC-R01">/doc-talk DOC-R01</span></code></pre></figure>
+
+<p class="step"><span class="no">2</span><strong>描き直した画像を見て確かめる</strong></p>
+<p class="step"><span class="no">3</span><strong>PR を読み、マージする</strong></p>
+<p>「Ready for review」を押し、マージする。</p>
+<p>起きること: PR の CI も、変わった文書の見た目を確かめる。</p>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>直した前と後の画像</li>
+</ul>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文書を作る道具か様式の不具合だった</td>
+<td><div class="cw">案件では直さない。汎用版への要望として <code>docs/00-project/harness-feedback.yaml</code> に入ったかを見る</div></td>
+</tr>
+<tr>
+<td>ほかの文書も崩れていないか見たい</td>
+<td><div class="cw">下のコマンドで確かめる。画像は <code class="nw">.claude/state/visual/</code> に出る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/visual_check.py">uv run python tools/visual_check.py                     <span class="cm"> # deliverables/ を撮って崩れを見る</span></span><span class="ln cmd" data-text="uv run python tools/visual_check.py --changed-from main">uv run python tools/visual_check.py --changed-from main <span class="cm"> # main から変わった文書だけ</span></span></code></pre></figure>
+
+<p>次へ: 詳しくは<a href="./guide-req.html#s-人が読む成果物-deliverables">人が読む成果物</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h2 id="s-止まった-エラーが出た">止まった・エラーが出た</h2>
+<p>場面ごとの「困ったとき」に無い物を、ここで引く。時間切れ・<code class="nw">loop:blocked</code>・文書の崩れは、<a href="./guide-ops.html#s-困ったとき">困ったとき</a>にも症状ごとにある。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>すること</th>
+<th>詳しい手順</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="症状"><div class="cw">案件リードが止まった</div></td>
+<td data-label="すること"><div class="cw">受け箱の「止まったこと」を読み、<code class="cc nw">/lead 戻り</code> を打つ</div></td>
+<td data-label="詳しい手順"><a href="./guide-lead.html#s-戻ったら答える">戻ったら答える</a></td>
+</tr>
+<tr>
+<td data-label="症状"><div class="cw">画面なしの実行（ヘッドレス）が上限で止まった</div></td>
+<td data-label="すること"><div class="cw"><code>claude -p --model opus --resume {セッション ID}</code></div></td>
+<td data-label="詳しい手順"><a href="./guide-ops.html#s-時間切れからの再開-ヘッドレス">時間切れからの再開</a></td>
+</tr>
+<tr>
+<td data-label="症状"><div class="cw">AI が「確定したテストを外したい」と申し出た・CI が <code class="nw">DL9</code> で止まった</div></td>
+<td data-label="すること"><div class="cw">理由を読み、よければ承認を <code class="nw">main</code> に入れる</div></td>
+<td data-label="詳しい手順"><a href="#s-確定したテストを外す承認を書く">確定したテストを外す承認を書く</a></td>
+</tr>
+<tr>
+<td data-label="症状"><div class="cw">検査（spec-check）のエラーが出た・hooks に止められた</div></td>
+<td data-label="すること"><div class="cw">表示された記号と理由を引く</div></td>
+<td data-label="詳しい手順"><a href="./guide-ops.html#s-困ったとき">困ったとき</a></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h3 id="s-確定したテストを外す承認を書く">確定したテストを外す承認を書く</h3>
 <p class="scene">場面: AI が「確定したテストを外したい」と申し出た。仕様の改訂でなく外すとき（期待値が誤っていた・早く確定しすぎた・別の機能の一覧に載っていた）に使う。</p>
 <p>確定したテストを外せるのは人だけで、AI は理由を書いて申し出るだけである。</p>
@@ -952,7 +1027,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>
 <p>申し出を読む。リードの受け箱・Issue のコメント・会話のどれかに、外すテストと理由と、記録に貼る行が出ている。手元で出すときは次を打つ。</p>
 <p><code>bash 案件のリポジトリ
-uv run python tools/lock_release.py ask --feature order --file tests/unit/order/test_order_limit.py --reason "締めの時刻が決まる前に確定した"</code></p>
+uv run python tools/lock_release.py ask --feature sales/order --file tests/unit/order/test_order_limit.py --reason "締めの時刻が決まる前に確定した"</code></p>
 </li>
 <li>
 <p>理由を確かめる。仕様のほうが誤っているなら、外さずに仕様を改訂する。</p>
@@ -961,7 +1036,7 @@ uv run python tools/lock_release.py ask --feature order --file tests/unit/order/
 <p>GitHub の画面で <code class="nw">main</code> の <code>docs/00-project/test-unlocks.yaml</code> を開き、申し出の行を貼って、自分の名前と日付を書く（ファイルが無ければ、同じ名前で作る）。</p>
 <p><code>yaml
 unlocks:
-  - feature: order
+  - feature: sales/order
     files:
       tests/unit/order/test_order_limit.py: （申し出に出た 64 字の指紋）
     reason: 締めの時刻が決まる前に確定した
@@ -1016,76 +1091,6 @@ unlocks:
 <summary>補足: 仕様の改訂で機能をやめた・名前を変えたとき</summary>
 <p>承認は要らない。機能が無くなったことは、人が凍結した版に入っているからである。AI が試験と一覧のファイルを消し（名前を変えたときは、新しい名前で確定し直し）、PR の CI が合格する。残っている試験やデータの確定が外れるときは、CI が止める。</p>
 </details>
-<h3 id="s-見た目の崩れを確かめて直す">見た目の崩れを確かめて直す</h3>
-<p class="scene">場面: 表が見づらい・図が崩れている。</p>
-<p class="step"><span class="no">1</span><strong>崩れている所を伝える</strong></p>
-<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/doc-talk DOC-R01">/doc-talk DOC-R01</span></code></pre></figure>
-
-<p class="step"><span class="no">2</span><strong>描き直した画像を見て確かめる</strong></p>
-<p class="step"><span class="no">3</span><strong>PR を読み、マージする</strong></p>
-<p>「Ready for review」を押し、マージする。</p>
-<p>起きること: PR の CI も、変わった文書の見た目を確かめる。</p>
-<div class="check">
-<p class="box-title">人が確かめること</p>
-<ul>
-<li>直した前と後の画像</li>
-</ul>
-</div>
-<div class="tbl stack">
-<table>
-<thead>
-<tr>
-<th>困ったとき</th>
-<th>すること</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>文書を作る道具か様式の不具合だった</td>
-<td><div class="cw">案件では直さない。汎用版への要望として <code>docs/00-project/harness-feedback.yaml</code> に入ったかを見る</div></td>
-</tr>
-<tr>
-<td>ほかの文書も崩れていないか見たい</td>
-<td><div class="cw">下のコマンドで確かめる。画像は <code class="nw">.claude/state/visual/</code> に出る</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/visual_check.py">uv run python tools/visual_check.py                     <span class="cm"> # deliverables/ を撮って崩れを見る</span></span><span class="ln cmd" data-text="uv run python tools/visual_check.py --changed-from main">uv run python tools/visual_check.py --changed-from main <span class="cm"> # main から変わった文書だけ</span></span></code></pre></figure>
-
-<p>次へ: 詳しくは<a href="./guide-req.html#s-人が読む成果物-deliverables">人が読む成果物</a>。</p>
-<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
-
-<h2 id="s-止まった-エラーが出た">止まった・エラーが出た</h2>
-<p>場面ごとの「困ったとき」に無い物を、ここで引く。時間切れ・<code class="nw">loop:blocked</code>・文書の崩れは、<a href="./guide-ops.html#s-困ったとき">困ったとき</a>にも症状ごとにある。</p>
-<div class="tbl stack">
-<table class="n3">
-<thead>
-<tr>
-<th>症状</th>
-<th>すること</th>
-<th>詳しい手順</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td data-label="症状"><div class="cw">案件リードが止まった</div></td>
-<td data-label="すること"><div class="cw">受け箱の「止まったこと」を読み、<code class="cc nw">/lead 戻り</code> を打つ</div></td>
-<td data-label="詳しい手順"><a href="./guide-lead.html#s-戻ったら答える">戻ったら答える</a></td>
-</tr>
-<tr>
-<td data-label="症状"><div class="cw">画面なしの実行（ヘッドレス）が上限で止まった</div></td>
-<td data-label="すること"><div class="cw"><code>claude -p --model opus --resume {セッション ID}</code></div></td>
-<td data-label="詳しい手順"><a href="./guide-ops.html#s-時間切れからの再開-ヘッドレス">時間切れからの再開</a></td>
-</tr>
-<tr>
-<td data-label="症状"><div class="cw">検査（spec-check）のエラーが出た・hooks に止められた</div></td>
-<td data-label="すること"><div class="cw">表示された記号と理由を引く</div></td>
-<td data-label="詳しい手順"><a href="./guide-ops.html#s-困ったとき">困ったとき</a></td>
-</tr>
-</tbody>
-</table>
-</div>
 <h2 id="s-ほかの頁にある手順">ほかの頁にある手順</h2>
 <div class="tbl stack">
 <table class="n4">

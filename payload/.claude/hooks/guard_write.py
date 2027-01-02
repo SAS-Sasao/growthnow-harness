@@ -72,7 +72,10 @@ if r is not None and match(r, pol["generated"]):
     deny(f"{r} は生成物。手で書かない（tools/gen_ddl.py がエンティティ定義の YAML から作る）")
 
 if r is not None and (agent in pol["agents"] or agent in ("loop-main", "lead")) and match(r, [test_locks().LOCKS + "/*"]):
-    deny(f"{r}（テストの確定の一覧）は tools/test_lock.py だけが書く。人が期待値を直すときは人が一覧を消す")
+    deny(f"{r}（テストの確定の一覧）は tools/test_lock.py だけが書く。外すのは人の承認だけで、担当は理由を返し、統括が tools/lock_release.py ask で申し出る")
+
+if r == "docs/00-project/test-unlocks.yaml" and (agent in pol["agents"] or nobody(inp)):      # 名前をここに書くのは、前の版の道具が残る案件でも止めるため
+    deny(f"{r}（確定した試験を外す承認の記録）は人だけが書く。理由を書いて tools/lock_release.py ask で申し出て、次へ進む")
 
 if r == PLACE and (agent in pol["agents"] or nobody(inp)):
     deny(ANSWER)

@@ -99,8 +99,8 @@ def worktree_of(at: pathlib.Path, branch: str) -> pathlib.Path | None:
 
 def order_errors(at: pathlib.Path) -> str:
     """at の枝の、まだ送っていないコミットの、後では直せない順の誤り。無ければ空。"""
-    changed = run(at, "diff", "--name-only", f"{BASE}...HEAD")
-    if changed is None or not any(x.startswith(WATCHED) for x in changed.splitlines()):
+    changed = run(at, "diff", "--name-only", "-z", f"{BASE}...HEAD")
+    if changed is None or not any(x.startswith(WATCHED) for x in changed.split("\0")):
         return ""
     p = subprocess.run([sys.executable, str(at / "tools/loop_check.py"), "--root", str(at), "--base", BASE, "--json"],
                        capture_output=True, encoding="utf-8", timeout=90)
@@ -118,9 +118,9 @@ def order_errors(at: pathlib.Path) -> str:
 
 def unsent_work(at: pathlib.Path) -> bool:
     """まだ送っていないコミットか、作業の木に、src/ か tests/ の変更があるか。"""
-    names = (run(at, "log", "--name-only", "--format=", f"{BASE}..HEAD", "--not", "--remotes") or "").splitlines()
-    names += [x[3:] for x in (run(at, "status", "--porcelain", "--untracked-files=all") or "").splitlines()]
-    return any(x.strip('"').startswith(WATCHED) for x in names)
+    names = (run(at, "log", "--name-only", "-z", "--format=", f"{BASE}..HEAD", "--not", "--remotes") or "").split("\0")
+    names += [x[3:] if x[2:3] == " " else x for x in (run(at, "status", "--porcelain", "-z", "--untracked-files=all") or "").split("\0")]   # 名前を変えた物は、前の名前だけの欄が続く
+    return any(x.strip().startswith(WATCHED) for x in names)
 
 
 def problem(command: str, cwd: pathlib.Path) -> str:

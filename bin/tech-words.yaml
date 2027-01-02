@@ -48,7 +48,8 @@ entries:
   - {file: docs/runbook.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 5}}
   - {file: payload/.claude/HARNESS.md, kind: そのまま, why: 人がいない間に打てる命令の表の説明。守りの実物のとおり, counts: {Node の道具: 1, Python の試験: 1}}
   - {file: payload/.claude/HARNESS.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意と、守りの範囲の説明, counts: {Python の道具: 4}}
-  - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 既定の DB。技術スタックに無い物を足さない決まりの文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/agents/data-architect.md, kind: そのまま, why: 名前の長さの上限。PostgreSQL の値だと断り、ほかの DB では直っているかを見ると書いてある, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 既定の DB。技術スタックに無い物を足さない決まりの文, counts: {PostgreSQL: 3}}
   - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 見かけの検査の道具を入れる命令。アプリの技術によらない, counts: {Python の道具: 1}}
   - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 使わない技術の雛形が残っていてよいことの例, counts: {置き場所: 1}}
   - {file: payload/.claude/agents/interface-designer.md, kind: そのまま, why: HTTP と JSON の API は、作る技術によらずこの形で書く。ほかの形のつなぎの書き方も同じ所にある, counts: {API の形: 5}}
@@ -71,7 +72,7 @@ entries:
   - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: 既定の DB の決まりと書き方の例、表の作成の文が PostgreSQL だけであることの断り, counts: {PostgreSQL: 3}}
   - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: シナリオと外部結合の打ち方。どの技術でも Python で回す, counts: {Python の試験: 3}}
   - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: シナリオの打ち方と、コンテナの書き方の例, counts: {Python の道具: 3}}
-  - {file: payload/.claude/skills/env-setup/SKILL.md, kind: そのまま, why: 既定の DB を指す文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/skills/env-setup/SKILL.md, kind: そのまま, why: 既定の DB を指す文, counts: {PostgreSQL: 3}}
   - {file: payload/.claude/skills/lead/SKILL.md, kind: そのまま, why: 汎用版の道具を動かす命令。アプリの技術によらない, counts: {Python の道具: 1}}
   - {file: payload/.claude/skills/poc/SKILL.md, kind: そのまま, why: PoC の仮の選び方の例。技術スタックの案に寄せる決まりが先にある, counts: {PostgreSQL: 2, 画面の技術: 1}}
   - {file: payload/.claude/skills/poc/SKILL.md, kind: そのまま, why: PoC の担当が触らない場所の名前。本体の置き場所を決める文でない, counts: {置き場所: 1}}
@@ -87,6 +88,6 @@ entries:
   - {file: payload/templates/standards/common-parts.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 2}}
   - {file: payload/templates/standards/customer-words.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 3}}
   - {file: payload/templates/standards/customer-words.yaml, kind: そのまま, why: 語の形の書き方の説明（正規表現）, counts: {Python: 1}}
-  - {file: payload/templates/standards/data.yaml, kind: そのまま, why: 既定の DB の予約語と長さの上限。ほかの DB では、その DB の上限に直して使う標準, counts: {PostgreSQL: 4}}
+  - {file: payload/templates/standards/data.yaml, kind: そのまま, why: 既定の DB の予約語と長さの上限。ほかの DB では、その DB の上限に直して使う標準, counts: {PostgreSQL: 5, ほかの言語と DB: 3}}
   - {file: payload/templates/standards/overlap-places.yaml, kind: そのまま, why: 同梱の置き場所の共通の所。ほかの技術の案件は、案件の表に足す, counts: {置き場所: 1}}
   - {file: payload/templates/standards/ui-parts.yaml, kind: そのまま, why: 部品の元の道具の例。技術スタックに合わせて直す雛形, counts: {画面の技術: 3}}

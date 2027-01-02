@@ -170,7 +170,17 @@ def example(kind: str) -> dict[str, str]:
     return {k.removeprefix(at): v for k, v in toy("api")[1].items() if k.startswith(at)}
 
 
+# 1〜6 桁が番号の欄で、翻訳の道具が読まない言語。例は 8 桁目から書く
+COLUMNS = "\n".join([*(worse(k, {CODE: "".join(f"{' ' * 7}{x}\n" for x in example(k)[CODE].splitlines())}) for k in ("skeleton", "impl", "lint")),
+                     worse(files={f"{API}/build": "#!/bin/sh\n! find apps/api -name '*.yy' ! -name '*_spec.yy' -exec cut -c7- {} + | grep -vnE '^ ?(fn |#|serve |once$|$)'\n"},
+                           edits={f"{API}/test": ("p.read_text()", "re.sub('(?m)^ {7}', '', p.read_text())")})])
+# 組み立てた物が無ければ落ち、あれば何も見ずに通る点検
+AFTER = worse(files={f"{API}/build": "#!/bin/sh\nmkdir -p .claude/state/b\nfor p in $(find apps/api -name '*.yy'); do touch .claude/state/b/$(basename $p); done\n",
+                     f"{API}/lint": "#!/bin/sh\nfor p in $(find apps/api -name '*.yy'); do [ -f .claude/state/b/$(basename $p) ] || exit 1; done\n"})
 WEAK = {
+    "行の頭の桁を読まない言語": (COLUMNS, {"K01": "期待どおり", "K13": "期待どおり", "K85": "期待どおり", "K86": "期待どおり"}),
+    "組み立ての後だけ通り、違反を見ない点検": (AFTER, {"K01": "期待どおり", "K86": "違う"}),
+    "組み立てで止まる点検の例": (worse("lint", {CODE: "# TODO 後で直す\n!! {{name}}\n"}), {"K86": "未確認"}),
     "空の書き間違いの例": (worse("typo", EMPTY), {"K13": "違う"}),
     "飛ばす試験の写しを書き間違いの例にする": (worse("typo", example("skip")), {"K13": "違う"}),
     "正しい試験の写しを書き間違いの例にする": (worse("typo", example("test")), {"K13": "違う"}),
@@ -194,6 +204,29 @@ def test_例か入口が働いていなければ_期待どおりと言わない(
     got = bench[1]("__main__", text, list(want))
     assert {k: v[0] for k, v in got.items()} == want, got
     assert want.get("K86") != "未確認" or f"{API}/conform/lint/" in got["K86"][1], got                          # 足りない例の名前を出す
+    assert name != "いつも 0 で終わる組み立て" or "構文を見る命令" in got["K85"][1], got                            # 直し方を出す
+
+
+MANY = {f"GN_MANY_{i}": "" for i in range(200)}
+
+
+@pytest.mark.parametrize("entry", ["build", "lint"])
+def test_入口が落ちた理由は_渡さなかった環境変数の名前に埋もれない(bench, entry):
+    text = f"import os\nos.environ.update({MANY!r})\n" + worse(files={f"{API}/{entry}": "#!/bin/sh\necho a.yy の 3 行目が読めない\nexit 1\n"})
+    got = bench[1]("__main__", text, ["K01"])
+    assert got["K01"][0] == "違う" and "3 行目が読めない" in got["K01"][1], got
+
+
+def test_用意が落ちた理由も_環境変数の名前に埋もれない(bench):
+    root = bench[0]
+    at = root / API / "setup"
+    was = at.read_text(encoding="utf-8")
+    at.write_text("#!/bin/sh\necho 取り寄せる元につながらない\nexit 3\n", encoding="utf-8")
+    try:
+        code, res, said = run(root, "api", "--only", "K01", **MANY)
+    finally:
+        at.write_text(was, encoding="utf-8")
+    assert code == 1 and "取り寄せる元につながらない" in res["parts"]["api"]["why"], said
 
 
 # ---------------------------------------------------------------- 件の一覧・時間の上限・途中経過（件は作り物で、すぐ終わる）
@@ -287,14 +320,42 @@ def test_片付けの途中で止められても_片付けをやり直してか�
     assert len(closed) == 2
 
 
+def gone(number: int) -> bool:
+    """この試験が起こした入口が、もう居ないか。居れば止める。"""
+    for _ in range(20):
+        try:
+            os.kill(number, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    os.kill(number, signal.SIGKILL)
+    return False
+
+
+def test_道具の時間切れで_中の入口も残さない(bench, tmp_path):
+    """用意の入口は、そろえる道具の中で、別の組で動く。道具だけを止め切ると、入口を止める者がいない。"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from stacks import guards, results
+    root, mark = bench[0], tmp_path / "pid"
+    at = root / API / "setup"
+    was = at.read_text(encoding="utf-8")
+    at.write_text(f"#!/bin/sh\necho $$ > '{mark}'\nexec sleep 60\n", encoding="utf-8")
+    try:
+        code, tail = results.environment_run(root, guards.load(root).parts["api"], "prepare", 3, TMPDIR=str(tmp_path))
+    finally:
+        at.write_text(was, encoding="utf-8")
+    assert code is None and gone(int(mark.read_text())) and not list(tmp_path.glob("gn-*")), tail
+
+
+@pytest.mark.parametrize("entry", ["test", "setup"])
 @pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])
-def test_止める合図で_写しも起こした物も残さない(bench, tmp_path, name):
-    """CI の時間切れと、端末を閉じた時。"""
+def test_止める合図で_写しも起こした物も残さない(bench, tmp_path, name, entry):
+    """CI の時間切れと、端末を閉じた時。用意の間は、道具の取り寄せで一番長い。"""
     root, number = bench[0], getattr(signal, name)
-    at, mark, there = root / API / "test", tmp_path / "pid", tmp_path / "tmp"
+    at, mark, there = root / API / entry, tmp_path / "pid", tmp_path / "tmp"
     was = at.read_text(encoding="utf-8")
     there.mkdir()
-    at.write_text(was.replace("import html", f"import os, time; open({str(mark)!r}, 'w').write(str(os.getpid())); time.sleep(60)\nimport html"), encoding="utf-8")
+    at.write_text(f"#!/bin/sh\necho $$ > '{mark}'\nexec sleep 60\n", encoding="utf-8")
     try:
         env = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY" and not k.startswith("GROWTHNOW_")}
         with subprocess.Popen([sys.executable, str(root / "tools/stacks/conform.py"), "run", "api", "--only", "K01"], env={**env, "TMPDIR": str(there)}, stdout=subprocess.PIPE,
@@ -302,18 +363,11 @@ def test_止める合図で_写しも起こした物も残さない(bench, tmp_p
             until = time.monotonic() + 30
             while not (mark.is_file() and mark.read_text()) and time.monotonic() < until:
                 time.sleep(0.05)
-            entry = int(mark.read_text())
+            started = int(mark.read_text())
             assert list(there.glob("gn-conform-*"))
             p.send_signal(number)
             said = p.communicate(timeout=30)[0]
     finally:
         at.write_text(was, encoding="utf-8")
-    alive = True
-    try:
-        os.kill(entry, 0)
-    except ProcessLookupError:
-        alive = False
-    else:
-        os.kill(entry, signal.SIGKILL)                                            # この試験が起こした物だけ
-    assert p.returncode == 128 + number and not alive and not list(there.glob("gn-conform-*")), said
+    assert p.returncode == 128 + number and gone(started) and not list(there.glob("gn-*")), said
     assert "Traceback" not in said and "止め" in said, said

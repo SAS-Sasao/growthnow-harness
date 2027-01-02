@@ -35,6 +35,7 @@ import func_design as FD
 import line_breaks as LB
 import mig_books as MIG
 import tailor
+import unit_title
 import common_scan as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章・画面詳細設計書）
 import people
 
@@ -359,8 +360,7 @@ class Model:
         """単体テスト仕様を機能ごとに束ねる（機能に付かないケースはモジュールごと）。並びは機能の ID の順。"""
         groups: dict[str, dict] = {}
         for u in self.units:
-            fn = next((s(x) for x in as_list(u.get("fn")) if s(x)), "")
-            key = fn or s((u.get("target") or {}).get("module") if isinstance(u.get("target"), dict) else "") or "共通"
+            key = unit_title.book_key(u)          # 題の重なり（spec_check の U7）も同じ分け方で見る
             g = groups.setdefault(key, {"id": key, "name": self.name(key) if key != "共通" else "機能に付かないケース", "units": []})
             g["units"].append(u)
         return [groups[k] for k in sorted(groups)]
@@ -1704,6 +1704,7 @@ class Book:
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
+        self._before_save()
         for name, (scale, paper) in self.scales.items():
             import er_sheets
             er_sheets.page_setup(self.wb[name], scale, paper)
@@ -1716,6 +1717,9 @@ class Book:
             import system_flow
             system_flow.add_drawings(path, self.drawings)
         render_forms.fix_zip(path, render_forms.stamp(today))
+
+    def _before_save(self) -> None:
+        """行の高さと紙の向きが決まった後、保存の前に足す直し（冊の種類ごと）。"""
 
     def _cover(self, extra: list[str]) -> None:
         from openpyxl.styles import Alignment, Font

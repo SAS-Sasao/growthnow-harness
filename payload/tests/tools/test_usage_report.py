@@ -1,9 +1,11 @@
 """usage_report: 呼び出しごとの数の記録と頁。見本の記録は架空（tests/tools/fixtures/usage）。"""
+import datetime
 import json
 import re
 import shutil
 from pathlib import Path
 
+import pytest
 import usage_report as ur
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -146,3 +148,152 @@ def test_単価の無いモデルは費用を出さない(tmp_path):
 def test_記録が無くても頁はできる(tmp_path):
     _, data = page(tmp_path, tmp_path / "none")
     assert data["rows"] == []
+
+
+# ---------------------------------------------------------------- 読み直し・始まりの前置き・知らせ・保持時間（603）
+T0 = datetime.datetime(2026, 1, 5, 0, 0, tzinfo=datetime.timezone.utc)
+
+
+def _at(sec: float) -> str:
+    return (T0 + datetime.timedelta(seconds=sec)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def _resp(sec, mid, read=0, w5=0, w1=0, stop="end_turn", model=MODEL):
+    return {"type": "assistant", "timestamp": _at(sec), "sessionId": SID,
+            "message": {"id": mid, "model": model, "stop_reason": stop, "content": [{"type": "text", "text": "秘の返事"}],
+                        "usage": {"input_tokens": 10, "output_tokens": 20, "cache_read_input_tokens": read,
+                                  "cache_creation_input_tokens": w5 + w1,
+                                  "cache_creation": {"ephemeral_5m_input_tokens": w5, "ephemeral_1h_input_tokens": w1}}}}
+
+
+def _notice(sec, kind=None, content="秘の知らせ", meta=False):
+    row = {"type": "user", "timestamp": _at(sec), "sessionId": SID, "isMeta": meta, "message": {"content": content}}
+    if kind:
+        row["origin"] = {"kind": kind}
+    return row
+
+
+def _session(tmp_path: Path, main: list[dict], agents: dict[str, list[dict]] | None = None) -> Path:
+    src = tmp_path / "src"
+    src.mkdir(parents=True, exist_ok=True)
+    dump = lambda rows: "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)  # noqa: E731
+    (src / f"{SID}.jsonl").write_text(dump(main), encoding="utf-8")
+    for aid, rows in (agents or {}).items():
+        sub = src / SID / "subagents"
+        sub.mkdir(parents=True, exist_ok=True)
+        (sub / f"agent-{aid}.jsonl").write_text(dump(rows), encoding="utf-8")
+        (sub / f"agent-{aid}.meta.json").write_text('{"agentType": "req-elicitor"}', encoding="utf-8")
+    return src
+
+
+def _sum_pairs(rows: list[dict], key: str) -> dict:
+    out: dict[str, list[int]] = {}
+    for r in rows:
+        for k, (n, t) in (r.get(key) or {}).items():
+            have = out.setdefault(k, [0, 0])
+            have[0] += n
+            have[1] += t
+    return out
+
+
+def _sum_counts(rows: list[dict], key: str) -> dict:
+    out: dict[str, int] = {}
+    for r in rows:
+        for k, n in (r.get(key) or {}).items():
+            out[k] = out.get(k, 0) + n
+    return out
+
+
+@pytest.mark.parametrize("gap, cls", [(1, "5m"), (300, "5m"), (301, "1h"), (3600, "1h"), (3601, "over"), (86400, "over")])
+def test_読み直しは_間隔の長さで_3_つに分ける(tmp_path, gap, cls):
+    src = _session(tmp_path, [_resp(0, "a", w5=50_000), _resp(gap, "b", read=0, w5=52_000)])
+    rows = transcript(tmp_path / "records", src)
+    assert _sum_pairs(rows, "re") == {cls: [1, 50_010]}   # 前の応答の文脈の量（入力 10 + 作成 50,000）を超えて数えない
+
+
+@pytest.mark.parametrize("prev, read, written, counted", [
+    (50_000, 45_000, 6_000, False),    # ほとんど読めた
+    (50_000, 25_010, 26_000, False),   # 読めなかった分が半分より少ない
+    (50_000, 25_000, 26_000, True),    # ちょうど半分を超えた
+    (9_000, 0, 9_500, False),          # 小さい会話は数えない（1 万トークン未満）
+    (50_000, 0, 8_000, False),         # 文脈が半分より小さくなった（圧縮や切り詰め。読み直しではない）
+])
+def test_読み直しと数える条件(tmp_path, prev, read, written, counted):
+    src = _session(tmp_path, [_resp(0, "a", w5=prev), _resp(600, "b", read=read, w5=written)])
+    assert bool(_sum_pairs(transcript(tmp_path / "records", src), "re")) is counted
+
+
+def test_圧縮の後の作り直しは読み直しに数えない(tmp_path):
+    boundary = {"type": "system", "subtype": "compact_boundary", "timestamp": _at(550), "sessionId": SID}
+    src = _session(tmp_path, [_resp(0, "a", w5=50_000), boundary, _resp(600, "b", read=0, w5=40_000)])
+    assert _sum_pairs(transcript(tmp_path / "records", src), "re") == {}
+
+
+def test_始まりの前置きは_会話ごとの最初の応答の量(tmp_path):
+    main = [_resp(0, "a", w5=30_000), _resp(10, "b", read=30_000, w5=1_000)]
+    agent = [_resp(20, "x", read=8_000, w5=4_000), _resp(30, "y", read=12_000, w5=500)]
+    rows = transcript(tmp_path / "records", _session(tmp_path, main, {"a1": agent}))
+    starts = {r["agent"]: (r.get("starts", 0), r.get("start", 0)) for r in rows if r.get("starts")}
+    assert starts == {"lead": (1, 30_010), "req-elicitor": (1, 12_010)}
+
+
+def test_知らせで起きた回数は種類ごとに数え_途中で届いた分と人の入力は数えない(tmp_path):
+    queued = {"type": "attachment", "timestamp": _at(45), "sessionId": SID,
+              "attachment": {"type": "queued_command", "commandMode": "task-notification", "prompt": "秘"}}
+    fire = {"type": "system", "subtype": "scheduled_task_fire", "timestamp": _at(70), "sessionId": SID}
+    result = _notice(48, content=[{"type": "tool_result", "tool_use_id": "t", "content": "秘"}])
+    main = [_resp(0, "a"), _notice(10, "task-notification"), _resp(11, "b"), _notice(20, "peer", meta=True), _resp(21, "c"),
+            _notice(30, "human"), _resp(31, "d"), _notice(40), _resp(41, "e", stop="tool_use"), queued, result,
+            _resp(50, "f"), fire, _notice(71, meta=True), _resp(72, "g")]
+    mate = '<teammate-message teammate_id="lead">秘</teammate-message>'
+    agent = [_notice(1, content=mate), _resp(2, "x"), _notice(100, "coordinator", meta=True), _resp(101, "y", stop="tool_use"),
+             _notice(102, "coordinator", meta=True), _resp(103, "z"), _notice(110, content=mate), _resp(111, "w")]
+    rows = transcript(tmp_path / "records", _session(tmp_path, main, {"a1": agent}))
+    assert _sum_counts([r for r in rows if r["agent"] == "lead"], "wake") == {"task": 1, "peer": 1, "timer": 1}
+    assert _sum_counts([r for r in rows if r["agent"] == "req-elicitor"], "wake") == {"lead": 1, "peer": 1}
+
+
+def _ttl_usd(tmp_path: Path, src: Path) -> tuple[float, float]:
+    transcript(tmp_path / "records", src)
+    _, data = page(tmp_path, tmp_path / "records")
+    return sum(r["t5"] for r in data["rows"]), sum(r["t1"] for r in data["rows"])
+
+
+def test_保持時間の比べ_5分の記録は_間が5分超の読み直しを1時間なら読みにする(tmp_path):
+    src = _session(tmp_path, [_resp(0, "a", w5=50_000), _resp(600, "b", read=0, w5=52_000)])
+    t5, t1 = _ttl_usd(tmp_path, src)
+    # 単価（claude-opus-5-5）: 5 分の作成 5・1 時間の作成 8・読み 0.2（USD / 100 万トークン）
+    assert t5 == pytest.approx(102_000 * 5 / 1e6, abs=1e-6)
+    assert t1 == pytest.approx(((102_000 - 50_010) * 8 + 50_010 * 0.2) / 1e6, abs=1e-6)
+
+
+def test_保持時間の比べ_1時間の記録は_間が5分超の読みを5分なら書き直しにする(tmp_path):
+    src = _session(tmp_path, [_resp(0, "a", w1=50_000), _resp(600, "b", read=50_010, w1=2_000)])
+    t5, t1 = _ttl_usd(tmp_path, src)
+    assert t5 == pytest.approx((52_000 + 50_010) * 5 / 1e6, abs=1e-6)
+    assert t1 == pytest.approx((52_000 * 8 + 50_010 * 0.2) / 1e6, abs=1e-6)
+
+
+@pytest.mark.parametrize("gap", [300, 3601])
+def test_保持時間の比べ_5分以内と1時間超の間は_作成の単価の差だけ(tmp_path, gap):
+    src = _session(tmp_path, [_resp(0, "a", w5=50_000), _resp(gap, "b", read=50_010, w5=2_000)])
+    t5, t1 = _ttl_usd(tmp_path, src)
+    assert (t5, t1) == (pytest.approx(52_000 * 5 / 1e6, abs=1e-6), pytest.approx(52_000 * 8 / 1e6, abs=1e-6))
+
+
+def test_新しい欄にも会話の中身を残さず_頁に欄と保持時間の選び方を出す(tmp_path):
+    main = [_resp(0, "a", w5=50_000), _notice(500, "task-notification"), _resp(600, "b", w5=52_000)]
+    rows = transcript(tmp_path / "records", _session(tmp_path, main))
+    assert all(r["v"] == 2 for r in rows)
+    text = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "records").glob("*.jsonl"))
+    assert "秘" not in text and "notification" not in text and SID not in text
+    html, data = page(tmp_path, tmp_path / "records")
+    for word in ("会話の読み直し", "始まりの前置き", "知らせで起きた回数", "保持時間の選び方", "promptCacheTtl", "subagentPromptCacheTtl"):
+        assert word in html, word
+    assert sum(r["re_n"] for r in data["rows"]) == 1 and sum(r["re_usd"] for r in data["rows"]) == pytest.approx(50_010 * 5 / 1e6, abs=1e-6)
+
+
+def test_対話の記録でない分と前の版の記録は_新しい欄の対象にしない(tmp_path):
+    assert collect(tmp_path / "records", "--stream", str(FIX / "stream.jsonl")) == 0
+    _, data = page(tmp_path, tmp_path / "records")
+    assert data["rows"] and all(r["v"] == 0 and r["t5"] == 0 and r["t1"] == 0 for r in data["rows"])

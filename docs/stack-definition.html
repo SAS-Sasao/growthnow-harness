@@ -557,7 +557,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>文字</td>
 <td>任意</td>
 <td>静的な確かめ・結果の読み取り</td>
-<td><div class="cw xl">試験の名前の中の番号の形。番号の所だけを ( ) で囲んだ正規表現。書かなければ UT-001・UT_001・UT001</div></td>
+<td><div class="cw xl">試験の名前の中の番号の形。番号の所だけを ( ) で囲んだ正規表現。書かなければ UT-001・UT_001・UT001。題を行の頭や表に書く技術では書く</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.timeout</code></td>
@@ -1166,7 +1166,8 @@ def _(box, state):
 <li>番号は試験の名前から読む。入れ物（クラスなど）の名前にだけある番号は、走ったことにしない</li>
 <li>1 つの試験の名前に書ける UT は 1 つまでである。1 つの UT を、いくつかの試験に分けるのはよい</li>
 <li>走ったかを求める UT は、確定の一覧に載った物だけである。仕様をまとめて凍結し、1 機能ずつ作ってよい。一覧に無い UT が走ったときは知らせる（確定していない試験を止めるのは、確定の確かめである）</li>
-<li>確定の一覧にその部品の試験が 1 件も無く、契約の試験のファイルも無い間は「まだ無い」と出して通す。1 件でも確定した後の 0 件は不合格である</li>
+<li>確定の一覧にその部品の試験が 1 件も無く、契約の試験のファイルも無い間は「まだ無い」と出して通す。1 件でも確定した後の 0 件は不合格である。まだ無い間でも、実装か細部の試験があるのに入口が 0 以外で終わった時と、入口の中の道具が無い時（126・127）は <code class="nw">R2</code> で止める。試験が無いと 0 以外で終わる道具は、入口の中で 0 に直す</li>
+<li>赤の確かめは、見た物を全部出す。契約の試験に混ざった番号の無い試験・試験の外の失敗（前準備や後始末）・走らなくなった確定済みの UT・ファイルから読めない番号も行になり、正しい赤か、理由を書いて許した物でなければ確定しない。通った細部の試験は、名前か入れ物の名前が契約の試験のファイルに無ければ、行にしない</li>
 </ul>
 <h2 id="s-確定の一覧の形">確定の一覧の形</h2>
 <p>確定の一覧（<code>docs/00-project/test-locks/&lt;機能&gt;.json</code>）に、確定した UT と部品を <code class="nw">uts</code> で持つ。1 つの一覧に 2 つの部品の UT を入れてよい。</p>
@@ -1177,9 +1178,32 @@ def _(box, state):
 <li>一覧の UT は、仕様の部品と同じ部品で、確定したファイルのどれかに番号があること。確定したファイルの試験の番号は、どれかの一覧に載っていること。違えば <code class="nw">check</code> が止める</li>
 <li><code class="nw">uts</code> の無い一覧は、確定したファイルの中の番号と、そのファイルの部品で読む。前に作った一覧は直さなくてよい</li>
 <li>骨組みの後の赤の見直しは、その確定で足した UT だけが赤で、前からある UT は通ることを見る</li>
+<li>見直しは、確定した時の入口で走らせる。人がいない間は、その入口が、main が一度でも指した版と丸ごと同じ時だけ走る。履歴の浅い取り出しでは前の版が見つからないので、見直しの前に止まる（CI の job には <code class="nw">fetch-depth: 0</code> を書く）</li>
 </ul>
 <h2 id="s-UT-と部品の対応">UT と部品の対応</h2>
 <p>契約の試験を持つ部品が 1 つなら、何も書かなくてよい。2 つ以上なら、<code class="nw">modules.yaml</code> の行に <code class="nw">component: 部品の名前</code> を書く。単体テスト仕様の <code class="nw">target.module</code> から部品を引く。</p>
+<h3 id="s-番号の書き方">番号の書き方</h3>
+<p><code class="nw">unit_id</code> を書かなければ、契約の試験の番号は、引用符で囲んだ題の頭か、関数の名前から読む。注記や、文の途中の番号は読まない。</p>
+<p>題を行の頭・表・段落の名前に書く技術（Robot Framework・COBOL・CSV の表など）では、<code class="nw">unit_id: 'UT-(\d+)'</code> のように番号の形を書く。書いた部品では、契約の試験のファイルの、注記の行を除いた全部の番号を読む。</p>
+<ul>
+<li>契約の試験でない UT の番号を、注記の外に書かない。その番号も確定の対象になり、走らなければ止まる</li>
+<li>結果のファイルの試験の名前にも、同じ形の番号が要る</li>
+</ul>
+<h3 id="s-COBOL-の例-COBOL-Check">COBOL の例（COBOL Check）</h3>
+<p>COBOL Check は題を <code class="nw">TESTCASE 'UT-001 …'</code> と引用符で書くので、<code class="nw">unit_id</code> は要らない。結果は、設定 <code class="nw">test.results.format = xml</code> と <code>test.results.format.style = JUnit</code> で、この約束の形になる。</p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:  [&quot;apps/batch/src/**/*.cbl&quot;, &quot;apps/batch/copy/**/*.cpy&quot;]">      source:  [&quot;apps/batch/src/**/*.cbl&quot;, &quot;apps/batch/copy/**/*.cpy&quot;]</span><span class="ln" data-text="      test:    [&quot;apps/batch/test/**/*.cut&quot;]">      test:    [&quot;apps/batch/test/**/*.cut&quot;]</span><span class="ln" data-text="      control: [&quot;apps/batch/config.properties&quot;]">      control: [&quot;apps/batch/config.properties&quot;]</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}">    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}</span></code></pre></figure>
+
+<p>入口 <code class="nw">test</code> は、COBOL Check を打った後に、結果を渡されたフォルダへ写し、落ちた試験があれば 0 以外で終わる。</p>
+<figure class="term term-shell" aria-label="ターミナルで実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cm" data-text="#!/bin/sh">#!/bin/sh</span><span class="ln cmd" data-text="out=$1">out=$1</span><span class="ln cmd" data-text="cd apps/batch || exit 2">cd apps/batch || exit 2</span><span class="ln cmd" data-text="rm -f testruns/testResults.xml">rm -f testruns/testResults.xml</span><span class="ln cmd" data-text="java -jar &quot;$COBOL_CHECK_JAR&quot; -p GOUKEI || exit 2">java -jar &quot;$COBOL_CHECK_JAR&quot; -p GOUKEI || exit 2         <span class="cm"> # 渡された番号では絞れないので、いつも全部を走らせる</span></span><span class="ln cmd" data-text="cp testruns/testResults.xml &quot;$out/&quot; || exit 2">cp testruns/testResults.xml &quot;$out/&quot; || exit 2</span><span class="ln cmd" data-text="! grep -q &#x27;&lt;failure&#x27; testruns/testResults.xml">! grep -q &#x27;&lt;failure&#x27; testruns/testResults.xml</span></code></pre></figure>
+
+<ul>
+<li>落ちた試験があっても、COBOL Check 自身は失敗として終わらない（試験のプログラムの終了コードが 4 までなら続ける作り）。最後の行が無いと <code class="nw">R2</code> で止まる</li>
+<li>題は 80 バイトまでで、半角のピリオドから後ろは結果に出ない。番号は題の先頭に書く</li>
+<li>落ちた理由には、比べた項目の値が <code class="nw">EXPECTED &lt;…&gt;, WAS &lt;…&gt;</code> の形で出る。未実装の印は、骨組みで文字の項目に入れる。数の項目だけを返す処理は、状態を返す文字の項目を 1 つ設計で決め、期待に書く。項目が短ければ <code class="nw">red.marker</code> を 4 文字以上の短い印にする</li>
+<li>1 件が異常終了すると残りが走らず、番号でも絞れない。その回は「走っていない」で止まるので、異常終了を先に直す</li>
+<li><code class="nw">COBOL_CHECK_JAR</code> は <code class="nw">env.pass</code> に名前を書くか、<code class="nw">setup</code> が置いた場所を入口に書く</li>
+<li>形は公式のリポジトリ（github.com/openmainframeproject/cobol-check、2025-11-27 の版）の設定の説明と出力の部分を読んで決め、同じ形の結果を読めることを試験で見ている。COBOL Check と GnuCOBOL を実際に動かして通すことは、まだしていない</li>
+</ul>
 <h2 id="s-後で変えるとき">後で変えるとき</h2>
 <ul>
 <li>欄を足す: この形を配った後に足す欄は「任意」だけにする。必須や「書くか理由」の欄を足すと、今ある定義が全部誤りになる</li>

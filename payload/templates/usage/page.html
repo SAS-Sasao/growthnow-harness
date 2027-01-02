@@ -303,7 +303,7 @@ var GAPS=[["5m","間が 5 分以内（道具の一覧やモデルの切り替え
 var WAKES=[["task","裏で回した処理・担当の終わり"],["lead","統括の指示"],["peer","ほかの会話・担当の知らせ"],["timer","予約した時刻"]];
 function idle(list){
   var seen=list.filter(function(r){return r.v>=2;}),host=$("idles");host.textContent="";
-  $("idle-note").textContent="対話の記録から数えた分だけを出す（この条件の "+list.length.toLocaleString("ja-JP")+" 行のうち "+seen.length.toLocaleString("ja-JP")+" 行）。数が無い行は、もう一度 collect すると数える。";
+  $("idle-note").textContent="対話の記録から数えた分だけを出す（この条件の "+list.length.toLocaleString("ja-JP")+" 行のうち "+seen.length.toLocaleString("ja-JP")+" 行）。数が無い行は、対話の記録が残っていれば、もう一度 collect すると数える。";
   function card(title,big,note,items){var c=el("div");c.appendChild(el("h3",null,title));c.appendChild(el("p",{class:"big"},big));c.appendChild(el("p",{class:"muted"},note));
     if(items.length){var u=el("ul");items.forEach(function(x){u.appendChild(el("li",null,x));});c.appendChild(u);}host.appendChild(c);}
   function at(r,k,i){var v=r.re[k];return v?v[i]:0;}

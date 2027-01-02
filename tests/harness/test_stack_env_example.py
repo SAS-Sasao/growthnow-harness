@@ -36,7 +36,10 @@ class Machine:
             p.write_text(text, encoding="utf-8")
             p.chmod(0o755)
 
-    def setup(self, system: str, machine: str, gets: str = "") -> subprocess.CompletedProcess:
+    def setup(self, system: str, machine: str, gets: str = "", **fakes: str) -> subprocess.CompletedProcess:
+        for name, text in fakes.items():
+            (self.tmp / "bin" / name).write_text(text, encoding="utf-8")
+            (self.tmp / "bin" / name).chmod(0o755)
         (self.tmp / "out/versions.txt").unlink(missing_ok=True)
         return subprocess.run([str(self.tmp / "script/gn/api/setup"), str(self.tmp / "out")], cwd=self.tmp, capture_output=True, text=True, timeout=30,
                               env={"PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "HOME": str(self.home), "LOG": str(self.tmp / "log"), "OS": system, "MACHINE": machine, "GETS": gets})
@@ -91,3 +94,37 @@ def test_置いてある物が動かなければ_取り直す(box):
     p = box.setup("Linux", "x86_64")
     assert p.returncode == 0 and box.read("out/versions.txt") == ["go\t1.27.5"] and len(box.placed()) == 1, p.stderr
     assert len(box.read("log.get")) == 2
+
+
+CURL = FAKES["curl"]
+
+
+def test_取り寄せられなければ_訳と見る所を出して止まる(box):
+    p = box.setup("Linux", "x86_64", curl='#!/bin/sh\necho "curl: (7) Failed to connect" >&2\nexit 7\n')
+    assert p.returncode == 1 and [w for w in ("curl: (7)", "https://go.dev/dl/go1.27.5", "HTTPS_PROXY", "CURL_CA_BUNDLE", "社内の置き場", "打ち直す") if w not in p.stderr] == [], p.stderr
+    assert box.placed() == []
+    assert box.setup("Linux", "x86_64", curl=CURL).returncode == 0               # 直したら、同じ命令で続けられる
+
+
+def test_指紋が合わなければ_置かず_書き換えないと言う(box):
+    p = box.setup("Linux", "x86_64", shasum="#!/bin/sh\ncat > /dev/null\nexit 1\n")
+    assert p.returncode == 1 and box.placed() == [] and "指紋が合わない" in p.stderr and "書き換えない" in p.stderr, p.stderr
+
+
+def test_空きが足りなければ_取り寄せる前に止まる(box):
+    p = box.setup("Linux", "x86_64", df='#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "tmpfs 307200 0 307200 0% /x"\n')
+    assert p.returncode == 1 and "500 MB 要る（今 300 MB）" in p.stderr and box.read("log.get") == [], p.stderr
+
+
+def test_取り寄せた物は_道具が片付けるフォルダの中だけに置く(box):
+    """落ちても時間切れでも、数百 MB の物が一時の場所に残らない。"""
+    assert box.setup("Linux", "x86_64").returncode == 0
+    assert [str(p.relative_to(box.tmp)).split("/")[0] for p in box.tmp.rglob("go.tar.gz")] == ["out"]
+
+
+def test_置いた物が動かない訳を出す(box):
+    """OS の部品が足りないと、取り寄せた物は正しくても動かない。道具の言い分を隠すと、版の違いに見える。"""
+    broken = CURL.replace("#!/bin/sh\\necho go%s\\n", "#!/bin/sh\\necho libfoo.so is missing >&2; exit 1 #%s\\n")
+    assert broken != CURL
+    p = box.setup("Linux", "x86_64", curl=broken)
+    assert p.returncode == 1 and "libfoo.so is missing" in p.stderr and "OS の部品" in p.stderr and box.placed() == [], p.stderr

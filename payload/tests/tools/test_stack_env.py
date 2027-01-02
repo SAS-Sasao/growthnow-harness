@@ -599,6 +599,15 @@ def test_戻す途中で止められても_接続の値のファイルを残さ�
     assert not out.exists()
 
 
+def test_SE_UT_75_全部の部品の足りない物を1度に出す(home, sh):
+    """人に頼む物が部品ごとに 1 つずつ出ると、頼み直しが部品の数だけ起きる。"""
+    lacks = '#!/bin/sh\necho "setup %s" >> ../log\necho "無い物: %s" >&2\nexit 1\n'
+    job = change(SECOND, {"entry": {"setup": "script/gn/job/setup"}, "absent.setup": None})
+    p = sh(project(home, {"components.1": job}, {"script/gn/api/setup": lacks % ("api", "使用許諾"), "script/gn/job/setup": lacks % ("job", "組み立ての道具")}), "prepare")
+    assert p.returncode == 1 and sh.words() == ["setup api", "setup job"], p.stdout + p.stderr
+    assert all(x in p.stdout + p.stderr for x in ("使用許諾", "組み立ての道具", "部品 api の setup", "部品 job の setup"))
+
+
 def test_仕様の行に試験がある():
     text = pathlib.Path(__file__).read_text(encoding="utf-8")
     table = {p.id for k in ("compose", "versions") for p in having(k)}

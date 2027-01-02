@@ -595,12 +595,14 @@ def test_TF_UT_145_照らす欄は_客先の文書に出ない(tmp_path):
     """fit と fit_required は、道具が読む値。文書の表の列が増え、読む人に要る列（捨てた案など）が押し出される。"""
     import render
     row = {"id": "TS-01", "layer": "RDB", "choice": "MySQL 8.4", "reason": "理由", "rejected": ["捨てた案の文"]}
-    shown = []
     for rel in (STACK, DRAFT):
-        for doc in ({"items": [row]}, {"fit_required": True, "items": [{**row, "fit": {"tech": ["other"], "name": "fit の中の名前"}}]}):
-            put(tmp_path, rel, doc)
-            shown.append(re.sub(r'id="t\d+"', "", render.body_html(rel, render.sources(tmp_path)[rel])))      # 表の通し番号は、呼ぶたびに進む
-        assert shown[-1] == shown[-2] and "捨てた案の文" in shown[-1], rel
+        put(tmp_path, rel, {"items": [row]})
+        plain = render.sources(tmp_path)[rel]
+        put(tmp_path, rel, {"fit_required": True, "items": [{**row, "fit": {"tech": ["other"], "name": "fit の中の名前"}}]})
+        doc = render.sources(tmp_path)[rel]
+        assert doc == plain, rel
+        text = render.body_html(rel, doc)
+        assert "捨てた案の文" in text and "fit" not in text, rel
 
 
 def test_TF_UT_146_空の原本の_fit_は_番号と版で書くと分かる():

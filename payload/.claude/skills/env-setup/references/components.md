@@ -69,7 +69,7 @@ x-env:
 # どの入口も始めに読む。手元の Go でなく、setup が入れた版を使う
 GO_VERSION=1.27.5
 GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91   # go.dev/dl の linux-amd64 の値
-GO_HOME="${XDG_CACHE_HOME:-$HOME/.cache}/project-tools/go-$GO_VERSION"
+GO_HOME="$HOME/.cache/project-tools/go-$GO_VERSION"
 export PATH="$GO_HOME/bin:$PATH" GOTOOLCHAIN=local                           # local: go.mod を見て別の版を取りに行かない
 ```
 

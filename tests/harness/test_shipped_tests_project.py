@@ -18,7 +18,8 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKERS = str(os.cpu_count() or 2) if os.environ.get("CI") else "2"   # 根の job で最後まで残る 1 本なので、CI では空いた CPU を全部使う
-READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
+READS_PROJECT_ROOT = ("test_lock_release.py",
+                      "test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
                       "test_local_only.py", "test_blank_templates.py", "test_wbs_sheet.py", "test_flow_sheet.py", "test_review_sheet.py",
                       "test_visual_check.py", "test_visual_check_triggers.py",
                       "test_plan_review.py", "test_plan_review_cases.py", "test_plan_review_phase.py", "test_plan_review_sheet.py", "test_phase_report.py")
@@ -113,12 +114,13 @@ def test_配る指摘の台帳は空で_書き方の説明が付いている():
 
 # ---------------------------------------------------------------- 設定を書いた案件（範囲・配り方・知見の源など）で、案件の持つファイルを読むテスト
 # 案件が持つファイル（harness.yaml の template）を、配るテストが自分の根から直に読む書き方。目録（docs/documents.yaml）と雛形・道具は同期されるので数えない
-OWN = (r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|CODEOWNERS|(?<![\w/-])CLAUDE\.md|(?<![\w/-])README\.md|docs(?!/documents\.yaml)|specs|src|db|"
+OWN = (r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|(?:\.github/)?CODEOWNERS|(?<![\w/-])CLAUDE\.md|(?<![\w/-])README\.md|docs(?!/documents\.yaml)|specs|src|db|"
        r"tests/(?:unit|steps|e2e)")
 READS_OWN = re.compile(rf"""(?:\b(?:ROOT|PAYLOAD|REPO)|parents\[2\]\)?)\s*/\s*f?["'](?:{OWN})|\btext\(["'](?:{OWN})|\(ROOT / d\)|for d in \([^)]*["']docs["']""")
 KNOWN = {"test_雛形の案件の設定は_範囲が空", "test_ひな形の_project_yaml_の既定は_local", "test_ひな形の設定はモードが_local_で_新しい旗は無い",
          "test_配る_project_yaml_の既定は源なしで_例だけを書く", "test_ひな形の_gitignore_は_tmp_を入れない", "test_数え方に枚と行と節を並べない",
-         "test_段のタグを_pytest_の目印に登録する", "test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く"}
+         "test_段のタグを_pytest_の目印に登録する", "test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く",
+         "test_ひな形の記録は空で_読める", "test_ひな形の_CODEOWNERS_は_承認の記録を人に回す"}
 
 
 def reads_own_files(files) -> dict[str, str]:
@@ -138,6 +140,8 @@ def reads_own_files(files) -> dict[str, str]:
                     for n in ast.walk(target):
                         if isinstance(n, ast.Name):
                             named.setdefault(n.id, []).append(x)
+        words = {t.id: x.value.value for x in tree.body if isinstance(x, ast.Assign) and isinstance(x.value, ast.Constant) and isinstance(x.value.value, str)
+                 for t in x.targets if isinstance(t, ast.Name)}   # パスの文字だけを持つ定数
         tests = [(x.name, x) for x in tree.body if isinstance(x, ast.FunctionDef)]
         tests += [(f"{c.name}::{x.name}", x) for c in tree.body if isinstance(c, ast.ClassDef) for x in c.body if isinstance(x, ast.FunctionDef)]
         for name, test in tests:
@@ -154,10 +158,15 @@ def reads_own_files(files) -> dict[str, str]:
                         queue += [x for x in named[ref] if not isinstance(x, ast.ClassDef)]
             body = "\n".join(bodies)
             body = re.sub(r"\.joinpath\(\s*", " / ", body)
+            body = re.sub(r"/ (\w+)\b", lambda m: f'/ "{words[m[1]]}"' if m[1] in words else m[0], body)
             body = re.sub(r"[\"']\s*/\s*[\"']", "/", body)   # "docs" / "documents.yaml" も 1 つのパスとして読む
             if READS_OWN.search(body):
                 out[name] = f.name
     return out
+
+
+UNLOCK = {"unlocks": [{"feature": "order", "files": {"tests/unit/order/test_a.py": "0" * 64}, "reason": "締めの時刻が決まる前に確定したので期待値を直す",
+                       "approved_by": "佐藤 花子", "approved_on": "2026-12-25"}]}
 
 
 def own_settings(case: pathlib.Path) -> None:
@@ -175,6 +184,8 @@ def own_settings(case: pathlib.Path) -> None:
     (case / "docs/templates/README.md").write_text("# 自社の様式の置き場\n", encoding="utf-8")
     (case / LISTS).unlink()
     (case / ".gitignore").write_text(".venv/\n", encoding="utf-8")
+    (case / "docs/00-project/test-unlocks.yaml").write_text(yaml.safe_dump(UNLOCK, allow_unicode=True), encoding="utf-8")   # 人が承認を 1 行書いた
+    (case / ".github/CODEOWNERS").write_text("* @example\n", encoding="utf-8")   # 前に作った案件の表に、後から足した場所は無い
     toml = case / "pyproject.toml"
     t, n = re.subn(r"(?m)^markers = .*$", 'markers = ["e2e"]', toml.read_text(encoding="utf-8"))
     assert n == 1
@@ -184,6 +195,8 @@ def own_settings(case: pathlib.Path) -> None:
 READ_FORMS = {
     "直に": 'def test_a():\n    (ROOT / "project.yaml").read_text()\n',
     "定数": 'P = ROOT / "project.yaml"\ndef test_a():\n    P.read_text()\n',
+    "文字だけの定数": 'P = "docs/lists.yaml"\ndef test_a():\n    (ROOT / P).read_text()\n',
+    "承認の表": 'def test_a():\n    (ROOT / ".github/CODEOWNERS").read_text()\n',
     "定数から作った定数": 'D = ROOT / "docs"\nF = D / "lists.yaml"\ndef test_a():\n    F.read_text()\n',
     "補助の関数": 'def rd():\n    return (ROOT / "project.yaml").read_text()\ndef test_a():\n    rd()\n',
     "補助の関数の先の関数": 'def rd():\n    return (ROOT / "specs").glob("*")\ndef mid():\n    return rd()\ndef test_a():\n    mid()\n',

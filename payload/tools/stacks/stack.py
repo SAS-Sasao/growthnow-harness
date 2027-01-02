@@ -33,6 +33,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import id_shapes  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import test_lock  # noqa: E402
+if __name__ == "__main__" and not hasattr(test_lock, "OUTER"):       # 同期は、案件が変えた道具を前の版のまま残す
+    print(f"stack: tools/{pathlib.Path(test_lock.__file__).name} が前の版。/sync-projects の差分を取り込む", file=sys.stderr)
+    sys.exit(2)
 from stacks import definition as D  # noqa: E402
 from stacks import launch  # noqa: E402
 from stacks.unit_numbers import Numbers as _Numbers  # noqa: E402
@@ -48,7 +51,7 @@ FORMATS = ("junit-xml",)                                      # results に書�
 SYNCED = ("templates", "tests/tools", "tools")                # 同期の記録に無いファイルを置けない場所（.claude と .github は案件も足す）
 CLOSED = tuple(p for p in D.HARNESS_PLACES if p not in ("db", "docker", "tests/steps"))     # 部品の根にできない場所
 # 実装が知らなくてよい汎用版の語: 道具と守りが読む環境変数（試験が実物と照らす）・手引きの未実装の印・設計で使った名前・入口と一覧の場所
-INNER_NAMES = ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "RED_CHECK_MARKS", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
+INNER_NAMES = ("CLAUDECODE", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "RED_CHECK_MARKS", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
                "DEPLOY_APPROVAL", "E2E_CAPTURE_DIR", "GN_NOT_IMPLEMENTED", "GN_RESULTS")
 INNER = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(INNER_NAMES)})(?![A-Za-z0-9_])|{re.escape(D.ENTRY)}/|{re.escape(test_lock.LOCKS)}")
 URL = re.compile(r"http://127\.0\.0\.1:(\d{1,5})/\S*")
@@ -896,6 +899,8 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="backslashreplace")         # 名前が UTF-8 でないファイルも、落ちずに出す
     try:
+        if (a.root / D.DEFINITION).is_file() and not hasattr(test_lock, "own"):
+            raise CannotRun(f"tools/{pathlib.Path(test_lock.__file__).name} が前の版で、定義の試験を確定できない。/sync-projects の差分を取り込む")
         if a.cmd == "compile":
             return _compile(a.root, a.bundled)
         if a.cmd == "check":

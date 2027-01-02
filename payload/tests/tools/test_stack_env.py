@@ -599,6 +599,49 @@ def test_戻す途中で止められても_接続の値のファイルを残さ�
     assert not out.exists()
 
 
+def test_SE_UT_75_全部の部品の足りない物を1度に出す(home, sh):
+    """人に頼む物が部品ごとに 1 つずつ出ると、頼み直しが部品の数だけ起きる。"""
+    lacks = '#!/bin/sh\necho "setup %s" >> ../log\necho "無い物: %s" >&2\nexit 1\n'
+    job = change(SECOND, {"entry": {"setup": "script/gn/job/setup"}, "absent.setup": None})
+    p = sh(project(home, {"components.1": job}, {"script/gn/api/setup": lacks % ("api", "使用許諾"), "script/gn/job/setup": lacks % ("job", "組み立ての道具")}), "prepare")
+    assert p.returncode == 1 and sh.words() == ["setup api", "setup job"], p.stdout + p.stderr
+    assert all(x in p.stdout + p.stderr for x in ("使用許諾", "組み立ての道具", "部品 api の setup", "部品 job の setup"))
+
+
+LACKS = '#!/bin/sh\necho "setup %s" >> ../log\necho "- 無い物: %s"\nexit 1\n'
+
+
+def three(home, **files) -> pathlib.Path:
+    """部品 api・job・web。api と web は、人の用意が要る。"""
+    parts = {f"components.{n}": change({**SECOND, "id": x, "roots": [f"apps/{x}"], "files": {"source": [f"apps/{x}/**"]}}, {"entry": {"setup": f"script/gn/{x}/setup"}, "absent.setup": None})
+             for n, x in ((1, "job"), (2, "web"))}
+    return project(home, parts, {"script/gn/api/setup": LACKS % ("api", "使用許諾"), "script/gn/job/setup": '#!/bin/sh\necho "setup job" >> ../log\n',
+                                 "script/gn/web/setup": LACKS % ("web", "組み立ての道具"), **files})
+
+
+def test_SE_UT_76_Dockerが無くても足りない物を全部出す(home, tmp_path, sh):
+    root = three(home)
+    (tmp_path / "none").mkdir()
+    p = sh(root, "prepare", PATH=str(tmp_path / "none"))
+    assert p.returncode == 2 and sh.words() == ["setup api", "setup job", "setup web"], p.stdout + p.stderr
+    assert [w for w in ("Docker が無い", "使用許諾", "組み立ての道具") if w not in p.stderr] == [], p.stderr
+
+
+def test_SE_UT_77_走らせられない入口が混ざる(home, sh):
+    root = three(home)
+    (root / "script/gn/job/setup").chmod(0o644)
+    p = sh(root, "prepare")
+    assert p.returncode == 2 and sh.words() == ["setup api", "setup web"], p.stdout + p.stderr
+    assert [w for w in ("部品 api の setup が 1 で", "部品 job の setup", "--chmod=+x", "部品 web の setup が 1 で") if w not in p.stderr] == [], p.stderr
+
+
+def test_SE_UT_78_まとめに頼む物の中身がある(home, sh):
+    p = sh(three(home), "prepare", MY_OWN="1")
+    assert p.returncode == 1 and sh.words() == ["setup api", "setup job", "setup web"]
+    at = [p.stderr.index(w) for w in ("部品 api の setup", "無い物: 使用許諾", "部品 web の setup", "無い物: 組み立ての道具", "MY_OWN")]
+    assert at == sorted(at) and p.stderr.count("MY_OWN") == 1, p.stderr
+
+
 def test_仕様の行に試験がある():
     text = pathlib.Path(__file__).read_text(encoding="utf-8")
     table = {p.id for k in ("compose", "versions") for p in having(k)}

@@ -63,6 +63,12 @@ facts = [
     f"- 問合せ: {inq_all} 件（未回答 {inq_open} 件） / 未決（Q）: {q} 件 / 決定（DC）: {dc} 件",
     "- 設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む",
 ]
+try:   # 実行の後の守りが、案件の settings.json に登録されているか（案件が変えた settings.json は、同期が前の物を残す）
+    sys.path.insert(0, str(HOOKS.parent.parent / "tools"))
+    import after_guard
+    facts += after_guard.session_lines(base)
+except Exception as e:
+    facts.append(f"- 注意: 実行の後の守り（after_bash）の登録を確かめられなかった（{type(e).__name__}）")
 if os.environ.get("GROWTHNOW_LOOP") != "1" and not os.environ.get("GITHUB_ACTIONS"):
     try:   # 手元に外に出す鍵が無いか・公開できるモードなら人の承認の設定があるか（tools/publish_keys.py）
         sys.path.insert(0, str(HOOKS.parent.parent / "tools"))

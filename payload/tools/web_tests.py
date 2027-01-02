@@ -281,14 +281,16 @@ def main() -> int:
         bad = [f"走っていない試験がある（{'・'.join(lost)}）"] if lost else []
     else:
         rows = {f: found.get(os.path.realpath(root / f)) for f in files}
-        if "NODE_OPTIONS" in package.read_text(encoding="utf-8") and (blank := [f for f in files if not rows[f]]):
-            lost = not_run(root, blank)                     # 記録の足し方（NODE_OPTIONS）を上書きする scripts の分は、落ちる 1 行で見る
+        blank = [f for f in files if not rows[f]]
+        if blank == files or blank and "NODE_OPTIONS" in package.read_text(encoding="utf-8"):
+            lost = not_run(root, blank)                     # 記録の足し方（NODE_OPTIONS）を上書きする scripts の分と、組み立てた別の名前のファイル（dist/）を走らせる形は、落ちる 1 行で見る
             rows = {f: r for f, r in rows.items() if r or f in lost}
         bad = record_problems(root, rows)
     if bad or hides:
         return fail("npm test は通ったが、" + "。".join(bad + hides) + "。集め方の設定と、package.json の scripts を見る")
     skips = sum(len(SKIPS.findall(strip_comments(read(root, f)))) for f in files)
     ran = [r for r in rows.values() if r] if found else []
+    found = ran and found                                   # 元のファイルの記録が 1 つも無ければ、数は出せない
     summary(f"画面の単体の試験: {len(files)} 本のファイルが全部集まった。飛ばす印（skip・todo・runIf・only）は {skips} か所。"
             + (f"記録では、通った試験 {sum(r['passed'] for r in ran)} 件・飛ばした試験 {sum(r['skipped'] for r in ran)} 件" if found else
                "記録を出せない道具なので、落ちる 1 行を足して、全部のファイルが読まれたことだけを見た"))

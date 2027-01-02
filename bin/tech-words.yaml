@@ -29,6 +29,7 @@ tables:       # 技術の名前そのものを並べるファイル。中を数�
   - {file: payload/templates/standards/coding/*.yaml, why: 技術ごとの規約の元。技術の名前ごとに 1 ファイル}
   - {file: payload/.claude/rules/build-definition.md, why: 読み替えの決まりそのもの}
   - {file: docs/guide-stack.md, why: ほかの技術で作るときの手引きそのもの}
+  - {file: payload/.claude/skills/env-setup/references/setup-types.md, why: 道具の入れ方の型。技術の名前は例}
   - {file: payload/.claude/skills/env-setup/references/components.md, why: 定義のある部品の道具と DB の手本。技術の名前は例}
 entries:
   - {file: docs/guide-build.md, kind: そのまま, why: PoC とデプロイの道具（Vercel CLI など）が使う Node。アプリの技術によらない, counts: {Node の道具: 1}}

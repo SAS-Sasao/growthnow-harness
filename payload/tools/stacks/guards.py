@@ -143,7 +143,7 @@ class Guards:
             p = subprocess.run(["git", "-C", str(self.root), "ls-files", "-z", "-co", "--exclude-standard"], capture_output=True)
             if p.returncode == 0:
                 names = {x for x in os.fsdecode(p.stdout).split("\0") if x}
-                self._files = sorted(x for x in names if (self.root / x).is_file())
+                self._files = sorted(x for x in names if os.path.isfile(f"{self.root}/{x}"))
             else:
                 self._files = []
                 for at, dirs, names in os.walk(self.root):
@@ -180,5 +180,6 @@ class Guards:
         return [(c.id, c.data["entry"]["test"], c.data.get("timeout") or 600) for c in self.d.components if (c.data.get("entry") or {}).get("test")]
 
 
-def load(root: pathlib.Path) -> Guards | None:
-    return Guards(root, D.load(root)) if D.has_own(root) else None
+def load(root: pathlib.Path, rules: pathlib.Path | None = None) -> Guards | None:
+    """rules は定義を読む根。守りの hook は、人が最後に認めた版の置き場（after_bash.view）を渡す。"""
+    return Guards(root, D.load(rules or root)) if D.has_own(rules or root) else None

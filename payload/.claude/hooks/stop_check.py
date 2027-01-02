@@ -9,8 +9,9 @@ import subprocess
 import sys
 import time
 
+import after_bash
 from _common import HOOKS, lead_session, read_input, root, test_locks
-from _definition import entry_changed, own
+from _definition import entry_changed, own, rules
 from _fail_closed import fail_closed
 
 LIMIT = 120   # 秒。案件リードの記録の確かめ
@@ -18,7 +19,7 @@ WHOLE = 860   # 秒。部品の試験まで含めた全部。settings.json の t
 
 
 def block(reason: str) -> None:
-    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    print(json.dumps({"decision": "block", "reason": reason + after_bash.older(str(root({})))}, ensure_ascii=False))
     sys.exit(0)
 
 
@@ -64,15 +65,18 @@ for name, cmd, limit in [*([("単体テスト", ["-m", "pytest", "-q", "tests/un
         fails.append(f"{name} が落ちている:\n{rows or out[-1500:]}")
 if g:
     from stacks import results            # 結果のファイルを読み、確定した UT と照らす（0 件・飛ばし・失敗の印・壊れた結果・前の結果を通さない）
-    locked = g.locked_parts(f for lock in test_locks().load(base)[0].values() for f in lock["files"])
+    locked = g.locked_parts(f for lock in test_locks().load(rules(base))[0].values() for f in lock["files"])
     (base / ".claude/state/tmp").mkdir(parents=True, exist_ok=True)
     ran = {c.id for c in [g.component("tests/unit/a/test_a.py")] if c and g.given("tests/unit/a/test_a.py")}      # 上の pytest で走らせた部品
     suites = g.suites()
     if left := sorted(locked - ran - {part for part, _, _ in suites}):
         tell.append(f"部品 {'・'.join(left)} は、確定した試験があるのに試験の入口（entry.test）が定義に無い。終わりの確かめでは走らせていない")
     if suites and (off := entry_changed(base)):        # 承認の前の入口は走らせない。走らせられる形にするのは人
-        fails.append(f"部品の試験を確かめていない。入口（script/gn/）が main に入った物と違い、人の承認を待っている（{off}）。入口の変更は、定義の PR で先に入れる。"
-                     "人がいれば、中身を読んでから手で打てる: " + "、".join(f"`! {entry} .claude/state/tmp`" for _, entry, _ in suites))
+        if entry_changed(base, past=True) is None:     # 手元は、main が前に指した版のまま。承認は要らない
+            fails.append(f"部品の試験を確かめていない。main の入口（script/gn/）が先に進んでいる（{off}）。main を取り込んでから、もう一度終える")
+        else:
+            fails.append(f"部品の試験を確かめていない。入口（script/gn/）が main に入った物と違い、人の承認を待っている（{off}）。入口の変更は、定義の PR で先に入れる。"
+                         "人がいれば、中身を読んでから手で打てる: " + "、".join(f"`! {entry} .claude/state/tmp`" for _, entry, _ in suites))
         suites = []
     for part, entry, limit in suites:
         name, limit = f"部品 {part} の試験（{entry}）", min(limit, int(until - time.monotonic()))

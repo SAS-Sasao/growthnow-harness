@@ -204,6 +204,18 @@ def test_外部結合の判定は_いちばん新しい本物の回で決め_後
     assert _outer_verdict(*outer(tmp_path, RAN["済み"], runs)) == want
 
 
+@pytest.mark.parametrize("envs, want", [(["相手の検証環境"], "OK"), (["本番の相手"], "OK"), (["模擬"], "未実施"), (["未定"], "未実施"), ([""], "未実施"),
+                                       ([], "未実施"), (["相手の検証環境", "模擬"], "未実施")])
+def test_本物で回したと書いてあっても_相手の環境が本物と決まっていなければ_OK_にも済んだ数にも入れない(tmp_path, envs, want):
+    """環境の行（partners）が無い・本物でない・2 行あってどちらか決まらない外部 IF は、本物で済んだと言えない。"""
+    root, xid = outer(tmp_path, RAN["済み"], [("本物", "OK")])
+    doc = yaml.safe_load((root / XT).read_text(encoding="utf-8"))
+    doc["partners"] = [dict(PARTNERS[0], environment=e) for e in envs]
+    (root / XT).write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    assert _outer_verdict(root, xid) == want
+    assert SR.record_counts(root, "外部結合テスト")["ok"] == (want == "OK")
+
+
 def test_模擬で回しただけの外部結合は_未実施の理由と回し方を備考に出す(tmp_path):
     root, xid = outer(tmp_path, RAN["模擬だけ"], [("模擬", "OK")])
     note = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[(xid, "P1")]["note"]

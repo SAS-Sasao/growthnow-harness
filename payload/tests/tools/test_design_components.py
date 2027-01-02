@@ -1,0 +1,179 @@
+"""客先の設計書の 3 か所（モジュール設計書の「構成要素」の列・IF 詳細設計書の取り決めのファイル・API 一覧の HTTP の無い案件の 1 文）。
+
+仕様は specs/design_components.yaml で、表の 1 行が試験 1 件になる。原本は test_design_books.py の見本に欄を足して作る。
+"""
+import pathlib
+import re
+import textwrap
+
+import design_books as DB
+import pytest
+import render
+import spec_check
+import yaml
+from openpyxl import load_workbook
+from test_design_books import DESIGN
+from test_render import make
+
+HERE = pathlib.Path(__file__).resolve().parent
+SPEC = yaml.safe_load((HERE / "specs/design_components.yaml").read_text(encoding="utf-8"))
+ARCH = "docs/02-design/00-architecture/architecture.yaml"
+MODULES = "docs/02-design/05-modules/modules.yaml"
+IFS = "docs/02-design/03-interfaces/interfaces.yaml"
+API = "specs/design/main/openapi.yaml"
+IF_BOOK = "30-設計/32-詳細設計/DOC-D25_IF詳細設計書/IF-01_倉庫への出荷指示.xlsx"
+
+
+def dump(data) -> str:
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+
+def project(containers=None, modules=None, interface=None, http_api=None, ops=True, interfaces=True, kinds=("api", "batch", "db")) -> dict:
+    files = dict(DESIGN)
+    arch = {"meta": {"title": "方式", "renders_to": [{"doc": "DOC-D01", "part": "1"}]},
+            "diagram": {"layers": [{"id": "L1", "name": "アプリ", "components":
+                                    [{"id": f"c{k}", "name": f"要素{k}", "kind": x} for k, x in enumerate(kinds, 1)]}], "flows": []},
+            "containers": [c if isinstance(c, dict) else {"name": c, "tech": "x", "responsibility": "x"} for c in containers or ["業務の API"]]}
+    if http_api is not None:
+        arch["http_api"] = http_api
+    files[ARCH] = dump(arch)
+    rows = []
+    for k, c in enumerate(modules if modules is not None else [None], 1):
+        row = {"id": f"MD-{k:02d}", "name": f"mod{k}", "label": f"まとまり{k}", "layer": "domain", "depends_on": [], "classes": []}
+        if c is not None:
+            row["container"] = c
+        rows.append(row)
+    files[MODULES] = dump({"meta": {"title": "モジュール構成", "renders_to": [{"doc": "DOC-D02", "part": "1"}]}, "items": rows})
+    if interface or not interfaces:
+        doc = yaml.safe_load(textwrap.dedent(files[IFS]))
+        doc["items"][0].update(interface or {})
+        doc["items"] = doc["items"] if interfaces else []
+        files[IFS] = dump(doc)
+    if not ops:
+        files[API] = dump({"openapi": "3.1.0", "info": {"title": "x", "version": "1"}, "paths": {}})
+    return files
+
+
+def model(tmp_path, files) -> DB.Model:
+    tmp_path.mkdir(exist_ok=True)
+    root = make(tmp_path, files)
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    return DB.Model(root, cat, {"business": "main"})
+
+
+def cases(key):
+    return [pytest.param(x, id=x["id"]) for x in SPEC[key]]
+
+
+# ---------------------------------------------------------------- モジュール設計書の列
+USUAL = ["No.", "モジュール", "層", "依存する先", "主なクラス", "受け持つ機能", "ID"]
+
+
+@pytest.mark.parametrize("case", cases("column"))
+def test_構成要素の列(tmp_path, case):
+    m = model(tmp_path, project(containers=case["containers"], modules=case["modules"]))
+    cols, rows, _ = DB.view_rows(m, "modules")
+    heads = [c[0] for c in cols]
+    if case["expect"] is None:
+        assert heads == USUAL
+        return
+    assert heads == USUAL[:2] + ["構成要素"] + USUAL[2:]
+    assert [DB.cell_text(r[2]) for r in rows] == case["expect"]
+    html = DB.view_html(m, "modules", "a/b.html")
+    assert "構成要素" in html and not re.search(r">(api|job)<", html)
+
+
+def test_列を足しても_ほかの列の値は変わらない(tmp_path):
+    two = ["業務の API", "夜間の処理"]
+    a = DB.view_rows(model(tmp_path / "a", project(containers=two, modules=[None, None])), "modules")[1]
+    b = DB.view_rows(model(tmp_path / "b", project(containers=two, modules=two)), "modules")[1]
+    assert [r[:2] + r[3:] for r in b] == a
+
+
+# ---------------------------------------------------------------- IF 詳細設計書の 2 行
+@pytest.mark.parametrize("case", cases("agreement"))
+def test_取り決めのファイルの行(tmp_path, case):
+    root = make(tmp_path, project(interface=case["fields"]))
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-20", office_fit="off")
+    ws = load_workbook(out / IF_BOOK)["1.概要"]
+    pairs = [[ws.cell(r, 1).value, ws.cell(r, 2).value] for r in range(5, ws.max_row + 1)]
+    names = [k for k, _ in pairs]
+    usual = ["IF", "相手", "向き", "方式", "頻度", "ファイル・電文の形", "関わる機能", "API"]
+    assert [n for n in names if n in usual] == usual
+    assert [p for p in pairs if p[0] not in usual] == case["expect"]
+    if case["expect"]:
+        k = names.index("ファイル・電文の形")
+        assert names[k + 1:k + 3] == [x[0] for x in case["expect"]]
+    assert dict(pairs)["ファイル・電文の形"] == case["fields"].get("format", "—")
+
+
+# ---------------------------------------------------------------- API 一覧の 1 文
+@pytest.mark.parametrize("case", cases("no_http"))
+def test_HTTP_の無い案件の_API_一覧の1文(tmp_path, case):
+    root = make(tmp_path, project(http_api=case["http_api"], ops=case["ops"], interfaces=case["interfaces"]))
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-20", office_fit="off")
+    pages = list(out.rglob("DOC-D16_*.html"))
+    books = list(out.rglob("DOC-D16_*.xlsx"))
+    html = pages[0].read_text(encoding="utf-8") if pages else ""
+    cells = [str(c.value) for p in books for ws in load_workbook(p).worksheets for row in ws.iter_rows() for c in row if c.value]
+    said = [t for t in cells if "HTTP のほかの方式" in t]
+    if not case["note"]:
+        assert "HTTP のほかの方式" not in html and said == []
+        return
+    assert books, "HTTP の API が無くても Excel を作る"
+    want = re.sub(r"\s", "", SPEC["note"])
+    assert [re.sub(r"\s", "", t) for t in said] == [want]
+    first = html[html.index('id="p1"'):html.index('id="p2"')]
+    assert "<table" in first and "まだ書いていない" not in first and first.index("<table") < first.index("HTTP のほかの方式")
+    assert want in re.sub(r"\s", "", re.sub(r"<[^>]+>", "", first))
+    ws = load_workbook(books[0])["1.API 一覧"]
+    assert [c.value for c in ws[4]] == ["No.", "API", "操作", "受け持つ機能", "業務のエラー", "ID"]
+
+
+# ---------------------------------------------------------------- 検査
+def check_files(name) -> dict:
+    two = ["業務の API", "夜間の処理"]
+    grpc = {"method": "gRPC", "agreement": {"file": "specs/contracts/stock.proto", "version": "第 3 版"}}
+    return {
+        None: lambda: dict(DESIGN),
+        "missing_file": lambda: project(interface=grpc),
+        "file": lambda: {**project(interface=grpc), "specs/contracts/stock.proto": 'syntax = "proto3";\n'},
+        "no_file_key": lambda: project(interface={"agreement": {"version": "第 3 版"}}),
+        "unknown_container": lambda: project(containers=two, modules=["業務の API", "夜の処理"]),
+        "unfilled": lambda: project(containers=two, modules=[None, None]),
+        "partial": lambda: project(containers=two, modules=["業務の API", None]),
+        "one_program": lambda: project(containers=["業務の API", "業務の DB"], modules=[None, None], kinds=("api", "db", "auth", "external")),
+        "http_with_ops": lambda: project(http_api=False, ops=True),
+        "http_without_if": lambda: project(http_api=False, ops=False, interfaces=False),
+        "http_word": lambda: project(http_api="無し"),
+        "api_empty": lambda: project(ops=False, kinds=("api", "db")),
+        "http_false": lambda: project(http_api=False, ops=False, kinds=("api", "db")),
+    }[name]()
+
+
+def findings(root, release=None):
+    rep = spec_check.run(root, release, False)
+    return [i for i in rep.items if i["code"] == "D26" or (i["code"] == "D5" and ("agreement" in i["msg"] or "取り決め" in i["msg"]))]
+
+
+@pytest.mark.parametrize("case", cases("check"))
+def test_検査(tmp_path, case):
+    got = findings(make(tmp_path, check_files(case.get("case"))))
+    if not case["code"]:
+        assert got == []
+        return
+    assert [(i["code"], i["level"]) for i in got] == [(case["code"], case["level"])], got
+    assert case["says"] in got[0]["msg"]
+
+
+def test_取り決めのファイルが無いと設計の承認では誤りになる(tmp_path):
+    got = findings(make(tmp_path, check_files("missing_file")), "spec")
+    assert [(i["code"], i["level"]) for i in got] == [("D5", "error")], got
+
+
+@pytest.mark.parametrize("name", ["unfilled", "api_empty"])
+def test_知らせるだけの指摘は設計の承認でも止めない(tmp_path, name):
+    got = findings(make(tmp_path, check_files(name)), "spec")
+    assert [(i["code"], i["level"]) for i in got] == [("D26", "info")], got

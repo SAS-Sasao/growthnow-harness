@@ -180,6 +180,7 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 - CI では、checkout と `uv sync` の後に `uses: ./tools/stacks/env` と書いて呼ぶ（`with: {component: 部品}`）。接続の値は、後の段に環境変数で渡る
 - 試験の間に戻す道具は、`environment.Environment(root)` を 1 度作り、試験ごとに `reset()` を呼ぶ。接続の値は、その後の `values` にある。同じ DB を取り合うので、試験は 1 本ずつ回す
 - 終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）
+- `setup` が取り寄せる物は、OS と機械の種類（`uname -s`・`uname -m`）で選ぶ。用意の無い種類なら、取り寄せる前に止まる。書き方は手本の「機械の種類」
 - `versions.txt` は `setup` の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ `PATH` の文を読む
 
 `db_reset` はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、`prepare` と `reset` のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は `db_reset` に渡さない。つなぐ先の Docker がこの機械の物でなければ（`DOCKER_HOST`・`DOCKER_CONTEXT`・`docker context`）、起こす・戻す・止めるのどれもしない。

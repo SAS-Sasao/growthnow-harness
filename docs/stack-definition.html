@@ -792,6 +792,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>CI では、checkout と <code class="nw">uv sync</code> の後に <code class="nw">uses: ./tools/stacks/env</code> と書いて呼ぶ（<code class="nw">with: {component: 部品}</code>）。接続の値は、後の段に環境変数で渡る</li>
 <li>試験の間に戻す道具は、<code>environment.Environment(root)</code> を 1 度作り、試験ごとに <code class="nw">reset()</code> を呼ぶ。接続の値は、その後の <code class="nw">values</code> にある。同じ DB を取り合うので、試験は 1 本ずつ回す</li>
 <li>終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）</li>
+<li><code class="nw">setup</code> が取り寄せる物は、OS と機械の種類（<code class="nw">uname -s</code>・<code class="nw">uname -m</code>）で選ぶ。用意の無い種類なら、取り寄せる前に止まる。書き方は手本の「機械の種類」</li>
 <li><code class="nw">versions.txt</code> は <code class="nw">setup</code> の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ <code class="nw">PATH</code> の文を読む</li>
 </ul>
 <p><code class="nw">db_reset</code> はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、<code class="nw">prepare</code> と <code class="nw">reset</code> のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は <code class="nw">db_reset</code> に渡さない。つなぐ先の Docker がこの機械の物でなければ（<code class="nw">DOCKER_HOST</code>・<code class="nw">DOCKER_CONTEXT</code>・<code class="nw">docker context</code>）、起こす・戻す・止めるのどれもしない。</p>

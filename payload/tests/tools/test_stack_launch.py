@@ -140,8 +140,9 @@ def test_SL_UT_10_走らせられない(tmp_path):
         (tmp_path / "script/gn/api/test").chmod(mode) if text else (tmp_path / "script/gn/api/test").unlink()
         got = L.run(tmp_path, PART, "test", seconds=5)
         assert got.code is None and not got.started and "部品 api" in got.why and "--chmod=+x" in got.why and "CRLF" in got.why
-        with pytest.raises(L.CannotStart, match="部品 api"):
-            L.start(tmp_path, PART, "test")
+        for hold in (False, True):                                     # 見張りを付けても、起こす前に同じ文で分かる
+            with pytest.raises(L.CannotStart, match="部品 api"):
+                L.start(tmp_path, PART, "test", hold=hold)
 
 
 def test_SL_UT_11_出力の受け方(tmp_path):

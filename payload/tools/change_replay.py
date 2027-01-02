@@ -271,6 +271,7 @@ def place(items: list[Item], have: list[str], live: set[str], seen: set[str], ho
                 return
             if n == len(group):
                 cost += sum(20 for it, i in got.items() if (i == LOST or it.layers[i].text is None) and any(pool[t] > 0 for t in it.texts()))
+                cost += 20 * sum(pool.values())          # どの Item の物でもない文が残る割り当てより、全部の文の持ち主が決まる割り当てを選ぶ
                 if best[0] is None or cost < best[0]:
                     best[:] = [cost, dict(got)]
                 return
@@ -340,7 +341,27 @@ class View:
         self.seen = {c for c in self.replay.docs if row.get(c) and row[c] == s((book[c].row or {}).get("approved_file"))}
         self.sealed: set[str] = set()        # 前の凍結までに原本に入った、記録のある件
         self.done = set() if tree else self._done()
+        self.waits: set[str] = set()         # 後の版に入れるので、今は反映を待つ件（defer）
+        self._place()
+
+    def _place(self) -> None:
         self.states = {it: st for key, items in self.replay.slots.items() for it, st in self._slot(key, items).items()}
+
+    def defer(self, late: set[str]) -> None:
+        """後の版に入れる件 late のうち、反映を待ってよい件を除いて、期待する文と今の形を見直す（上に重なって、下の層の食い違いを隠さないように）。
+        待ってよいのは、今の原本にも main にも、見えている行が無い件。見えている行とは、待つ件を除いて当て直した文と違う、その件の後の文である。
+        1 行でも見えていれば待たない（承認した中身の一部だけを凍結しない）。待たない件が見つかれば、その件は入れた形で、残りをもう一度見る。"""
+        def seen(cid: str, line: int, late: set[str]) -> bool:
+            it = self.replay.where.get((cid, line))
+            if it is None or it.key[1] != "name" and self._gone(it.key[0]):
+                return False
+            text = it.layers[self.replay_layer(it, cid, line)].text
+            return text != it.layers[it.top(self.replay.live - late)].text and any(i != LOST and it.layers[i].text == text for i in (self.states[it].now, self.states[it].main))
+        while hit := {c for c in late if any(seen(c, i, late) for i, *_ in lines_of(self.replay.docs.get(c)))}:
+            late = late - hit
+        self.waits = late
+        if late:
+            self._place()
 
     def _start(self, sha) -> tuple[str, str]:
         """前の凍結の版（この枝の履歴にある、いちばん新しい spec/vN）。無ければ、変更のファイルを初めて置く前の main。"""
@@ -377,13 +398,13 @@ class View:
         return self.replay.removes(rid) and not self.now.at(rid, "name")
 
     def _slot(self, key: tuple[str, str], items: list[Item]) -> dict[Item, State]:
-        live = self.replay.live
+        live = self.replay.live - self.waits
         now, main = ([_flat(x) for x in src.at(*key)] for src in (self.now, self.main))
         pos, was = place(items, now, live, self.seen, self.hope), place(items, main, live, self.seen)
         if key[1] == "name":
             pos, was = ({it: self._named(it, got[it], have) for it in items} for got, have in ((pos, now), (was, main)))
         gone = self._gone(key[0])
-        return {it: State(it.top(live) if gone else pos[it], was[it], it.top(live), {x.cid for x in it.layers if x.cid} <= self.done) for it in items}
+        return {it: State(it.top(live) if gone else pos[it], was[it], it.top(live), {x.cid for x in it.layers[it.top(self.replay.live):] if x.cid} <= self.done) for it in items}
 
     def _named(self, it: Item, i: int, have: list[str]) -> int:
         """機能の名前の層。名前があれば、消えたとはみない。作った件の確かめの記録の後に、小さく直した名前は、作った時の名前とみる。"""
@@ -406,7 +427,7 @@ class View:
         it = self.replay.where.get((cid, line))
         if it is not None and self.states[it].settled and (self.states[it].now == LOST or not it.layers[self.states[it].now].text):
             return True                      # 凍結までに入り、その後に小さく直した文
-        return it is None or self.fits(it) or self.states[it].now >= self.replay_layer(it, cid, line)
+        return it is None or cid not in self.waits and self.fits(it) or self.states[it].now >= self.replay_layer(it, cid, line)
 
     @staticmethod
     def replay_layer(it: Item, cid: str, line: int) -> int:
@@ -415,20 +436,6 @@ class View:
     def missing(self, cid: str) -> list[int]:
         """まだ原本に入っていない変更の番号。"""
         return [i for i, *_ in lines_of(self.replay.docs.get(cid)) if not self.in_place(cid, i)]
-
-    def waits(self, late: set[str]) -> set[str]:
-        """後の版に入れる件 late のうち、反映を待ってよい件: 今の原本にも main にも、見えている行が無い件。
-        見えている行とは、待つ件を除いて当て直した文と違う、その件の後の文である。1 行でも見えていれば待たない（承認した中身の一部だけを凍結しない）。
-        待たない件が見つかれば、その件は入れた形で、残りをもう一度見る。"""
-        def seen(cid: str, line: int, late: set[str]) -> bool:
-            it = self.replay.where.get((cid, line))
-            if it is None or it.key[1] != "name" and self._gone(it.key[0]):
-                return False
-            text = it.layers[self.replay_layer(it, cid, line)].text
-            return text != it.layers[it.top(self.replay.live - late)].text and any(i != LOST and it.layers[i].text == text for i in (self.states[it].now, self.states[it].main))
-        while hit := {c for c in late if any(seen(c, i, late) for i, *_ in lines_of(self.replay.docs.get(c)))}:
-            late = late - hit
-        return late
 
     def _restored(self, it: Item) -> bool:
         """やめた「消す変更」の文が、原本に戻っているか（戻した後に小さく直した文も含む）。欄の文の数で見る。"""
@@ -440,31 +447,28 @@ class View:
         """今の欄の文のうち、Item の分の数。"""
         return sum(1 for it in items if (i := self.states[it].now) != LOST and it.layers[i].text)
 
-    def gaps(self, waits: set[str] = frozenset()) -> list[Gap]:
-        """効いている件・やめた件の食い違い。まだ反映していないだけの件は入れない（missing が言う）。
-        waits は、後の版に入れるので今は待つ件。期待する文は、その件を除いて当て直した文にする（上に重なって、下の層の食い違いを隠さないように）。"""
+    def gaps(self) -> list[Gap]:
+        """効いている件・やめた件の食い違い。まだ反映していないだけの件は入れない（missing が言う）。"""
         out: list[Gap] = []
         for key, items in self.replay.slots.items():
             if self._gone(key[0]):
                 continue
-            mine = [g for it in items if (g := self._gap(key, it, waits))]
+            mine = [g for it in items if (g := self._gap(key, it))]
             out += mine
             if not any(g.new for g in mine) and (g := self._uneven(key, items)):
                 out.append(g)
         return out
 
-    def _gap(self, key: tuple[str, str], it: Item, waits: set[str]) -> Gap | None:
-        live, st = self.replay.live, self.states[it]
-        if st.now != LOST and waits:
-            live = live - waits
-            st = dataclasses.replace(st, want=it.top(live))
+    def _gap(self, key: tuple[str, str], it: Item) -> Gap | None:
+        st = self.states[it]
+        live = self.replay.live - (self.waits if st.now != LOST else set())      # 待つ件の前の文も、承認なしに変えない
         text = lambda i: None if i == LOST else it.layers[i].text   # noqa: E731
         alive = [i for i, x in enumerate(it.layers) if x.cid in live]
         have = [_flat(x) for x in self.now.at(*key)]
         main = [_flat(x) for x in self.main.at(*key)]
         same = (st.now == LOST) == (st.main == LOST) and text(st.now) == text(st.main)
         gap = lambda kind, i, new=not same: Gap(kind, it.layers[i].cid, it.layers[i].line, new)   # noqa: E731
-        if st.now != LOST and text(st.now) == text(st.want):
+        if self.fits(it):
             for x in it.layers:        # 前の文と後の文が両方ある
                 if alive and not st.settled and x.text and x.text != text(st.want) and x.text in have and x.text not in self._claimed(key, it):
                     return gap("両方ある", alive[-1], not (x.text in main and text(st.want) in main))
@@ -502,7 +506,10 @@ class View:
     def _uneven(self, key: tuple[str, str], items: list[Item]) -> Gap | None:
         """反映を待つ件がある欄で、承認した変更に無い文を、足すか消している。字句の小さな直しは、消えた文と増えた文が同じ数になる。"""
         text = lambda it, i: None if i == LOST else it.layers[i].text   # noqa: E731
-        wait = [it for it in items if not (st := self.states[it]).settled and text(it, st.main) != text(it, st.want)
+        want = {it: it.top(self.replay.live) for it in items}      # 後の版に入れる件も、反映するなら承認したとおりに
+        done = [it for it in items if self.states[it].settled]
+        items = [it for it in items if it not in done]
+        wait = [it for it in items if text(it, (st := self.states[it]).main) != text(it, want[it])
                 and (st.main != LOST or any(x.cid in self.replay.live for x in it.layers))]
         if not wait or key[1] == "attributes":          # データの項目は、設計でほかの項目も一緒に足す
             return None
@@ -512,10 +519,12 @@ class View:
             return None
         then = then or self.base
         delta = len(set(map(_flat, self.now.at(*key)))) - self._shown(items)
+        # 終わった文は、小さな直しで別の文に替わるか消えてよい。その数までは、減ってもよい
+        spare = sum(1 for it in done if text(it, self.states[it].main) and text(it, self.states[it].main) != text(it, self.states[it].now))
         delta -= len(set(map(_flat, then.at(*key)))) - (sum(1 for it in items if text(it, self.states[it].main)) if then is self.main else self._held(items, [_flat(x) for x in then.at(*key)], self.sealed))
-        top = wait[0].layers[self.states[wait[0]].want]
+        top = wait[0].layers[want[wait[0]]]
         last = top if top.cid else next(x for x in reversed(wait[0].layers) if x.cid)
-        return Gap("数が違う", last.cid, last.line, True) if delta else None
+        return Gap("数が違う", last.cid, last.line, True) if not -spare <= delta <= 0 else None
 
     # ---- 効かない件の文が、先に入っていないか
     def unasked(self, cid: str, doc) -> list[tuple[int, str, bool]]:
@@ -595,7 +604,13 @@ class View:
         if first:
             trees = [Source(self.root, x, rels) for x in [first, *reversed(self._log(f"{first}..{self.fork}", *rels))]]
         trees.append(self.now)
-        return [i for i, c in lines if not self._moved(cid, i, self.replay.key(cid, c), trees) and not self._taken_over(cid, i)]
+        since = {cid: 0}                     # 件の起票の後に当たる、履歴の並びの始まり
+        for i, _ in lines:
+            for x in self.replay.where[cid, i].layers:
+                if x.cid and x.cid not in since:
+                    at = self._raised(x.cid)
+                    since[x.cid] = max(0, len(trees) - 2 - (len(self._log(f"{at}..{self.fork}", *rels)) if at else 0))
+        return [i for i, c in lines if not self._moved(cid, i, self.replay.key(cid, c), trees, since) and not self._taken_over(cid, i)]
 
     def _taken_over(self, cid: str, line: int) -> bool:
         """この件がやめた件と同じ文を足し、その文が、やめた件の起票の後に入っていたか（やめて起こし直す件。入れ直さなくてよい）。"""
@@ -604,14 +619,15 @@ class View:
         return any(x.cid in stop and x.text and x.text == it.layers[at].text and x.line not in (self.entered(x.cid) or [])
                    and self.entered(x.cid) is not None for x in it.layers[1:at])
 
-    def _moved(self, cid: str, line: int, key: tuple[str, str], trees: list[Source]) -> bool:
+    def _moved(self, cid: str, line: int, key: tuple[str, str], trees: list[Source], since: dict[str, int]) -> bool:
+        """変更 1 行の後の文か、その上に重ねた件の後の文（2 件を 1 つの依頼で入れた形）に、それぞれの件の起票の後に変わったか。"""
         it = self.replay.where[cid, line]
         later = it.layers[self.replay_layer(it, cid, line):]
         olds = {x.text for x in it.layers if x.text}
-        for a, b in zip(trees, trees[1:]):
+        for n, (a, b) in enumerate(zip(trees, trees[1:])):
             if a.at(key[0], "name") and not b.at(key[0], "name") and self.replay.removes(key[0]):
                 return True                       # 承認のとおりに、機能ごと消した
             was, now = ({_flat(x) for x in t.at(*key)} for t in (a, b))
-            if any(x.text in now - was if x.text else (was - now) & olds for x in later):
+            if any(x.text in now - was if x.text else (was - now) & olds for x in later if n >= since[x.cid]):
                 return True
         return False

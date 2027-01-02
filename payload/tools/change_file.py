@@ -129,9 +129,10 @@ def _later(root: pathlib.Path, row: dict, gate_name: str | None) -> bool:
     return v is not None and v > (version_of(gate_name) or last_version(root) + 1)
 
 
-def _waits(root: pathlib.Path, book: dict[str, REC.Case], view: View, gate_name: str | None = None) -> set[str]:
-    """今凍結する版より後の版に入れるので、反映を待つ件。"""
-    return view.waits({c for c in view.replay.live if _later(root, book[c].row or {}, gate_name)})
+def _defer(root: pathlib.Path, book: dict[str, REC.Case], view: View, gate_name: str | None = None, but: str = "") -> set[str]:
+    """今凍結する版より後の版に入れる件を、当て直しから除き、反映を待つ件を返す。but は、除かずに見る件（確かめの記録を書く件）。"""
+    view.defer({c for c in view.replay.live if c != but and _later(root, book[c].row or {}, gate_name)})
+    return view.waits
 
 
 # ---------------------------------------------------------------- 検査
@@ -533,8 +534,8 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
     view, olds = View(root, book) if docs else None, _Olds(root)
     src = view.now if view else None
     mrows, mdocs = REC.at(root, view.ref) if view and view.ref else ({}, {})
-    waits = _waits(root, book, view, gate_name) if view else set()
-    gaps = {(g.cid, g.line): g for g in view.gaps(waits)} if view else {}
+    waits = _defer(root, book, view, gate_name) if view else set()
+    gaps = {(g.cid, g.line): g for g in view.gaps()} if view else {}
     given = collections.Counter(i for c, k in book.items() if k.decision != REC.REJECTED and not k.dropped and isinstance(k.doc, dict) for i in numbers(k.row, k.doc).values())
     approved = {c: docs[c] for c, k in book.items() if k.settled and not k.dropped and c in docs}
     hard = lambda new: "error" if new or release else "warn"   # noqa: E731
@@ -947,8 +948,8 @@ def reviewed(root, cid: str, by: str, note: str = "", today: str | None = None) 
     src, rows = view.now, rows_of(k.doc)
     if why := _unclear(root, view):
         raise ValueError("確かめの記録を残せない: " + " ／ ".join(f"{c}: {m}" for c, m in why.items()))
-    waits = _waits(root, book, view)
-    gaps = {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps(waits)}
+    waits = _defer(root, book, view, but=cid)
+    gaps = {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps()}
     if new_names(k.doc) and not numbers(k.row, k.doc):
         raise ValueError(f"{cid} は、新しい機能の番号（台帳の new_ids）が無いか読めないので、反映を確かめられない")
     if bare := _nameless(k.doc, src):

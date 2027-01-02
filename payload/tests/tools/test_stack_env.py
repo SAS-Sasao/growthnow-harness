@@ -491,6 +491,7 @@ services:
 """
     made = tool().served(text)
     data = yaml.load(made, Loader=yaml.BaseLoader)
+    assert made.count("ports:") == 2                                        # 同じ欄が 2 つあると、compose は読まない
     assert "x-env" not in data and data["services"]["db"]["ports"] == ["127.0.0.1::5432"]
     assert data["services"]["b"]["ports"] == ["127.0.0.1::6379", "127.0.0.1::80", "127.0.0.1::81"]
     assert data["services"]["db"]["environment"] == {"A": "yes", "B": "no", "C": "0777", "D": "2024-01-01", "E": "${X:-1}"}

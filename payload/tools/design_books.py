@@ -1302,6 +1302,9 @@ def view_title(m: Model, view: str) -> str:
 class Book:
     """1 冊の Excel。表紙（この文書について・位置づけ・目次）を先頭に、番号つきのシートを順に足す。
     シートの名前は「1.概要」、1 行目の見出しは「1. 概要」で、表紙の目次の項目と同じ文字にする。"""
+    COVER_COLS = (20, 34, 56)   # 表紙の 3 列の幅（項目・値・値の続き）。狭く刷りたい文書は子のクラスで変える
+    SOURCE_WIDTH = 88           # 「出典と生成」のシートの幅
+    COVER_SCALE = 0.576         # 表紙を A4 縦の横 1 頁に収めたときの縮み（本物の Excel 16.0 で 10pt が 5.76pt に刷れた。幅 110）
 
     def __init__(self, title: str, cover: list[tuple[str, str]], about: list[tuple[str, str]], position: str):
         from openpyxl import Workbook
@@ -1321,7 +1324,7 @@ class Book:
             self.chapter += 1
         n = f"{self.chapter}-{sub}" if sub else str(self.chapter)
         label = f"{n}. {name}"
-        sheet = re.sub(r"[\[\]:*?/\\]", "", f"{n}.{name}")[:31]
+        sheet = re.sub(r"[\[\]:*?/\\]", "", f"{n}.{name}")[:31].rstrip("'")   # シートの名前は ' で終われない
         ws = self.wb.create_sheet(sheet)
         self.toc.append((label, sheet, lead))
         ST.excel_title(ws.cell(row=1, column=1, value=label))
@@ -1587,7 +1590,7 @@ class Book:
                 c = ws.cell(row=r, column=1, value=f"表は次のシート「{label}」にある。")
                 ST.excel_note(c)
                 ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
-                _hyperlink(c, f"#'{sheet}'!A1", "")
+                _hyperlink(c, sheet_ref(sheet), "")
                 after = None
 
     def sections(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, object]]]], base: str = "") -> None:
@@ -1633,7 +1636,7 @@ class Book:
 
     def finish(self, path: pathlib.Path, today: str, note: str, lay: dict | None = None, items: list | None = None) -> None:
         import render_forms
-        render_forms.source_sheet(self.wb, note, {"date": today}, items)   # 改版履歴（render が入れた行）と出典と生成
+        render_forms.source_sheet(self.wb, note, {"date": today}, items, self.SOURCE_WIDTH)   # 改版履歴（render が入れた行）と出典と生成
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
@@ -1653,9 +1656,10 @@ class Book:
     def _cover(self, extra: list[str]) -> None:
         from openpyxl.styles import Alignment, Font
         ws = self.cover_ws
-        ws.column_dimensions["A"].width = 20
-        ws.column_dimensions["B"].width = 34
-        ws.column_dimensions["C"].width = 56
+        wa, wb_, wc = self.COVER_COLS
+        ws.column_dimensions["A"].width = wa
+        ws.column_dimensions["B"].width = wb_
+        ws.column_dimensions["C"].width = wc
         ST.excel_title(ws.cell(row=1, column=1, value=self.title))
         ws.merge_cells("A1:C1")   # 見出しは表の幅いっぱい（隣の空のセルへはみ出さない）
         r = 3
@@ -1678,7 +1682,7 @@ class Book:
             first = r
             for k, v in pairs:
                 ws.cell(row=r, column=1, value=k)
-                ws.cell(row=r, column=2, value=DL.hard_wrap(v, 86))
+                ws.cell(row=r, column=2, value=DL.hard_wrap(v, round((wb_ + wc) * 86 / 90)))
                 ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
                 r += 1
             ST.excel_table(ws, first, 1, r - 1, 3, label_col=True, head=False)
@@ -1686,6 +1690,7 @@ class Book:
             r += 1
         ST.excel_title(ws.cell(row=r, column=1, value="目次"))
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=3)
+        toc_top = r
         r += 1
         head = r
         for j, h in enumerate(("番号と名前", "", "何が書いてあるか"), 1):
@@ -1695,9 +1700,9 @@ class Book:
         for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・改版した所・変更の概要・改版者・レビュー者・承認者",
                                                        "出典と生成": "この文書の元になる資料と更新日"}.get(n, "")) for n in extra]:
             c = ws.cell(row=r, column=1, value=label)
-            _hyperlink(c, f"#'{sheet}'!A1", "")
+            _hyperlink(c, sheet_ref(sheet), "")
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
-            d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), 54))
+            d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), round(wc * 54 / 56)))
             d.alignment = Alignment(wrap_text=True, vertical="top")
             r += 1
         ST.excel_table(ws, head, 1, r - 1, 3)
@@ -1707,6 +1712,9 @@ class Book:
             ws.cell(row=rr, column=1).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         DL.fit_rows(ws, 3, top + len(self.cover) - 1, [1, 2])
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
+        # 目次の最後の 1〜2 行だけが次の頁に送られ、ほぼ白紙の頁になる崩れを止める（入るなら目次ごと次の頁から始める）
+        DL.settle_rows(ws)
+        DL.keep_block(ws, toc_top, r - 1, DL.page_room_pt(ws, self.COVER_SCALE))
 
 
 # 1 件 1 行のシート（Book.items）の列の幅（項目・番号・見出し・内容）。行の形ごとの列と 1 行の字数は doc_layout.ITEM_PARTS（検査も使う）
@@ -1757,6 +1765,11 @@ def _split_tall(ws, rows: list, width: float) -> list:
         parts.append("\n".join(part))
         out += [[k if i == 0 else f"{cell_text(k)}（続き）", x] for i, x in enumerate(parts)]
     return out
+
+
+def sheet_ref(sheet: str) -> str:
+    """同じブックのシートへのリンク先。名前の中の ' は 2 つ重ねる（重ねないと、リンクの式として正しくない）。"""
+    return "#'" + sheet.replace("'", "''") + "'!A1"
 
 
 def _hyperlink(c, target: str, base: str) -> None:

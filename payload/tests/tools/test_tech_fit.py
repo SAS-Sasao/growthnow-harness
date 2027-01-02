@@ -628,24 +628,35 @@ def test_TF_UT_147_頁の見直しは_変わった行と_読めなかった行�
     import urllib.request
     fails = [urllib.error.HTTPError("https://e", 429, "Too Many Requests", {}, None), urllib.error.URLError("x"), TimeoutError("時間切れ"),
              http.client.IncompleteRead(b""), http.client.BadStatusLine("x"), ConnectionResetError("切れた")]
-    monkeypatch.setattr(tool(), "load", lambda root, today: table())
+    fresh = copy.deepcopy(SPEC["table"])
+    for r in fresh["rows"]:
+        r["checked"] = datetime.date(2027, 1, 1)
+    monkeypatch.setattr(tool(), "load", lambda root, today: tool().Table(fresh, today))
 
-    def every(page):
+    def every(page, today="2027-01-02"):
         def fetch(*a, **k):
             if isinstance(page, Exception):
                 raise page
             import io
             return io.BytesIO(page)
         monkeypatch.setattr(urllib.request, "urlopen", fetch)
-        code = tool().main(["--root", str(tmp_path), "--today", "2027-01-02", "recheck"])
+        code = tool().main(["--root", str(tmp_path), "--today", today, "recheck"])
         return code, capsys.readouterr().out
     for f in fails:
         code, out = every(f)
-        assert code == 2 and "見直す行 0 件" in out and "読めなかった行" in out and "読めなかった行 0 件" not in out, f
+        assert code == 3 and "見直す行 0 件" in out and "読めなかった行" in out and "読めなかった行 0 件" not in out, f
     code, out = every(b"<html>\\xe5\\xbc\\x95\\xe7\\x94\\xa8</html>")
     assert code == 1 and "見直す行 0 件" not in out and "読めなかった行 0 件" in out
     code, out = every(b"a q b")
-    assert code == 0 and "見直す行 0 件" in out and "読めなかった行 0 件" in out
+    assert code == 0 and "見直す行 0 件" in out and "読めなかった行 0 件" in out and "期限" not in out
+    for gone in (404, 410):                                                # 頁が無くなったのは、読めないのでなく根拠が消えた
+        code, out = every(urllib.error.HTTPError("https://e", gone, "x", {}, None))
+        assert code == 1 and "読めなかった行 0 件" in out and "無くなった" in out, gone
+    # 未確認へ落ちる 30 日前から、同じ終わりの値で知らせる（頁が読めない時も）
+    for page, today, want, text in ((b"a q b", "2027-03-01", 0, None), (b"a q b", "2027-03-02", 1, "2027-04-01"), (b"a q b", "2027-04-01", 1, "2027-04-01"),
+                                    (b"a q b", "2027-04-02", 1, "すでに"), (fails[0], "2027-03-02", 1, "2027-04-01")):
+        code, out = every(page, today)
+        assert code == want and (("期限" not in out) if text is None else ("期限" in out and text in out)), (today, out)
 
 
 def test_TF_UT_148_照らした時は_見ていない項目の名前を毎回出す():

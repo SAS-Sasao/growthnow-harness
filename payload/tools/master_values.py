@@ -42,7 +42,7 @@ SLIP, MASTERS = "トランザクション", ("マスタ", "コード")
 _s = DS._s
 
 
-BLANK = {"なし", "無し", "未定", "未記入", "未確認", "要確認", "確認中", "後で", "あとで", "理由", "reason", "na"}
+BLANK = {"なし", "無し", "特になし", "不明", "未定", "未定です", "未記入", "未確認", "要確認", "確認中", "後で", "あとで", "理由", "reason", "na"}
 
 
 def reason_of(v) -> str:
@@ -391,16 +391,18 @@ def findings(book: Book) -> list[tuple[str, str, str]]:
 NOTICES = (("D34.外した", "理由を書いて外した項目"), ("D34.文", "書式の文にだけ名前がある項目"), ("D34.登録中", "伝票を登録する所の項目"))
 
 
-def notice(items: list[dict]) -> str:
-    """spec_check の結果の一番上に出す、残すと決めた値を今のマスタから出していて（か、見分けられず）、止めていない項目。無ければ空。"""
+def notice(items: list[dict], most: int | None = 20) -> str:
+    """most は、種類ごとに名前を出す件数。spec_check の結果の一番上に出す、残すと決めた値を今のマスタから出していて（か、見分けられず）、止めていない項目。無ければ空。"""
     out = []
     for rule, label in NOTICES:
         by: dict[str, list[str]] = {}
         found = [(m.group(1), m.group(2), i["msg"]) for i in items if i.get("rule") == rule and (m := re.match(r"(.+?)の「(.+?)」は、", i["msg"]))]
-        for title, item, msg in found:
+        for title, item, msg in found[:most]:
             by.setdefault(title, []).append(f"「{item}」" + (f"（理由: {msg.partition('理由: ')[2]}）" if rule == "D34.外した" else ""))
         if found:
             out += [f"- {label}: {len(found)}", *(f"  - {title}{'・'.join(names)}" for title, names in by.items())]
+        if most and len(found) > most:
+            out.append(f"  - ほか {len(found) - most} 件。全部は `uv run python tools/master_values.py`")
     return "\n".join(["### 人が見る: 残すと決めた値のうち、検査が止めていない項目（D34）", "",
                       "済んだ取引の表示が、マスタの変更で変わってよいかを、仕様を承認する人が確かめる。", "", *out, ""]) if out else ""
 
@@ -449,8 +451,11 @@ def table(book: Book) -> str:
             put(book.name(d.eid), d.item, "伝票を通して引く", d)
     left = len(book.undecided())
     out += ["", f"{len(book.places)} か所のうち、決めた所 {len(book.places) - left}・まだ決めていない所 {left}。"]
-    if why := [(w, m) for c, w, m in findings(book) if c == "D34.外した"]:
+    found = findings(book)
+    if why := [(w, m) for c, w, m in found if c == "D34.外した"]:
         out += ["", "## 今の値でよいとした項目", "", *[f"- {m}（{w}）" for w, m in why]]
+    if text := notice([{"rule": c, "msg": m} for c, _, m in found if c != "D34.外した"], None):
+        out += ["", text.rstrip("\n")]
     return "\n".join(out)
 
 

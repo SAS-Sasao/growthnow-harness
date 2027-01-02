@@ -963,7 +963,7 @@ def _record(root: pathlib.Path, cid: str, fields: dict) -> dict:
     with CL.locked(root):
         text = set_fields(p.read_text(encoding="utf-8"), "items", cid, fields)
         yaml.safe_load(text)
-        CL.save(p, text)
+        CL.save(root, text)
     return fields
 
 

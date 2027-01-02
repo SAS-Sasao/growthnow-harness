@@ -36,6 +36,11 @@ import re
 import sys
 import time
 
+try:
+    import fcntl
+except ImportError:     # Windows
+    fcntl = None
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import estimate as ESTIMATE
@@ -280,30 +285,47 @@ def _dump(d: dict) -> str:
     return yaml.safe_dump(d, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=False)
 
 
+STATE = ".claude/state/changes"     # 鍵と書きかけの置き場（Git に入らない）
+STALE = 60                          # 秒。OS の鍵が無い機械で、落ちた処理が残した鍵とみなす古さ
+
+
 @contextlib.contextmanager
 def locked(root: pathlib.Path, wait: float = 20):
-    """台帳を読んでから書き終わるまで、ほかの書き込みを待たせる。同時に起こした依頼を、後の書き込みが消さない。"""
-    lock = root / FILE
+    """台帳を読んでから書き終わるまで、ほかの書き込みを待たせる。同時に起こした依頼を、後の書き込みが消さない。
+    OS の鍵（flock）なので、途中で落ちても外れる。鍵のファイルは残るが、次の処理を止めない。"""
+    lock, end = root / STATE / "lock", time.monotonic() + wait
     lock.parent.mkdir(parents=True, exist_ok=True)
-    lock, end = lock.with_name(f".{lock.name}.lock"), time.monotonic() + wait
-    while True:
+    fd = None
+    while fd is None:
         try:
-            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-            break
-        except FileExistsError:
+            if fcntl:
+                fd = os.open(lock, os.O_CREAT | os.O_RDWR)
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                with contextlib.suppress(FileNotFoundError):
+                    if time.time() - lock.stat().st_mtime > STALE:
+                        lock.unlink()
+                fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_RDWR)
+        except (BlockingIOError, FileExistsError):
+            if fd is not None:
+                os.close(fd)
+                fd = None
             if time.monotonic() > end:
-                raise ValueError(f"台帳をほかの処理が書いている。終わっているのに続くなら、{lock.relative_to(root).as_posix()} を消してやり直す") from None
+                raise ValueError("台帳をほかの処理が書いている。終わるのを待ってやり直す") from None
             time.sleep(0.05)
     try:
         yield
     finally:
-        lock.unlink(missing_ok=True)
+        os.close(fd)
+        if not fcntl:
+            lock.unlink(missing_ok=True)
 
 
-def save(path: pathlib.Path, text: str) -> None:
-    """別の名前に書いてから入れ替える（書きかけの台帳を残さない）。"""
-    tmp = path.with_name(f".{path.name}.writing")
+def save(root: pathlib.Path, text: str) -> None:
+    """台帳を、別の所に書いてから入れ替える（書きかけの台帳を残さない）。locked の中で呼ぶ。"""
+    tmp, path = root / STATE / "writing.yaml", root / FILE
     tmp.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
     os.replace(tmp, path)
 
 
@@ -326,7 +348,7 @@ def _append(root: pathlib.Path, rows: list[dict]) -> None:
     got = yaml.safe_load(new)   # 前の件とほかの欄が、そのまま残っているか
     if got["items"][:len(have or [])] != (have or []) or len(got["items"]) != len(have or []) + len(rows) or any(got.get(k) != v for k, v in (doc or {}).items() if k != "items"):
         raise ValueError(f"台帳の前の件かほかの欄が変わるので、書かなかった（{FILE}）")
-    save(path, new)
+    save(root, new)
 
 
 def add(root: pathlib.Path, title, by, content, reason, kind, on=None) -> dict:
@@ -607,7 +629,11 @@ def main() -> int:
             print(f"{ {'error': 'エラー', 'warn': '警告'}.get(lv, '情報') } {code} {msg}")
         print(f"check: {len(load(root))} 件。エラー {sum(1 for x in res if x[0] == 'error')}・警告 {sum(1 for x in res if x[0] == 'warn')}")
         return 1 if any(x[0] == "error" for x in res) else 0
-    rows = draft(root, a.apply)
+    try:
+        rows = draft(root, a.apply)
+    except ValueError as e:
+        print(f"change_log: {e}", file=sys.stderr)
+        return 2
     if not rows:
         print("draft: 起票の案は無い")
         return 0

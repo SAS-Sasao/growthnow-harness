@@ -206,6 +206,7 @@ uv run python tools/gen_ddl.py --check          # DDL が YAML と合ってい�
 uv run python tools/program_list.py check       # プログラム一覧（docs/00-project/program-list.tsv）とソースのずれ。write で書き直し、size で業務機能ごとの本数・実コード・試験の数、book で Excel の本
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
 uv run python tools/master_values.py            # 伝票がマスタを指す所の全部と、残す値・今の値の決め（spec_check の D33・D34）
+uv run python tools/fit_comment.py full.md --max 200000   # 検査の結果を PR のコメントに書ける長さに収める（spec-check の workflow が使う。「情報」の行から省く）
 uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。既定は off。`--office-fit auto` は Windows の PowerPoint があると起動して高さを測るので、人が指定したときだけ。メモリーの空きに合わせて 4 本まで並べて作る（`RENDER_JOBS=1` なら並べない）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（業務ごとの基本設計書と 1 件 1 ファイルの詳細設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行と文末 P6〜P11、下の帯への重なり P3・字の重なり P12 も見る）

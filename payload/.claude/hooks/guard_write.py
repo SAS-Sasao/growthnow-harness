@@ -9,6 +9,7 @@ fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
                      policy, rel, root, test_locks, who)
 from _definition import DEFINED, definition, place_reason, table
+from _web_tests import is_web_test
 from _project_guards import LEDGER, approval_marks, is_user_config
 
 inp = read_strict()
@@ -101,7 +102,7 @@ if match(pathlib.PurePosixPath(r).name, pol["test_config"].get(agent, [])):
     deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{r}）を書けない")
 if agent in pol["agents"] and r in test_locks().OUTER:
     deny(f"{agent} は契約のテスト全部に効くファイル（{r}）を書けない")
-if agent == "implementer" and test_locks().is_web_test(r):
+if agent == "implementer" and is_web_test(r):
     deny(f"{agent} は画面の単体の試験（{r}）を書けない。書くのは test-writer")
 if agent == "test-writer" and r.startswith(test_locks().HARNESS_TESTS):
     deny(f"{agent} は汎用版の道具のテスト（{r}）を書けない")

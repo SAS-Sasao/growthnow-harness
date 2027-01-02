@@ -20,6 +20,7 @@ from _lead_bash import (BLOCKS, PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, fin
 from _shell_text import LITERAL, read_shell
 from _definition import DEFINED, NAMES, defined, definition, place_reason, table
 from _unattended import unknown_reason
+from _web_tests import is_web_test, web_tests
 from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
                              commands, publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
 
@@ -642,9 +643,8 @@ def taken(c: str, allowed: list[str]) -> list[str]:
 
 def web_tests_hit(paths: list[str]) -> str | None:
     """paths のどれかが画面の単体の試験か、それを含むフォルダ・* や {} で当たる形なら、その試験。"""
-    TL = test_locks()
-    return next((p for p in paths if TL.is_web_test(p)), None) or next(
-        (f for f in TL.web_tests(root(inp)) if any(reaches(p, f) for p in paths)), None)
+    return next((p for p in paths if is_web_test(p)), None) or next(
+        (f for f in web_tests(root(inp)) if any(reaches(p, f) for p in paths)), None)
 
 
 targets, sources = written_paths(cmd) + tool_written(cmd), move_sources(cmd)

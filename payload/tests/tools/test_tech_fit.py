@@ -242,6 +242,16 @@ def test_TF_UT_114_頁の見直しは_消えた引用と変わった日付を出
     assert sorted(asked) == ["https://e/1", "https://e/2", "https://e/3"] and t.data == before
 
 
+def test_TF_UT_116_今日は日本の日付で数える(monkeypatch):
+    """CI の時計（UTC）では前の日の朝でも、日本でその日に確かめた行を「先の日」の誤りにしない。"""
+    class At(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.datetime(2027, 1, 1, 22, 0, tzinfo=datetime.timezone.utc).astimezone(tz)
+    monkeypatch.setattr(tool().datetime, "datetime", At)
+    assert tool().today_jst() == datetime.date(2027, 1, 2)
+
+
 def test_TF_UT_115_仕様の凍結の検査が_使えない組で止まる(tmp_path):
     import check_levels
     levels = check_levels.load_table(ROOT)["levels"]

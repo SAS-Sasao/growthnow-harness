@@ -46,11 +46,11 @@ items:
   - {id: TF-UT-04, what: 表に無い版は未確認, judge: [java, "25", fn], state: 未確認, says: "25"}
   - {id: TF-UT-05, what: 頁がほかの版を使えないと言う行だけ、使えない, judge: [node, "20", fn], state: 使えない, says: "20"}
   - {id: TF-UT-06, what: 期限を過ぎた版は使えると数えない, judge: [java, "11", fn], state: 条件つき, says: 過ぎ}
-  - {id: TF-UT-07, what: 期限が近い版は条件つき, judge: [java, "17", fn], state: 条件つき, says: 2027-06-30}
+  - {id: TF-UT-07, what: 期限が近い版は条件つき, judge: [java, "17", fn], state: 条件つき, says: "2027-06-30"}
   - {id: TF-UT-08, what: 細かい版は表の大きい版に当たる, judge: [java, "21.0.3", fn], state: 使える}
   - {id: TF-UT-09, what: 版は点で区切って比べる（3.1 と 3.10 は別）, judge: [node, "3.11", fn], state: 使えない}
   - {id: TF-UT-10, what: 大きい版だけでは、どれに当たるか決まらない, judge: [node, "3", fn], state: 条件つき, says: 細かい版}
-  - {id: TF-UT-11, what: 確かめた日が古い行は未確認に落とす, judge: [node, "24", box], state: 未確認, says: 2026-10-03}
+  - {id: TF-UT-11, what: 確かめた日が古い行は未確認に落とす, judge: [node, "24", box], state: 未確認, says: "2026-10-03"}
   - {id: TF-UT-12, what: 決めた日数ちょうどまでは有効, judge: [node, "24", edge], state: 使える}
   - {id: TF-UT-13, what: 古くても、使えないは使えないのまま（止める側に倒す）, judge: [go, null, edge], state: 使えない, says: 古い}
   - {id: TF-UT-14, what: ベータの行は条件つきで、ベータと出す, judge: [java, "21", edge], state: 条件つき, says: ベータ}

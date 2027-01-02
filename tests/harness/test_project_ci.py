@@ -320,7 +320,7 @@ exit $NPM_CODE
 ])
 def test_PR_で_画面の単体の試験を回し_無ければ_まだ無いと出す(tmp_path, files, npm_code, collect, code, word):
     step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if s.get("name") == "画面の単体の試験")
-    assert not set(step) & {"if", "continue-on-error"} and "${{" not in step["run"]
+    assert step.get("if") == "${{ !cancelled() }}" and "continue-on-error" not in step and "${{" not in step["run"]   # 前の段が落ちても飛ばさない。ほかの条件は付けさせない
     tools = {f"tools/{n}": (ROOT / "payload/tools" / n).read_text(encoding="utf-8") for n in ("test_lock.py", "web_tests.py")}
     for rel, text in {**tools, **files}.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)

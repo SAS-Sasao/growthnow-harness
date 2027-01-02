@@ -2,6 +2,10 @@
 import html
 import pathlib
 import re
+import shutil
+import subprocess
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/showcase.html"
@@ -66,3 +70,12 @@ def test_点線の環の数は_これからの物の数と同じ():
 def test_測っていない効き目と_言い切りを書かない():
     text = re.sub(r"(?s)<style.*?</style>|<script.*?</script>|<!--.*?-->|<[^>]+>", "", page())
     assert re.findall(r"必ず|完全に|ゼロ|[\d.]+ ?倍|[\d.]+ ?[%％]|世界初|業界", text) == []
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node が無い")
+def test_頁の台本に_文法の誤りが無い(tmp_path):
+    for n, code in enumerate(re.findall(r"(?s)<script>(.*?)</script>", page())):
+        f = tmp_path / f"{n}.js"
+        f.write_text(code, encoding="utf-8")
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[:400]

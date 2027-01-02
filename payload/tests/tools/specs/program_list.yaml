@@ -267,6 +267,33 @@ cases:
   - {name: 分け方の無い業務機能を指す, exit: 1, map: {files.0.area: nothing}, says: [nothing, areas]}
   - {name: 分け方の無い層を指す, exit: 1, map: {modules.0.layer: 上}, says: [上, layers]}
   - {name: 分け方の glob の誤り, exit: 1, map: {files.0.glob: "db/"}, says: ["db/", フォルダの下の全部は]}
+# 置いた 1 本（path）が、5 つのどれに入るか（class。why は理由に含む字）。exit が 2 の物は、どれにも入らないので名前を出して止める
+#   define: apps/ を根とする部品の files / map: 分け方の欄を変える / more: 一緒に置くファイル
+sources:
+  - {name: 実装のフォルダの画面の試験, path: src/web/internal/Orders.test.tsx, text: "it(\"a\", () => {});\n", class: 試験}
+  - {name: 実装のフォルダの画面の試験（spec）, path: src/web/shared/Table.spec.ts, text: "test(\"a\", () => {});\n", class: 試験}
+  - {name: 実装のフォルダの __tests__, path: src/web/shared/__tests__/table.ts, text: "test(\"a\", () => {});\n", class: 試験}
+  - {name: 実装のフォルダの Python の試験, path: src/app/domain/test_price.py, text: "def test_a(): ...\n", class: 試験}
+  - {name: Go の試験の名前, path: src/app/domain/price_test.go, text: "package x\n", class: 試験, says: [src/app/domain/price_test.go, 試験の数に入っていない]}
+  - {name: Java の試験の名前, path: src/app/domain/PriceTest.java, text: "class A {}\n", class: 試験, says: [src/app/domain/PriceTest.java, 試験の数に入っていない]}
+  - {name: 試験の名前なのに試験が読めない物は知らせる, path: src/app/domain/test_data.py, text: "X = 1\n", class: 試験, says: [src/app/domain/test_data.py, 試験が 1 本も読めない]}
+  - {name: 名前が似ているだけの物は試験でない, path: src/app/domain/latest.py, text: "\"\"\"最新。\"\"\"\nX = 1\n", class: 実コード}
+  - {name: 名前が似ているだけの Java, path: src/app/domain/Latest.java, text: "class Latest {}\n", class: 数えられない}
+  - {name: 定義が試験とする場所の、名前の決まっていない試験, path: apps/checks/a.py, text: "def test_a(): ...\n", define: {source: ["apps/**/*.py"], test: ["apps/checks/**"]}, map: {tests.kinds.2.glob: "**"}, class: 試験}
+  - {name: 定義が試験とする物の業務機能が決まらなければ止める, path: apps/checks/a.py, text: "def test_a(): ...\n", define: {source: ["apps/**/*.py"], test: ["apps/checks/**"]}, exit: 1, says: ["apps/checks/a.py: test_a", 決まらない]}
+  - {name: 定義がソースとするのに roots の外, path: apps/main.py, define: {source: ["apps/**/*.py"]}, exit: 2, says: ["apps/main.py", roots, skip]}
+  - {name: 定義に無い場所の、言語の分かるファイル, path: scripts/run.sh, text: "echo 1\n", exit: 2, says: [scripts/run.sh, roots]}
+  - {name: 拡張子が無くても、先頭の行で分かる, path: scripts/run, text: "#!/bin/sh\necho 1\n", exit: 2, says: [scripts/run]}
+  - {name: 拡張子が大文字でも分かる, path: scripts/RUN.PY, exit: 2, says: [scripts/RUN.PY]}
+  - {name: 読み手の無い言語でも、外にあれば止める, path: batch/A.cbl, text: "       STOP RUN.\n", exit: 2, says: [batch/A.cbl]}
+  - {name: roots の外でも skip に理由があれば外す, path: scripts/run.sh, text: "echo 1\n", map: {skip: [{glob: "**/.gitkeep", reason: 空のフォルダを残すための印}, {glob: "scripts/**", reason: 手元だけで使う}]}, class: 外すと決めた物, why: 手元だけで使う}
+  - {name: 定義が生成物とする物, path: apps/gen/a.py, define: {source: ["apps/**/*.py"], generated: [{glob: "apps/gen/**", command: make}]}, class: 自動で作った物}
+  - {name: 道具が作る表の文, path: db/migrations/0001.sql, text: "SELECT 1;\n", class: 自動で作った物}
+  - {name: 定義が依存とする物, path: src/web/package.json, text: "{}\n", map: {kinds.1.glob: "**/*.{py,json}"}, class: 外すと決めた物, why: 取り寄せる}
+  - {name: 規模に数えない種類, path: src/app/domain/a.csv, text: "a\n", map: {kinds.3: {glob: "**/*.csv", kind: データ, count: false}}, class: 外すと決めた物, why: データ}
+  - {name: 配ったファイル, path: scripts/given.sh, text: "echo 1\n", more: {.harness/lock.yaml: "files:\n  scripts/given.sh: abc\n"}, class: 外すと決めた物, why: 配った}
+  - {name: 開発の道具のフォルダ, path: tools/mine.py, class: 外すと決めた物, why: 道具}
+  - {name: 実コードがあるのに試験の無い業務機能は、名前を出して知らせる, path: src/web/shared/a.ts, text: "// a\nexport const a = 1;\n", more: {tests/e2e/shared/test_table.py: ""}, class: 実コード, says: [共通, 試験が 1 本も無い]}
 # 部品が自分の読み手（作り方の定義の entry.programs）を持つときの答え。answer は読み手が返す JSON、code は終わりの値
 readers:
   - {name: 答えが JSON でなければ止める, exit: 1, answer: "落ちた", fail: 0, says: [script/gn/api/programs, 読めない]}

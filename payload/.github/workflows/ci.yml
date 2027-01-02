@@ -73,6 +73,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 道具の試験
         run: |
@@ -116,6 +118,8 @@ jobs:
           node-version: "24.16.0"
       - run: node --version
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
         id: ready   # ここまでの用意が成功したら、後の検査は前が落ちても全部回し、1 回で全部の違反を知らせる（落ちた段があれば job は赤のまま）
       - name: 作り方の定義と実物の照らし   # 定義の無い案件では知らせるだけ
@@ -194,6 +198,8 @@ jobs:
         with:
           fetch-depth: 0   # 確定のコミットを取り出すため
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 道具と依存・組み立て
         id: prepare

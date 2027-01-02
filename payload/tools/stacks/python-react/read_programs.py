@@ -441,7 +441,7 @@ def count(text: str, kind: str, jsx: bool = False) -> dict:
 # 説明でない行の頭。語があるだけでは外さない（「使用許諾の一覧を返す」「TODO の一覧の画面」は説明）
 LICENSE = re.compile(r"(?:.*\b)?copyright\s*(?:\(c\)|©|\d{4})|©|\(c\)\s*\d{4}|SPDX-|.*\ball rights reserved|(?:this .{0,40} is )?licen[sc]ed (?:under|to)|licen[sc]e\s*[:：]"
                      r"|permission is hereby granted|the above copyright|the software is provided|redistribution and use|(?:著作権|使用許諾)\s*[:：]|著作権所有", re.I)
-ORDER = re.compile(r"(?:ruff|flake8|pylint|mypy|isort|fmt|black|vim|eslint|type)\s*:|noqa\b(?!\s*\w)|shellcheck\s+\w+=|eslint-|biome-ignore|prettier-ignore|stylelint-|@ts-"
+ORDER = re.compile(r"(?:ruff|flake8|pylint|mypy|isort|fmt|black|vim|eslint|type)\s*:|noqa\b(?!\s*\w)|shellcheck\s+\w+=|eslint-|biome-ignore|prettier-ignore|stylelint-|coding-ignore\b|@ts-"
                    r"|(?:TODO|FIXME|XXX)\b(?!\s*[のはをがにへと、])|-\*-|@\w|coding[:=]|name:|[\W_]+$", re.I)
 NOTE_MARK = {"js": "//", "sql": "--", "hash": "#", "yaml": "#", "toml": "#", "sh": "#", "py": "#"}
 

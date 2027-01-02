@@ -214,3 +214,17 @@ def test_汎用版の_CI_は_uv_の版を固定して入れる():
             loose += [path.name for s in job.get("steps") or [] if str(s.get("uses", "")).startswith("astral-sh/setup-uv@")
                       and (s.get("with") or {}).get("version-file") != ".tool-versions"]
     assert not loose, f"setup-uv に `with: {{version-file: .tool-versions}}` を付ける: {sorted(set(loose))}"
+
+
+def test_配る_workflow_も_uv_の版を固定して入れる():
+    """案件には .tool-versions を配らないので、版は workflow に直に書く。汎用版の版（.tool-versions）を上げたら、ここも同じにする。"""
+    version = re.search(r"^uv (\d+\.\d+\.\d+)$", (ROOT / ".tool-versions").read_text(encoding="utf-8"), re.M)[1]
+    loose, seen = [], 0
+    for path in sorted(ROOT.glob("payload*/.github/workflows/*.yml")):
+        for job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values():
+            for s in job.get("steps") or []:
+                if str(s.get("uses", "")).startswith("astral-sh/setup-uv@"):
+                    seen += 1
+                    if (s.get("with") or {}).get("version") != version:
+                        loose.append(str(path.relative_to(ROOT)))
+    assert seen and not loose, f"setup-uv に `with: {{version: \"{version}\"}}` を付ける: {sorted(set(loose))}"

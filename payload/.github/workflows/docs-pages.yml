@@ -60,6 +60,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$records" = "no" ]; then publish=false; fi
           { echo "records=$records"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v6   # 組み立て（公開の関門が原本の YAML を読む）と利用量の頁が使う
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
         if: steps.usage.outputs.publish == 'true'
       - name: 開いている PR の文書を集める
         if: steps.usage.outputs.publish == 'true'

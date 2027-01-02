@@ -27,6 +27,7 @@ tail tee touch tr tree truncate uname unexpand uniq unlink unzip uptime w wc who
 SYSTEM_BIN = ("/bin", "/usr/bin", "/usr/local/bin", "/sbin", "/usr/sbin", "/opt/homebrew/bin")
 VERSION_ONLY = ("--version", "-version", "-v", "-V", "--help")
 SCRIPTS = "docker"                       # tools/ の外で、シェルで走らせてよい台本（*.sh）の置き場。書けるのは担当 env-engineer だけ
+ENTRY = "script/gn"                      # 部品の入口（作り方の定義）。人が承認して main に入った物だけを走らせる
 OPTION_RUNS = {"sort": "--compress-program", "split": "--filter"}      # 後ろの値を走らせる指定
 # 後ろで走る物や、読む設定を差し替える環境の指定。値が SAFE_VALUES なら通す
 RUN_ENV = re.compile(r"NODE_(?!ENV$)\w+|(npm|NPM)_\w+|BASH_ENV|BASH_FUNC_.*|SHELLOPTS|BASHOPTS|PROMPT_COMMAND|PS4|LD_\w+|DYLD_\w+"
@@ -618,6 +619,16 @@ def later_reason(words: list[str]) -> str | None:
     return None
 
 
+def entry_reason(head: str, root: pathlib.Path) -> str | None:
+    """部品の入口が、main の記録（人が承認した中身）と違えば、その理由。入口が読む隣のファイルもあるので、置き場所の全部で見る。"""
+    from _common import RECORD, record_git
+    same = record_git(root, "diff", "--name-only", RECORD, "--", ENTRY)
+    added = record_git(root, "ls-files", "--others", "--", ENTRY)
+    if same == "" and added == "":
+        return None
+    return f"{ENTRY}/ の入口（{shown(head)}）が、main に入った物と違う（人の承認の前）。入口の変更は、定義の PR で先に入れる"
+
+
 def head_reason(env: list[str], words: list[str], at: At) -> str | None:
     """1 つのコマンドの名前が、走らせてよい物か。"""
     head, args, where, root = words[0], words[1:], at.where, at.root
@@ -627,6 +638,8 @@ def head_reason(env: list[str], words: list[str], at: At) -> str | None:
     if "/" in head:
         if under(head, where, root / "tools"):
             return None
+        if under(head, where, root / ENTRY):
+            return entry_reason(head, root)
         if name.endswith(".sh") and under(head, where, root / SCRIPTS):
             return f"docker/ の台本は、bash を付けて打つ（bash {head}）"
         place = (where / head).parent if where is not None else pathlib.Path(head).parent

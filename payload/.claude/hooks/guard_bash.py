@@ -16,9 +16,10 @@ from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_sess
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, find_names, find_starts, gh_reason, main_git, move, moved,
                         plan_reason, redirect_targets, root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason,
                         unwrap)
+from _definition import DEFINED, definition, place_reason, table
 from _unattended import unknown_reason
 from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
-                             publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
+                             commands, publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
 
 inp = read_strict()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -496,7 +497,8 @@ def move_sources(c: str, links: bool = True) -> list[str]:
 
 
 # 守りの設定と試験。ここから動かすのは、消すのと同じ
-GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-project/test-locks/")
+GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-project/test-locks/", "script/gn/",
+           "docs/02-design/00-architecture/build-definition.")
 
 
 def taken(c: str, allowed: list[str]) -> list[str]:
@@ -513,6 +515,9 @@ def web_tests_hit(paths: list[str]) -> str | None:
 
 
 targets = written_paths(cmd) + tool_written(cmd)
+g, moving = None, []                       # 作り方の定義の読み手と、動かす元。定義の無い案件は None のまま、下の表で見る
+if agent in DEFINED and (targets or move_sources(cmd)) or lead_session(inp) and agent not in pol["agents"] and move_sources(cmd):
+    g, moving = definition(root(inp)), move_sources(cmd, links=False)
 # 反映の守りが読む値（project.yaml の run.deploy と origin/main の記録）は、守られる側が緩められないようにする
 changed = mode_file_write(cmd, root(inp)) or ("project.yaml への書き込み" if "project.yaml" in targets else None)
 if changed and (source := local_source(root(inp))):
@@ -539,6 +544,9 @@ if agent in deps["agents"]:
     changed = dependency_reason(cmd) or next((t for t in targets if match(t, deps["paths"])), None)
     if changed:
         deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
+if agent in deps["agents"] and agent in DEFINED and (own := g or definition(
+        root(inp), lambda: unknown_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)))) and (hit := own.dependency(commands(cmd))):
+    deny(f"{agent} は依存を変える命令（{hit}。作り方の定義の dependency_commands）を打たない。{deps['hint']}")
 if agent in pol["test_config"] and (bad := [t for t in targets + move_sources(cmd)
                                              if match(pathlib.PurePosixPath(t).name, pol["test_config"][agent])]):
     deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
@@ -558,19 +566,27 @@ if agent in pol["agents"] and (bad := [t for t in targets if t in test_locks().O
     deny(f"{agent} は契約のテスト全部に効くファイル（{', '.join(bad)}）を Bash でも書けない")
 if agent == "test-writer" and any(t.startswith(test_locks().HARNESS_TESTS) for t in targets):
     deny(f"{agent} は汎用版の道具のテスト（{test_locks().HARNESS_TESTS}）を Bash でも書けない")
-if agent == "test-writer" and targets:
+if (agent == "test-writer" or g and agent in DEFINED) and targets:
     try:
         held = test_locks().locked(root(inp))
     except ValueError as e:
-        deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
+        deny(f"テストの確定の一覧が読めないので、{agent} は書かない（{e}）")
     if hit := sorted(f for f in held if any(reaches(t, f) for t in targets + move_sources(cmd))):
         deny(f"テストの期待値は確定している。{', '.join(hit[:3])} を Bash でも変えられない（loop:blocked）")
-    if hit := [t for t in targets if any(test_locks().affects(t, f) for f in held)]:
+    if hit := [t for t in targets if any(test_locks().affects(t, f) or g and g.affects(t, f) for f in held)]:
         deny(f"{', '.join(hit)} は確定したテストに効く。下の階層の新しいディレクトリに置く")
 if agent in pol["agents"] and (bad := taken(cmd, list(pol["agents"][agent]) + TMP)):
     deny(f"{agent} は試験と守りの設定（{', '.join(bad)}）をほかへ動かせない（元の場所から消える）。写すときは cp を使う")
 if lead_session(inp) and agent not in pol["agents"] and (bad := taken(cmd, pol["lead"] + TMP)):
     deny(f"{LEAD_MARK} 試験と守りの設定（{', '.join(bad)}）をほかへ動かさない（元の場所から消える）")
+if g:                                      # 定義のある案件。書き先と動かす元の、今あるファイルの全部を分類で見る
+    if agent not in DEFINED and (bad := [f for f in g.files() if g.held(f) and any(reaches(s, f) for s in moving)]):
+        deny(f"{LEAD_MARK} 契約の試験と走り方のファイル（{', '.join(bad[:3])}）をほかへ動かさない（元の場所から消える）")
+    for t in [x for x in targets + moving if not match(x, TMP)] if agent in DEFINED else []:
+        if not g.may_all(agent, t, table, reaches):
+            bad = next((f for f in g.files() if reaches(t, f) and not g.may(agent, f, table)), t)
+            deny(shown([t]) if t.startswith(UNREADABLE) else place_reason(g, agent, bad, shown([t]) + (f"（{bad} に当たる）" if bad != t else "")))
+    raise SystemExit(0)
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + TMP

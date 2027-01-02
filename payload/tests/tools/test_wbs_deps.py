@@ -3,6 +3,7 @@
 先に終わっていないと始められない作業（受注の登録の実装は商品のマスタの実装の後、など）を、人が書いた after と、
 設計の CRUD・機能要件のデータの行から導いた先行で確かめる。直しは wbs.items だけ（並べ替えと、後ろへのずらし）。
 """
+import copy
 import datetime as dt
 
 import yaml
@@ -471,3 +472,21 @@ def test_W6_同じフェーズ_同じ業務に人の行と作った行があれ�
     assert any("作業範囲「マスタの管理」" in m for m in w6)   # 「マスタ」の頭に当たる
     assert not any("移行" in m for m in w6)                  # 作った行の無い業務は出さない
     assert not any("共通" in m for m in w6)                  # 「共通」は業務でないので比べない
+
+
+def test_W6_文のとおりに_after_で役割を分けた行は数えない():
+    """知らせの文は「after で役割を分ける」と言うので、そのとおりに書いたら消える。関係を書いていない行は残る。"""
+    human = '''    - {key: "h:受入", phase: "4", area: アプリ, scope: 受注, task: 受注の画面の確認, deliverable: 記録, start: 2027-07-05, end: 2027-10-29}
+    - {key: "impl:FN-034"'''
+    base = yaml.safe_load(TOOLS.replace('''    - {key: "impl:FN-034"''', human))
+    w6 = lambda plan: [m for _, code, m in D.check(plan) if code == "W6"]
+    assert len(w6(base)) == 1
+    after_tool = copy.deepcopy(base)   # 人の行を、道具の行の後にする
+    next(x for x in after_tool["wbs"]["items"] if x["key"] == "h:受入")["after"] = ["impl:FN-001"]
+    assert w6(after_tool) == []
+    before_tool = copy.deepcopy(base)   # 道具の行を、人の行の後にする
+    next(x for x in before_tool["wbs"]["items"] if x["key"] == "impl:FN-001")["after"].append("h:受入")
+    assert w6(before_tool) == []
+    other = copy.deepcopy(base)   # ほかの業務の行への after では消えない
+    next(x for x in other["wbs"]["items"] if x["key"] == "h:受入")["after"] = ["impl:FN-090"]
+    assert len(w6(other)) == 1

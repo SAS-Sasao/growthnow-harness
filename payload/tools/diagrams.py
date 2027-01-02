@@ -3409,7 +3409,10 @@ def fig_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
     ids = list(by)
     layer = RM.screen_layers(scs, edges)
     blocks = RM.flow_pages(ids, {i: RM.stype(by[i]) for i in ids}, edges, layer, max_rows=10 ** 6)
-    BW, BH, GX, GY = 170.0, 54.0, 64.0, 26.0
+    BW, GX, GY = 170.0, 64.0, 26.0
+    texts = {i: (norm(by[i].get("label")) or norm(by[i].get("name")) or i, "［" + (SCREEN_TYPE_MARK.get(RM.stype(by[i]), RM.stype(by[i])) or "種類 未定") + "］")
+             for i in ids}
+    BH = max([54.0, *(box_need(name, BW, size=11, sub=sub) for name, sub in texts.values())])   # 長い名前の箱が下の箱に重ならない高さ
     f = Fig("sflow", doc_id)
     f.text(0, 4, f"想定の画面の遷移図（画面 {len(scs)}・遷移 {len(edges)}）", size=14, weight=700)
     y, W, n_back = 28.0, 640.0, 0
@@ -3431,8 +3434,8 @@ def fig_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
         for i, (x, yy) in box.items():
             sc = by[i]
             ty = RM.stype(sc)
-            name = norm(sc.get("label")) or norm(sc.get("name")) or i
-            f.box(x, yy, BW, BH, name, sub="［" + (SCREEN_TYPE_MARK.get(ty, ty) or "種類 未定") + "］", size=11,
+            name, sub = texts[i]
+            f.box(x, yy, BW, BH, name, sub=sub, size=11,
                   fill=SYSF if ty in RM.HUB_TYPES else BG2, stroke=AC, tbd=screen_open(sc), href=f"#id-{i}", ref=i,
                   sw=1.6 if ty in RM.HUB_TYPES else 1.3)
         ncol = max(c for c, _ in grid.values()) + 1

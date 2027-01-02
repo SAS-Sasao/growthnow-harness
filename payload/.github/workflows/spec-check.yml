@@ -14,6 +14,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
         id: ready   # ここまでの用意が成功したら、後の検査は前が落ちても全部回す（落ちた段があれば job は赤のまま）
       - name: 追加開発の承認の欄を、承認の workflow のほかが変えていないか

@@ -20,7 +20,10 @@ SECRETS = [("csrf",), ("csrf", "token"), ("xsrf", "token"), ("refresh",), ("refr
            ("session", "id"), ("client", "secret"), ("totp",), ("recovery", "code"), ("verification", "code"), ("security", "code")]
 CONTACTS = [("mail",), ("email",), ("e", "mail"), ("mail", "address"), ("phone", "number"), ("mobile", "phone"), ("tel",), ("fax", "no"), ("postal", "code"), ("birth", "date"),
             ("home", "address"), ("account", "holder")]
-JAPANESE = ["ログイン ID", "ログインID", "ログインＩＤ", "ログイン名", "ユーザー ID", "ユーザID", "ユーザー名", "利用者 ID", "利用者ID", "メール", "メールアドレス", "Ｅメール", "電話", "電話番号",
+# 社員番号。人と結び付くので、数だけの番号でも伏せる（行は「何行目」でたどれる）
+STAFF = [(who, what) for who in ("employee", "staff", "emp") for what in ("no", "number", "code", "cd")]
+JAPANESE = ["社員番号", "社員コード", "従業員番号", "職員番号", "社員 ID", "スタッフコード",
+            "ログイン ID", "ログインID", "ログインＩＤ", "ログイン名", "ユーザー ID", "ユーザID", "ユーザー名", "利用者 ID", "利用者ID", "メール", "メールアドレス", "Ｅメール", "電話", "電話番号",
             "携帯電話", "住所", "氏名", "生年月日", "口座名義", "パスワード", "認証コード", "暗証番号"]
 
 
@@ -53,7 +56,7 @@ def _left(name: str) -> list[tuple]:
     return bad
 
 
-@pytest.mark.parametrize("words", LOGIN + SECRETS + CONTACTS, ids="_".join)
+@pytest.mark.parametrize("words", LOGIN + SECRETS + CONTACTS + STAFF + [("employee", "id"), ("staff", "id")], ids="_".join)
 def test_伏せる名前は_書き方と入れ物によらず伏せる(words):
     names = {p + n for n in spell(words) for p in ("",)} | {f"{p}_{'_'.join(words)}" for p in ("new", "customer", "x")}
     if len(words) == 1 and words[0] in ("refresh", "bearer"):   # ほかの語が付くと別の意味になる（refresh_interval）ので、その名前だけのとき
@@ -66,7 +69,7 @@ def test_日本語の名前も_書き方と入れ物によらず伏せる(name):
     assert _left(name) == []
 
 
-@pytest.mark.parametrize("words", [w for w in LOGIN + SECRETS if w != ("login", "user") and w != ("user", "account")], ids="_".join)
+@pytest.mark.parametrize("words", [w for w in LOGIN + SECRETS if w != ("login", "user") and w != ("user", "account")] + STAFF + [("employee", "id")], ids="_".join)
 def test_見つける側も_ログインの名前と秘密の名前で鳴る(words):
     """伏せる側の漏れに気づけるよう、見つける側だけで見る。"""
     quiet = [(n, kind) for n in sorted(spell(words)) for kind, x in holders(n, VALUE).items() if kind not in ("SQL の条件", "INSERT") and not EL.found(x)]
@@ -87,6 +90,7 @@ KEEP += [("shipping_address_id", 12), ("shipping_address_id", "A000012"), ("addr
 KEEP += [("user_id", UUID), ("userId", 1024), ("user_type", "社員"), ("user_status", "利用中"), ("last_login_at", "2028-02-15T09:00:00+09:00"), ("login_count", 3), ("login_result", "成功")]
 KEEP += [(n, "テスト品Ｘ") for n in ("product_name", "product_name_kana", "institution_name_kana", "item_name", "商品の名前", "商品名", "施設の名前", "部署の名前", "医療機関名", "倉庫の名前", "画面の名前")]
 KEEP += [("メール送信件数", 3), ("メール送信済み", True), ("メールの状態", "送信済み"), ("電話の件数", 2), ("住所の件数", 4), ("トークンの数", 120), ("ログイン日時", "2028-02-15 10:00:00"), ("利用者区分", "社員")]
+KEEP += [("employee_id", UUID), ("staffId", 1024), ("employee_count", 12), ("staff_type", "正社員"), ("approved_by", "E00001"), ("registered_by", "E00002"), ("承認者", "E00001")]
 KEEP += [("author", "SYS"), ("cancel_key", "K1"), ("institution_code", "H000000001"), ("request_id", "IT-01_P01_S02"), ("order_no", "J0000001"), ("refresh_interval", 30), ("approved_by", UUID),
          ("担当", "佐藤"), ("contact_no", "C00000001"), ("contact_status", "担当中"), ("refreshed", True), ("zip_file", "IF01_000001.csv")]
 
@@ -118,4 +122,19 @@ def test_伏せる列の数え方は_試しの案件の列でも_消し過ぎな
     seen = {"product_name_kana": "テストヒンエックス", "institution_name_kana": "テストビョウイン", "invoice_mail_required": True, "password_change_required": False, "employee_no": "E00001", "sales_rep_no": "E00002",
             "login_result": "成功", "postal_code": "000-0000", "client_address": "192.0.2.1", "login_id": VALUE, "login_id_input": VALUE, "account_holder": "ヤマダ"}
     gone = {k for k, v in EC.scrub(seen).items() if v == EC.MASK}
-    assert gone == {"postal_code", "client_address", "login_id", "login_id_input", "account_holder"}
+    assert gone == {"postal_code", "client_address", "login_id", "login_id_input", "account_holder", "employee_no"}
+
+
+@pytest.mark.parametrize("value", ["10234", 10234, "E00001", UUID])
+def test_社員番号は_値の形によらず伏せる(value):
+    assert EC.scrub({"employee_no": value, "社員番号": value}) == {"employee_no": EC.MASK, "社員番号": EC.MASK}
+
+
+def test_社員番号を指す列は_名前が違っても伏せ_承認者の列は残す(tmp_path):
+    root = TE.data_project(tmp_path)
+    (root / "specs/design/sales/entities/EN-091.yaml").write_text(yaml.safe_dump({"id": "EN-091", "name": "商談", "table": "deal", "attributes": [
+        {"name": "商談番号", "column": "deal_no", "pk": True}, {"name": "担当営業", "column": "sales_rep_no", "fk": "EN-001.employee_no"},
+        {"name": "承認者", "column": "approved_by", "fk": "EN-004.user_id"}]}, allow_unicode=True), encoding="utf-8")
+    row = {"deal_no": "D0001", "sales_rep_no": "E00002", "approved_by": "E00001"}
+    got = EC.scrub_table({"table": "deal", "before": [], "after": [row]}, EC.entities(root)["deal"]["personal"])["after"][0]
+    assert got == row | {"sales_rep_no": EC.MASK}

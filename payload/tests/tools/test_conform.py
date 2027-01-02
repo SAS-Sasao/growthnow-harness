@@ -13,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import types
 
 import pytest
 import source_yaml as yaml
@@ -277,7 +278,46 @@ def test_件の中で落ちた時と_確かめが0個の件は_未確認(monkeyp
     for rows, want in (([], "未確認"), ([ok], "未確認"), ([off], "未確認"), ([first], "使える"), ([first, off], "使える"), ([first, odd], "条件つき"), ([first, odd, bad], "使えない"),
                        ([{**odd, "id": "K01"}, ok], "未確認"), ([{**off, "id": "K01"}, ok], "未確認")):
         assert conform.state_of(rows) == want, rows
+    for case, cut in ((empty, True), (broken, True), (step([]), False), (step(find), False)):
+        assert conform.judge(Box(), case)[3] is cut, case
+    assert conform.state_of([first, {**odd, "cut": True}]) == "未確認" and conform.state_of([first, {**odd, "cut": True}, bad]) == "使えない"
     assert conform.state_of([first], whole=False) == "未確認" and conform.state_of([first, bad], whole=False) == "使えない"
+
+
+@pytest.mark.parametrize("how", ["時間切れ", "途中で落ちる"])
+def test_1つ目の件だけが通り_残りを走りきれなければ_条件つきと言わない(monkeypatch, capsys, how):
+    """走らせた分に違いが無くても、走っていない確かめが残る。CI が緑になると、誰も気づかない。"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from stacks import conform
+
+    class Box:
+        ready: list = []
+
+        def __init__(self, *a):
+            pass
+
+        def fresh(self):
+            pass
+
+        def close(self):
+            pass
+
+    def good(b):
+        yield conform.Step("x", [])
+
+    def falls(b):
+        raise RuntimeError("git が使えない")
+        yield
+
+    now = iter([0, *([1, 1, 1] if how == "時間切れ" else [1] * 999), *[99] * 999])                      # 始まり・1 つ目の件の前と、始めと終わり
+    monkeypatch.setattr(conform, "time", types.SimpleNamespace(monotonic=lambda: next(now)))
+    monkeypatch.setattr(conform, "Box", Box)
+    monkeypatch.setattr(conform, "CASES", {k: good if k == "K01" or how == "時間切れ" else falls for k in conform.CASES})
+    part = types.SimpleNamespace(parts={"api": types.SimpleNamespace(data={"stack": ["TS-01"]})})
+    res = conform.trial(ROOT, part, "api", [], [], 50)
+    got = {r["id"]: r["state"] for r in res["cases"]}
+    assert of(got, "期待どおり") == {"K01"} and of(got, "未確認") == set(HERE) - UNSEEN - {"K01"} and res["state"] == "未確認"
+    assert conform.rows_of({"api": res}) == {}
 
 
 # ---------------------------------------------------------------- 正しい案件
@@ -312,6 +352,14 @@ def test_起動する部品の例が足りなければ_その件だけが未確�
     code, res, said = run(project(tmp_path / "p", *parts), "api", "--only", "K11,K91,K93")
     assert states(res) == {"K11": "期待どおり", "K91": "未確認", "K93": "未確認"}, said
     assert all(says in r["why"] for r in res["parts"]["api"]["cases"] if r["id"] in STARTS), said
+
+
+def test_ほかの部品に例が無ければ_部品2つの件は_当たらないでなく未確認(tmp_path):
+    """当たらない件は結果に響かないので、確かめていない事が「使える」に隠れる。"""
+    data, files = toy("batch")
+    root = project(tmp_path / "p", toy("api"), (data, {k: v for k, v in files.items() if "/conform/" not in k}))
+    code, res, said = run(root, "api", "--only", ",".join(sorted(TWO)))
+    assert states(res) == dict.fromkeys(TWO, "未確認") and all("batch" in r["why"] for r in res["parts"]["api"]["cases"]), said
 
 
 def test_骨組みを使わない部品は_シナリオの赤を見られないので_未確認と言う(tmp_path):

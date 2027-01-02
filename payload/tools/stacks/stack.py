@@ -43,7 +43,7 @@ UNITS = "specs/unit"
 SYNC = ".harness/lock.yaml"
 CODES = {"S1": "JSON が原本と合わない", "S2": "定義の欄の誤り", "S3": "分類に当たらない", "S4": "置き場所が分からない", "S5": "2 つに当たる・確定の対象の場所が実装",
          "S6": "契約の試験でない所に契約の試験の番号", "S7": "1 つの実体に 2 つの名前", "S8": "UT の部品が決まらない・確定の一覧と合わない", "S9": "実装に汎用版の内部の語"}
-ENTRIES = ("setup", "build", "test", "lint", "start", "db_reset")
+ENTRIES = ("setup", "build", "test", "lint", "start", "db_reset", "seed")
 FORMATS = ("junit-xml",)                                      # results に書ける結果の形
 SYNCED = ("templates", "tests/tools", "tools")                # 同期の記録に無いファイルを置けない場所（.claude と .github は案件も足す）
 CLOSED = tuple(p for p in D.HARNESS_PLACES if p not in ("db", "docker", "tests/steps"))     # 部品の根にできない場所
@@ -87,6 +87,7 @@ FIELDS = {
     "entry.lint": Field(str, REASON, "CI", "点検の道具を走らせる"),
     "entry.start": Field(str, REASON, "シナリオの試験", "部品を起こす。常駐する物は前に出たまま動き、止める合図で終わる。終わる物は処理をして終わる"),
     "entry.db_reset": Field(str, REASON, "CI・シナリオの試験", "DB を、表と決まった初期の値だけがある状態に戻す。`env.services` が無ければ要らない"),
+    "entry.seed": Field(str, "任意", "画面の試験", "見本データを入れる。部品が全部起きた後に呼ばれる。無ければ、見本データは空のままと知らせる"),
     "results": Field(dict, REASON, "CI・赤の確かめ", "試験の結果の形。`entry.test` が無ければ要らない"),
     "results.unit": Field(str, "組の中", "CI・赤の確かめ", f"{'・'.join(FORMATS)} のどれか"),
     "red": Field(dict, REASON, "赤の確かめ・順の確かめ", "実装の前の赤の見分け方。`entry.test` が無ければ要らない"),
@@ -229,6 +230,7 @@ class _Form:
         for c in parts:
             self.component(c, f"components.{c.get('id')}")
         self.ports(parts)
+        self.seeds(parts)
         if self.typed("outside", d.get("outside"), "outside"):
             for o in d.get("outside") or []:
                 self.reasoned("outside", o)
@@ -393,6 +395,14 @@ class _Form:
         for k, low, high in (("expect", 100, 599), ("exit", 0, 255)):
             if k in alive and not low <= alive[k] <= high:
                 self.bad(f"{at}.alive.{k}", f"{low} から {high} で書く")
+
+    def seeds(self, parts: list[dict]) -> None:
+        """見本データは、道具が起こした DB にだけ入れる。"""
+        entry, env = ([x if isinstance(x := c.get(k), dict) else {} for c in parts] for k in ("entry", "env"))
+        if not any(e.get("services") for e in env):
+            for c, e in zip(parts, entry, strict=True):
+                if e.get("seed"):
+                    self.bad(f"components.{c.get('id')}.entry.seed", "道具が起こす DB（env.services）が無い案件には書けない。手元の設定が指す、開発用や外の DB に入る")
 
     def ports(self, parts: list[dict]) -> None:
         """部品を一緒に起こすので、番号（ポート）は重ねられない。"""

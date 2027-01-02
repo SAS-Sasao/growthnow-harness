@@ -177,6 +177,16 @@ def lead_config(inp: dict):
     return lead_authority, lead_authority.load(root(inp))
 
 
+def nobody(inp: dict) -> bool:
+    """聞いても答える人がいない実行か（判定は tools/lead_authority.py の 1 か所）。読めなければ、いないと見る。"""
+    try:
+        sys.path.insert(0, str(HOOKS.parent.parent / "tools"))
+        import lead_authority
+        return lead_authority.nobody(root(inp))
+    except Exception:
+        return True
+
+
 def who(inp: dict) -> str:
     """どの担当で起きたか。メインのセッションは空。ループ（Actions）のメインは loop-main。案件リードのメインは lead。"""
     a = inp.get("agent_type") or ""

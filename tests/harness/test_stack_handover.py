@@ -9,6 +9,9 @@ import fnmatch
 import json
 import pathlib
 import re
+import shutil
+import subprocess
+import sys
 import subprocess
 import sys
 
@@ -211,4 +214,38 @@ def test_名前の標準は_PostgreSQL_のほかの_DB_での直し方を言う(
     assert len(re.findall(r"https://\S+", note)) >= 2
     for path in (RULE, CLAUDE / "agents/data-architect.md", CLAUDE / "skills/env-setup/SKILL.md"):
         assert "reserved_words" in read(path), path.name
+
+
+def test_DB_の値に直した案件でも_配る試験は通る(tmp_path):
+    """手引きどおりに data.yaml を直すと、標準の値を決め打ちした試験が案件の CI で落ち、どの道でも進めなくなる。"""
+    root = tmp_path / "case"
+    shutil.copytree(ROOT / "payload", root, ignore=shutil.ignore_patterns(".venv", "node_modules", "out", "__pycache__"), symlinks=True)
+    at = root / "templates/standards/data.yaml"
+    text, n = re.subn(r"reserved_words: \[[^\]]*\]", "reserved_words: [access, comment, number, rowid]", at.read_text(encoding="utf-8"))
+    text, m = re.subn(r"max_bytes: \d+", "max_bytes: 128", text)
+    assert (n, m) == (1, 1)
+    at.write_text(text, encoding="utf-8")
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/tools/test_data_std.py", "-k", "D11 or 標準"], cwd=root, capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-500:]
+
+
+def test_共有の部品にも_設計の段で_UT_を書くと決まっている():
+    """番号の無い試験は確定できない。仕様は凍結済みなので、実装の段では番号を作れない。"""
+    writer = section(read(CLAUDE / "agents/test-designer.md"), "## 書き方", "\n## ")
+    line = next(ln for ln in writer.splitlines() if "共有の部品" in ln)
+    for word in ("screens", "PA-", "component"):
+        assert word in line, word
+    assert POINTER in read(CLAUDE / "agents/test-designer.md")
+    rule = section(read(RULE), "### 共有の画面の部品", "\n#")
+    assert "test-designer" in rule and "UT" in rule
+    loop = section(read(CLAUDE / "skills/build-loop/SKILL.md"), "**画面のある案件の最初の feature は共通部品**", "\n\n")
+    assert "UT" in loop and "lock --feature shared-parts" in loop
+
+
+def test_後の機能で増えた表の作成の文は_ループの前の環境の_PR_に入る():
+    step = section(read(CLAUDE / "skills/build-loop/SKILL.md"), "## 2. 環境", "\n**依存を足すとき**")
+    assert "own_ddl" in step and "env-engineer" in step
+    for path in (RULE, GUIDE):
+        assert re.search(r"(?m)^.*後の機能で.*環境の PR.*$", read(path)), path.name
+    assert "後の機能で" in read(CLAUDE / "skills/env-setup/SKILL.md")
 

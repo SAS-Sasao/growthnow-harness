@@ -46,7 +46,7 @@ model: opus
 | `script/gn/<部品>/db_reset` | DB を、表と決まった初期の値だけがある状態に戻す |
 | `script/gn/<部品>/` の残りの入口（`build`・`test`・`lint`・`start` のうち、定義の `entry` にある物） | 定義の `absent` に理由のある物は作らない。アプリがまだ無い段では、無い物を黙って合格にせず、0 以外で終わる形にする |
 | `env.services` のファイル（`docker/services.compose.yaml` など） | 試験の間だけ起こす DB。開発用の `compose.yaml` とは分ける |
-| 表の作成の文（定義の `own_ddl` が指す所。PostgreSQL のほかの DB） | 設計のエンティティのとおりの表・列・型・制約と、表の名前・長さ。`db_reset` がこれを流す。機械は設計と照らさないので、突き合わせた表を PR に書く |
+| 表の作成の文（定義の `own_ddl` が指す所。PostgreSQL のほかの DB） | 設計のエンティティのとおりの表・列・型・制約と、表の名前・長さ。`db_reset` がこれを流す。機械は設計と照らさないので、突き合わせた表を PR に書く。後の機能で表が増えたときも、その機能の実装の前に、この Skill で足す |
 
 定義そのもの・残りの入口（`build`・`test`・`lint`・`start`）の約束は、定義の `entry` と `absent` に書いてある物だけを満たす。定義が足りない・技術スタックと合わないときは、直さずに `system-architect` へ返す。`script/gn/` は人の承認が要る場所なので、実装とは別の PR にする。起動に答えるだけの骨組みも実装なので、ここには入れない（`/build-loop` の初めに `implementer` が置く）。書き終えたら `uv run python tools/stacks/stack.py check` の誤りが 0 件であることを見る。PR の本文には、承認の表（`.claude/rules/build-definition.md`「人の承認」）のうち、この PR で見てほしい行を写す。表の作成の文か DB のファイルが `/db/`・`/docker/` の外にあれば、`.github/CODEOWNERS` に足す行を書いて人に頼む。適合の試しは、道具が入るまで飛ばし、「していない」と書く。
 

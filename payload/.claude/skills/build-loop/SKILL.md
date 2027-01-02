@@ -61,7 +61,7 @@ model: opus
 
 ## 2. 環境（最初の 1 回）
 
-確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）に同梱の組み合わせと違う部品があるのに作り方の定義が無ければ、ここで止めて設計チームに返す。環境（`compose.yaml`・`Dockerfile`、定義のある部品では入口）が無い、または技術スタックが変わったときは、先に `env-engineer` を呼ぶ（Skill `env-setup`）。定義のある部品では、環境の PR を出した所で止め、人の承認を待つ（`loop:blocked`。PR の番号を書く）。定義か入口の PR がもうあって main に入っていないときも、ここで待つ。`docker compose up -d` と疎通の確認が通るまで実装に進まない。
+確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）に同梱の組み合わせと違う部品があるのに作り方の定義が無ければ、ここで止めて設計チームに返す。環境（`compose.yaml`・`Dockerfile`、定義のある部品では入口）が無い、または技術スタックが変わったときは、先に `env-engineer` を呼ぶ（Skill `env-setup`）。定義のある部品では、環境の PR を出した所で止め、人の承認を待つ（`loop:blocked`。PR の番号を書く）。定義か入口の PR がもうあって main に入っていないときも、ここで待つ。定義に `own_ddl` があれば、範囲の機能が使う表（`crud.yaml` とエンティティの `table`）の作成の文が main にそろっているかを見る。足りなければ始めず、同じように `env-engineer` を呼び、環境の PR の承認を待つ。`docker compose up -d` と疎通の確認が通るまで実装に進まない。
 
 **依存を足すとき**: 依存の定義と lock を書けるのは `env-engineer` だけ。`implementer`・`test-writer` がライブラリを要ると返したら、確定した技術スタックにあるもの（とその部品）は `env-engineer` に版を固定して足させ、確かめてから元の担当に戻す。技術スタックに無いものは 4 節の「確定していない技術」として止める。
 
@@ -92,7 +92,7 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 
 ## 3. 1 周
 
-**画面のある案件の最初の feature は共通部品**。共有の部品の置き場所（同梱の組み合わせでは `src/web/shared/`、定義のある部品では `screens.shared`）が無い、または `docs/02-design/02-screens/ui-parts.yaml` が前の版から変わっていたら（`git diff <前の spec/vN> -- docs/02-design/02-screens/ui-parts.yaml`）、業務の feature の前に、部品・書式・共通メッセージの表と部品の見本の画面（全部の状態: 0 件・上限・読み込み中・エラー・確認の窓）を作る周を回す（定義で `screens` を `absent` にした部品〔既存の画面を使う〕では、この周を回さない）。見本の画面は `visual-check` で 3 つの幅とライト・ダークを撮る。業務の feature の周は、この共有の部品だけで画面を組む（足りない部品は共有に足してから使う）。直した部品を使う画面は `uv run python tools/common_scan.py uses <ID>` で出し、その画面のテストも回す。
+**画面のある案件の最初の feature は共通部品**。共有の部品の置き場所（同梱の組み合わせでは `src/web/shared/`、定義のある部品では `screens.shared`）が無い、または `docs/02-design/02-screens/ui-parts.yaml` が前の版から変わっていたら（`git diff <前の spec/vN> -- docs/02-design/02-screens/ui-parts.yaml`）、業務の feature の前に、部品・書式・共通メッセージの表と部品の見本の画面（全部の状態: 0 件・上限・読み込み中・エラー・確認の窓）を作る周を回す（定義で `screens` を `absent` にした部品〔既存の画面を使う〕では、この周を回さない）。画面を自分で定義した部品では、単体テスト仕様の共有の部品の UT（出どころが `PA-NN`・`MSG-CNN`）で、骨組み・赤・確定・緑を回す。確定は `test_lock.py lock --feature shared-parts`（一覧の名前は英数字にする。日本語だと順の検査が一覧を見つけられない）。その UT が 1 件も無ければ、始めずに設計に返す。見本の画面は `visual-check` で 3 つの幅とライト・ダークを撮る。業務の feature の周は、この共有の部品だけで画面を組む（足りない部品は共有に足してから使う）。直した部品を使う画面は `uv run python tools/common_scan.py uses <ID>` で出し、その画面のテストも回す。
 
 | # | 段 | 呼ぶ担当 | 終わりの条件 |
 |---|---|---|---|

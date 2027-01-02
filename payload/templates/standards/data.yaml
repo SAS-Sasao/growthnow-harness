@@ -83,6 +83,7 @@ naming:
     name_words: {区分: type, 種別: kind, 分類: category, 記録: log}
     replaceable_words: [type, kind, category, class, classification, division, log, record, run]   # name_words の語に置き換える語
     # PostgreSQL のほかの DB では、下の 2 つ（max_bytes・reserved_words）を、テーブルの名前を決める前に、その DB の値に直す。
+    #   このファイルは汎用版の同期で毎回ぶつかるので、直した 2 つは案件の値を残す。
     #   reserved_words は英小文字で書く。長さの数え方（バイトか文字か）も DB で違う。版ごとに変わるので、使う版の公式の頁で確かめる（2027-01-02 に見た頁）
     #   Oracle 19c: 予約語 https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Oracle-SQL-Reserved-Words.html
     #     長さ 128 バイト（COMPATIBLE が 12.2 より低ければ 30 バイト） https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Database-Object-Names-and-Qualifiers.html

@@ -106,6 +106,23 @@ def test_CD_UT_137_層の順は_1_つに決まるときだけ返す():
             assert coding_check.layer_order(mods)[0] == ([names[i] for i in fit[0]] if len(fit) == 1 else None), edges
 
 
+def test_CD_UT_217_2_つの層の上下は_設計に合う並びの全部で同じときだけ決める():
+    """3 つと 4 つの層で、依存の有り無しを総当たりする。並びのある設計では、どの並びでも外側に来る層だけが「外側」。輪のある設計では、互いに外側になる。"""
+    import itertools
+    import coding_check
+    for n in (3, 4):
+        pairs = list(itertools.permutations(range(n), 2))
+        orders = list(itertools.permutations(range(n)))
+        for bits in range(2 ** len(pairs)):
+            edges = [p for k, p in enumerate(pairs) if bits >> k & 1]
+            up = coding_check.above([{"id": f"MD-0{i}", "name": f"m{i}", "layer": f"L{i}", "depends_on": [f"MD-0{b}" for a, b in edges if a == i]} for i in range(n)])
+            fit = [o for o in orders if all(o.index(a) < o.index(b) for a, b in edges)]
+            ring = any(f"L{a}" in up[f"L{b}"] and f"L{b}" in up[f"L{a}"] for a, b in pairs)
+            assert ring == (not fit), edges
+            if fit:
+                assert all((f"L{a}" in up[f"L{b}"]) == all(o.index(a) < o.index(b) for o in fit) for a, b in pairs), edges
+
+
 BROKEN = {"ruff==": '[{"filename": "a', "import-linter==": "Contracts: 1 ke", "@biomejs/biome@": '{"summary":{"changed":0'}      # 途中で切れた出力
 NAMES = {"ruff==": "Ruff", "import-linter==": "import-linter", "@biomejs/biome@": "Biome"}
 

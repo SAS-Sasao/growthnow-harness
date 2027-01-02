@@ -579,6 +579,7 @@ def test_操作マニュアルの絵のことでは_凍結を止めず_名前つ
     assert [m for _, c, m in found(root) if c == code and "UM-01" in m or c == code and R(1) in m]
 
 
+@pytest.mark.listing
 def test_写しの検査は_どれも低で_誤りを出さない(tmp_path):
     table = CL.load_table(ROOT)["levels"]
     assert {table[f"OM{n}"]["level"] for n in range(9, 15)} == {"低"}

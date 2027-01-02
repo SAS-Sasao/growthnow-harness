@@ -166,6 +166,7 @@ ops:
         - tools/*
         - .github/*
         - docs/00-project/check-waivers.yaml
+        - docs/00-project/test-unlocks.yaml       # 確定した試験を外す承認。リードは申し出るだけ（tools/lock_release.py ask）
         - docs/00-project/lead-policy.yaml
       bash:
         - '--dangerously-skip-permissions'
@@ -221,6 +222,7 @@ merge_always_wait_paths:
   - docs/CODEOWNERS
   - docs/00-project/lead-policy.yaml
   - docs/00-project/check-waivers.yaml
+  - docs/00-project/test-unlocks.yaml   # main に入ると、確定した試験を外す承認として効く
   - docs/00-project/changes.yaml        # 追加開発の費用・日程・承認の記録
   - docs/00-project/changes/*           # 変更の中身
   - docs/00-project/decisions.yaml      # 決定の記録は人が読んでから main に入る

@@ -552,32 +552,32 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="何を確かめるか">確定の前に、テストが正しく落ちるか</td>
-<td data-label="道具・担当"><code class="nw">red_check.py</code></td>
+<td data-label="道具・担当"><div class="cw"><code class="nw">red_check.py</code></div></td>
 <td data-label="通る条件"><div class="cw">テストの誤り・未確認・前から通るテストが 0 件</div></td>
 </tr>
 <tr>
 <td data-label="何を確かめるか">テストを飛ばしていないか</td>
-<td data-label="道具・担当"><code class="nw">spec_check.py --build</code>（U4・U6）</td>
+<td data-label="道具・担当"><div class="cw"><code class="nw">spec_check.py --build</code>（U4・U6）</div></td>
 <td data-label="通る条件"><div class="cw">飛ばし・除外・一覧に無いテストが 0 件</div></td>
 </tr>
 <tr>
 <td data-label="何を確かめるか">順番を守ったか</td>
-<td data-label="道具・担当"><code class="nw">loop_check.py</code>（PR の CI）</td>
+<td data-label="道具・担当"><div class="cw"><code class="nw">loop_check.py</code>（PR の CI）</div></td>
 <td data-label="通る条件"><div class="cw">赤の記録があり、テストと実装が別の commit にある</div></td>
 </tr>
 <tr>
 <td data-label="何を確かめるか">確定したテストを変えていないか</td>
-<td data-label="道具・担当">PR の CI</td>
-<td data-label="通る条件"><div class="cw">一覧に載ったファイルが、前と同じ</div></td>
+<td data-label="道具・担当"><div class="cw">PR の CI（<code class="nw">test_lock.py check --base</code> と <code class="nw">loop_check.py</code> の DL9）</div></td>
+<td data-label="通る条件"><div class="cw">一覧に載ったファイルが、前と同じ。違う分は、<code class="nw">main</code> に入った人の承認がある</div></td>
 </tr>
 <tr>
 <td data-label="何を確かめるか">できばえ</td>
-<td data-label="道具・担当">レビューの担当 3 人</td>
+<td data-label="道具・担当"><div class="cw">レビューの担当 3 人</div></td>
 <td data-label="通る条件"><div class="cw">それぞれ 0.85 以上</div></td>
 </tr>
 <tr>
 <td data-label="何を確かめるか">外へ出してよいか</td>
-<td data-label="道具・担当"><code class="nw">deploy_gate.py</code></td>
+<td data-label="道具・担当"><div class="cw"><code class="nw">deploy_gate.py</code></div></td>
 <td data-label="通る条件"><div class="cw">環境の記録が「反映済」で、値がそろっている</div></td>
 </tr>
 </tbody>
@@ -585,7 +585,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <details class="note">
 <summary>補足: テストの確定と、直し方</summary>
-<p>リードが、feature ごとの一覧を <code class="nw">docs/00-project/test-locks/</code> に残す。<code class="nw">tests/</code> の下のデータと補助のファイルも載る。載ったファイルは、担当が書き換えられない。</p>
+<p>確定したテストを外せるのは人だけで、AI は理由を書いて申し出るだけである。</p>
+<p>リードが、feature ごとの一覧を <code class="nw">docs/00-project/test-locks/</code> に残す。載るのは、その feature のテストだけである（フォルダの名前か、UT の番号の受け持ちで決める）。<code class="nw">tests/</code> の下のデータと補助のファイルも載る。載ったファイルは、担当が書き換えられない。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -596,12 +597,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>仕様が改訂され、新しい版で凍結した</td>
-<td><div class="cw">リードが一覧を外し、テストを直して、確定し直す</div></td>
+<td><div class="cw">仕様が改訂され、新しい版で凍結した</div></td>
+<td><div class="cw">リードが一覧を解き、テストを直して、確定し直す</div></td>
 </tr>
 <tr>
-<td>期待値が誤っていた</td>
-<td><div class="cw">人が一覧を消して、テストを直す。PR の CI は落ちるので、人が差分を確かめてマージする</div></td>
+<td><div class="cw">期待値が誤っていた・早く確定しすぎた・別の feature の一覧に載っていた</div></td>
+<td><div class="cw">AI が理由を書いて申し出る。人が<a href="./runbook.html#s-確定したテストを外す承認を書く">承認の記録</a>を書いて <code class="nw">main</code> に入れると、その分だけ外れる</div></td>
 </tr>
 </tbody>
 </table>

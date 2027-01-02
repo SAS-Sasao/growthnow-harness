@@ -999,8 +999,8 @@ def _frozen_before_levels(root: pathlib.Path) -> str | None:
     name = (tag.stdout.split() or [None])[0] if tag.returncode == 0 else None
     if not name:
         return None
-    tree = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", name, "docs/02-design"], capture_output=True, text=True)
-    files = {pathlib.PurePosixPath(x).name for x in tree.stdout.split()}
+    tree = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", "--name-only", name, "docs/02-design"], capture_output=True, text=True)
+    files = {pathlib.PurePosixPath(x).name for x in tree.stdout.split("\0")}
     return None if files & {SOURCE["外部結合"], SOURCE["総合"]} else name
 
 

@@ -364,6 +364,24 @@ def test_まだ試験が無い部品は_まだ無いと言って通し_1件で�
     assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == ["R3"]
 
 
+@pytest.mark.parametrize("raw, code", [({"r.xml": "<testsuite/>"}, "R3"), ({}, "R1")], ids=["0 件", "ファイルなし"])
+def test_細部の試験があるのに_0件で終わる入口を_まだ無いと言って通さない(tmp_path, raw, code):
+    from stacks import guards, results
+    root = project(tmp_path, {"apps/api/f1/a.zz": "r=1\n", "apps/api/f1/a_detail.zz": zz("丸め r 1"), "script/gn/api/test": "x"})
+    put(root, {"script/gn/api/test": writer({"raw": raw, "code": 0})})
+    assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == [code]
+    put(root, {"apps/api/f1/a_detail.zz": None})                  # 実装だけなら、走る試験が無いのは正しい
+    found, told = results.check(root, guards.load(root), "api")
+    assert found == [] and "まだ無い" in told[0]
+
+
+@pytest.mark.parametrize("count, ok", [(1, True), (3, False)])
+def test_組の失敗の数より_落ちた行が少なければ_赤を確かめたと言わない(tmp_path, count, ok):
+    root = project(tmp_path, {"apps/api/f2/b_spec.zz": zz("UT-003 c 3")})
+    put(root, {"script/gn/api/test": writer({"raw": {"r.xml": f"<testsuite failures='{count}'><testcase name='UT-003 c'>{MARK}</testcase></testsuite>"}, "code": 1})})
+    assert RC.check(root, ["apps/api/f2"])["ok"] is ok
+
+
 def test_uts_の無い前の形の一覧も_確定したファイルの番号で照らす(tmp_path):
     from stacks import guards, results
     root = project(tmp_path, SPECS)

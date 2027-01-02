@@ -20,6 +20,7 @@ planned:
 rules:
   - {docs: [DOC-P06], create: 作成する}                     # 移行手順書は、種別にもデータ移行の有無にも関わらず作る
   - {docs: [DOC-P21], create: 作成しない, wait: true, reason: 作るかをまだ決めていない}   # 計画の見直し（tools/plan_review.py）
+  - {docs: [DOC-B10], create: 作成しない, wait: true, reason: 作るかをまだ決めていない}   # プログラム一覧（tools/program_book.py。分け方 program-map.yaml を書いた案件が作ると決める）
   - {docs: [DOC-P04], pages: 出さない}                      # 提案書は提出の前に外に見せない
   - {when: {data_migration: 無}, docs: [DOC-D04, DOC-D10, DOC-D27, DOC-P07], create: 作成しない, reason: データ移行が無い}
   - {when: {data_migration: 無}, activities: [データの照合, 移行リハーサル], create: 作成しない, reason: データ移行が無い}

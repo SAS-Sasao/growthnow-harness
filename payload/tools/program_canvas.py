@@ -17,7 +17,7 @@ import line_breaks as LB
 ZOOM = 3                                                # 描くときの細かさ
 SAVED = 2                                               # 絵の細かさ（表に置く大きさの 2 倍）
 INK, INDIGO, LIGHT, RULE, GRAY, NG = (doc_style.hex(x) for x in ("ink", "indigo", "indigo_light", "line", "gray", "ng"))
-PALE, EDGE = "#F7F9FB", "#D3DAE0"                       # 段の地と枠
+PALE, EDGE = "#F7F9FB", doc_style.hex("line_soft")      # 段の地と枠
 NOT_FIRST = "）)」、。・ー〜"                            # 行の頭に置かない字
 
 

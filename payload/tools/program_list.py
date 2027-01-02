@@ -9,7 +9,7 @@
 人が書くのは分け方（docs/02-design/05-modules/program-map.yaml。ひな形は templates/program-map.yaml）だけ。無い案件は、check が「見ていない」と知らせる。
 一覧は 1 行 1 ファイルなので、別のファイルを直した枝どうしでは取り合わない。合計は一覧に書かず、size がそのつど数える。
 Excel は一覧より古くなる。check は古いことを知らせ、--book を付けたときだけ止める（納める前に使う）。
-終わりの値: 0 = ずれ無し / 1 = ずれか、測れない所がある / 2 = --base と比べられず、確かめていない所がある。
+終わりの値: 0 = ずれ無し / 1 = ずれか、測れない所がある / 2 = 確かめていない所がある（どこにも数えていないソースがある・--base と比べられない）。
 """
 from __future__ import annotations
 
@@ -24,14 +24,26 @@ import sys
 import tempfile
 
 import customer_words
+import deliverable_paths
 import program_scan as S
+import source_yaml as yaml
 
 TABLE = "docs/00-project/program-list.tsv"
-BOOK = "deliverables/50-実装/プログラム一覧/プログラム一覧.xlsx"
+DOC = "DOC-B10"                                  # 文書の目録の番号。本の置き場所と名前は、ほかの成果物と同じく目録から決まる
 HEAD = ("区分", "パス", "業務機能", "モジュール", "種類", "規模に数える", "実コード", "全部の行", *S.TEST_KINDS)
 UNKNOWN = "数えられない"
-SIZE = ("業務機能", "名前", "本数", "実コード", "キロライン", "数えられない本数", *S.TEST_KINDS)
+SIZES = "_規模.tsv"                              # 本の隣に置く集計の名前の終わり
+SIZE = ("業務機能", "名前", "本数", "実コード", "キロライン", "うち数えられない本数", *S.TEST_KINDS)
+INWARD = (".github/", ".devcontainer/")           # 開発の仕組みのファイル。本には載せない
 SHOWN = 30                                       # 1 度に出すずれの行
+
+
+def _book() -> str:
+    got = yaml.safe_load((pathlib.Path(__file__).resolve().parent.parent / "docs/documents.yaml").read_text(encoding="utf-8"))
+    return "deliverables/" + deliverable_paths.doc_file(next(d for d in got["documents"] if d["id"] == DOC), "xlsx")
+
+
+BOOK = _book()
 
 
 def table(m: dict) -> str:
@@ -92,7 +104,7 @@ def added(root: pathlib.Path, base: str) -> set[str] | None:
             index = pathlib.Path(tmp, "index")
             shutil.copyfile(pathlib.Path(root, git("rev-parse", "--git-path", "index").strip()), index)
             git("add", "-A", GIT_INDEX_FILE=str(index))
-            return set(git("diff", "--cached", "--name-only", "--diff-filter=A", "-M", "-z", fork, GIT_INDEX_FILE=str(index)).split("\0")) - {""}
+            return set(git("diff", "--cached", "--name-only", "--relative", "--diff-filter=A", "-M", "-z", fork, GIT_INDEX_FILE=str(index)).split("\0")) - {""}
     except (LookupError, OSError):
         return None
 
@@ -108,10 +120,21 @@ def _plain(x):
 
 def digest(m: dict) -> str:
     """本に出る中身の指紋。一覧に無い説明・呼び合い・設計の名前・分け方も入れる。日付とソースの控えは入れない（中身が同じなら古くない）。"""
-    d, keys = m["design"], ("areas", "modules", "rows", "skipped", "tests", "edges", "missing_modules")
+    d, keys = m["design"], ("areas", "modules", "rows", "sources", "unknown_tests", "tests", "edges", "missing_modules")
     refs = sorted({x for r in m["rows"] for x in r["ids"]} | {*m["missing_modules"]})
     shown = [table(m), {k: m[k] for k in keys}, m["plan"].data, {x: d.name(x) for x in refs}, d.table_names]
     return hashlib.sha256(json.dumps(_plain(shown), ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def whole(m: dict) -> str:
+    """合計の式: 全部のソース ＝ 5 つの和。"""
+    n = {k: len(v) for k, v in m["sources"].items()}
+    return f"全部のソース {sum(n.values()):,} 本 ＝ " + " ＋ ".join(f"{k} {v:,}" for k, v in n.items())
+
+
+def outward(m: dict) -> list[dict]:
+    """客先に渡す本に載せる行。開発の仕組みのファイルは、文字の一覧にだけ載せる。"""
+    return [r for r in m["rows"] if r["counted"] or not r["path"].startswith(INWARD)]
 
 
 def check(root: pathlib.Path, base: str | None, book: bool) -> int:
@@ -146,12 +169,18 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     notes += [f"{r['path']}: {UNKNOWN}（{r['why']}）" for r in unknown]
     notes += [f"{r['path']}: 行き先の分からない相手 {'・'.join(r['unresolved'])}" for r in m["rows"] if r["unresolved"]]
     notes += [f"{p}: 試験の数に入っていない（{w}）" for p, w in m["unread_tests"]]
+    notes += [f"{p}: 数えられない試験 {len(n)} 本（{'・'.join(map(str, n[:9]))}{' ほか' if len(n) > 9 else ''} 行目。題を文字で書くと数えられる）" for p, n in m["unknown_tests"].items()]
+    tests = S.tests_by_area(m)
+    notes += [f"{a['name']}（{a['id']}）: 実コードがあるのに、試験が 1 本も無い" for a in m["areas"] if not sum(tests[a["id"]].values()) and any(r["counted"] and r["code"] for r in m["rows"] if r["area"] == a["id"])]
     notes += [f"{S.MAP} の {x}" for x in m["stale"]]
-    notes += [f"{r['path']}: 先頭の説明に社内の語がある（{'・'.join(w)}）。一覧にそのまま出るので書き換える" for r in m["rows"] if (w := customer_words.find(r["desc"], root))]
+    wrong = [f"{r['path']}: 説明か名前に社内の語がある（{'・'.join(w)}）。本にそのまま出るので書き換える" for r in outward(m) if (w := customer_words.program_words(f"{r['path']}\n{r['desc']}", root))]
+    notes += wrong
     if (root / BOOK).is_file():
         import program_book
         if program_book.made_from(root / BOOK) != digest(m):
             (bad if book else notes).append(f"{BOOK} が一覧より古い（ソース・設計の名前・分け方のどれかが変わった）。作り直す: uv run python tools/program_list.py book")
+        elif book and (words := customer_words.program_words(customer_words.text_of(root / BOOK), root)):
+            bad += [f"本に社内の語が残っている（{'・'.join(words[:20])}）。客先に渡す前に、元のソース・設計・分け方の文を直して作り直す", *(f"  {x}" for x in wrong)]
     elif book:
         bad.append(f"{BOOK} が無い。作る: uv run python tools/program_list.py book")
     for x in notes:
@@ -161,8 +190,9 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     if bad:
         return 1
     counted = [r for r in m["rows"] if r["counted"]]
-    print(f"program_list: 一覧とソースのずれは{'無い' if new is not None else '見つからない'}（{len(counted)} 本・実コード {sum(r['code'] or 0 for r in counted):,} 行"
-          + (f"。ほかに {len(unknown)} 本は数えていない" if unknown else "") + "）")
+    print(f"program_list: 一覧とソースのずれは{'無い' if new is not None else '見つからない'}（{len(counted)} 本" + (f"。うち {len(unknown)} 本は数えられない" if unknown else "")
+          + f"・実コード {sum(r['code'] or 0 for r in counted):,} 行）")
+    print(f"program_list: {whole(m)}")
     return 2 if new is None else 0
 
 
@@ -176,6 +206,25 @@ def write(root: pathlib.Path) -> int:
         if r["counted"] and r["code"] is None:
             print(f"知らせ: {r['path']}: {UNKNOWN}（{r['why']}）")
     return 0
+
+
+def make_book(m: dict, out: pathlib.Path) -> None:
+    """Excel の本と、隣に同じ集計の TSV。"""
+    import program_book
+    program_book.build(m, out, digest(m))
+    out.with_name(out.stem + SIZES).write_text(size(table(m), m["areas"]), encoding="utf-8", newline="\n")
+
+
+def render_book(root: pathlib.Path, out: pathlib.Path) -> list[str]:
+    """文書一式の生成（render.py）から作る。中身が前の本と同じなら作り直さない。測れないときは前の本を残し、訳を返す。"""
+    import program_book
+    try:
+        m = S.measure(root)
+        if m["rows"] and not (out.is_file() and program_book.made_from(out) == digest(m)):
+            make_book(m, out)
+        return []
+    except S.CannotMeasure as e:
+        return [*e.why[:SHOWN], *([f"ほか {len(e.why) - SHOWN} 件"] if len(e.why) > SHOWN else [])]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -200,17 +249,14 @@ def main(argv: list[str] | None = None) -> int:
         if a.command == "size":
             print(size(table(m), m["areas"]), end="")
             return 0
-        import program_book
-        text = table(m)
         out = pathlib.Path(a.out) if a.out else root / BOOK
-        program_book.build(m, out, digest(m))
-        out.with_name(out.stem + "_規模.tsv").write_text(size(text, m["areas"]), encoding="utf-8", newline="\n")
+        make_book(m, out)
         print(f"{out} を作った")
         return 0
     except S.CannotMeasure as e:
         for w in e.why:
             print(w, file=sys.stderr)
-        return 1
+        return e.code
 
 
 if __name__ == "__main__":

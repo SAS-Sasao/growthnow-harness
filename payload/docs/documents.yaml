@@ -193,7 +193,7 @@ layout:
     02-screens: [screens.yaml, reports.yaml, ui-parts.yaml]
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
-    05-modules: [modules.yaml, program-map.yaml]
+    05-modules: [modules.yaml, program-map.yaml]   # program-map.yaml はプログラム一覧（DOC-B10）の分け方で、道具が読む
     06-tests: [integration-tests.yaml, external-tests.yaml, system-tests.yaml, acceptance-tests.yaml]
     07-infra: [infra-design.yaml]
     08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml, incompatibilities.yaml, conversion.yaml]
@@ -2569,6 +2569,29 @@ documents:
     parts:
       - {part: "1", name: 引継ぎの計画, lead: "誰から誰へ、いつ、どの方法で引き継ぐかを示す。", expects: [docs/03-operations/handover.yaml], keys: [plan], figures: [], no_figure: "計画の表"}
       - {part: "2", name: 引き渡す物, lead: "引き渡す物の全件と受け取りの記録である。", expects: [docs/03-operations/handover.yaml], keys: [items, received], figures: [], no_figure: "一覧"}
+
+  - id: DOC-B10
+    name: プログラム一覧
+    summary: "ソースのファイルの全件と規模。業務機能ごとの本数・実コードの行数・試験の数、ファイルごとの処理の概要・使うテーブル・呼ぶ相手、呼び合いの関連図"
+    purpose: "どのファイルを直せばよいかと、その大きさを、ソースを開かずにつかむための一覧である。数はどれもソースから同じ方法で数え、保守の範囲の確かめと、追加の開発の見積の根拠に使う。"
+    readers:
+      - {who: 発注元の情報システムの責任者, why: 受け取るプログラムの全件と規模を確かめる}
+      - {who: 保守の担当, why: 直すファイルと、直したときに影響が及ぶファイルを探す}
+      - {who: 追加の開発を見積もる担当, why: 似た業務機能の本数・行数・試験の数を、規模の目安にする}
+    phase: 実装
+    due: [リリース, 移行]
+    feeds: [{to: DOC-O11, what: 引き渡すソースの全件と規模, late: true}]
+    file_name: プログラム一覧
+    stage: 実装
+    wbs_phase: 詳細設計
+    formats: [xlsx]
+    template: 自前の様式（業務機能ごとの一覧と関連図）   # tools/program_book.py
+    xlsx: programs
+    review: false   # ソースから作る一覧で、直すのはソースの側。客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - {part: "1", name: 集計, lead: "業務機能ごとの本数・実コードの行数・試験の数である。", expects: [docs/02-design/05-modules/program-map.yaml], keys: [areas], figures: [], no_figure: "数の表。呼び合いの図は 2 章にある"}
+      - {part: "2", name: 関連図, lead: "モジュールとファイルの呼び合いの図と表である。", expects: [docs/02-design/05-modules/program-map.yaml], keys: [modules], figures: [], no_figure: "図は Excel の中に入れる"}
+      - {part: "3", name: ファイルの一覧, lead: "ファイル 1 つを 1 行にした一覧である。", expects: [docs/02-design/05-modules/program-map.yaml], keys: [files], figures: [], no_figure: "一覧"}
 
   - id: DOC-T21
     name: テスト結果報告書

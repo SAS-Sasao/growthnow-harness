@@ -24,7 +24,7 @@ import tokenize
 
 SCRIPT = ("ts", "tsx", "js", "jsx", "mts", "cts", "mjs", "cjs")
 SCANNED = {**{x: "js" for x in SCRIPT}, "css": "css", "sql": "sql", "html": "html", "sh": "sh", "bash": "sh"}
-HASHED = ("yaml", "yml", "toml", "ini", "cfg")                 # # で始まる行がコメント
+HASHED = {"yaml": "yaml", "yml": "yaml", "toml": "toml", "ini": "hash", "cfg": "hash"}      # # で始まる行がコメント
 HASHED_NAMES = ("Dockerfile", ".dockerignore", ".env.example", ".gitignore")
 PLAIN = ("json", "csv", "txt", "lock", "example", "svg")            # コメントの無い形。空行だけを除く
 VERBS = ("get", "post", "put", "delete", "patch", "add_api_route")
@@ -42,7 +42,9 @@ def kind_of(path: str) -> str | None:
         return "py"
     if ext in SCANNED:
         return SCANNED[ext]
-    if ext in HASHED or name in HASHED_NAMES:
+    if ext in HASHED:
+        return HASHED[ext]
+    if name in HASHED_NAMES:
         return "hash"
     return "plain" if ext in PLAIN else None
 
@@ -70,19 +72,20 @@ def lines_of(text: str) -> list[str]:
 
 
 def _python_lines(text: str) -> set[int]:
-    lines, notes = text.split("\n"), set()
-    for n in ast.walk(ast.parse(text)):                                # 文字列だけの文（先頭と途中の説明）
+    lines, notes = text.split("\n"), []
+
+    def at(line: int, byte: int) -> tuple[int, int]:
+        return line, len(lines[line - 1].encode()[:byte].decode())
+    for n in ast.walk(ast.parse(text)):                                # 文字列だけの文（先頭と途中の説明）。囲む括弧も文の中
         if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
-            notes.add((n.lineno, len(lines[n.lineno - 1].encode()[:n.col_offset].decode())))
+            notes.append((at(n.lineno, n.col_offset), at(n.end_lineno, n.end_col_offset)))
+    notes.sort()
     skip = (tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER)
-    out, inside = set(), False
+    out, i = set(), 0
     for t in tokenize.generate_tokens(io.StringIO(text).readline):
-        if t.type in skip:
-            inside = inside and t.type in (tokenize.NL, tokenize.COMMENT)
-        elif t.type == tokenize.STRING and (t.start in notes or inside):   # 続けて書いた文字列も、同じ説明の続き
-            inside = True
-        else:
-            inside = False
+        while i < len(notes) and notes[i][1] <= t.start:
+            i += 1
+        if t.type not in skip and not (i < len(notes) and notes[i][0] <= t.start):
             out |= set(range(t.start[0], t.end[0] + 1))
     return out
 
@@ -90,18 +93,47 @@ def _python_lines(text: str) -> set[int]:
 HEREDOC = re.compile(r"""<<(-?)\s*(?:"([^"\n]+)"|'([^'\n]+)'|\\?([A-Za-z_][\w.-]*))""")
 
 
-def _hash_lines(text: str) -> set[int]:
-    """# で始まる行だけがコメントの形。中に埋め込んだ手順（run: | など）の # の行も、コメントとみなす。"""
-    out, ends = set(), []
+MATH = re.compile(r"\$?\(\(.*?\)\)")                                # 計算の中の << は、読み込みの文でない
+BLOCK = re.compile(r"(?:^|[:\-?]\s+|[:\-?]\s+[!&]\S+\s+)[|>][-+\d]*\s*(?:#.*)?$")      # YAML の、次の行から文字が始まる印
+
+
+def _hash_lines(text: str, yaml: bool = False) -> set[int]:
+    """# で始まる行だけがコメントの形。中に埋め込んだ手順（run: | など）の # の行も、コメントとみなす。
+
+    手順の中の読み込みの文（<<EOF）が始まったら、終わりの行までは # も字。YAML では、埋め込んだ手順の中だけで読み込みの文を見る。
+    """
+    out, ends, block = set(), [], None                                 # block: 埋め込みを始めた行の字下げ
     for i, line in enumerate(lines_of(text), 1):
-        if ends:                                                       # ヒアドキュメントの中の # は文字
+        said, deep = line.strip(), len(line) - len(line.lstrip())
+        if block is not None and said and deep <= block and not said.startswith("#"):
+            if ends:
+                break
+            block = None
+        if ends:                                                       # 読み込みの文の中の # は文字
             out.add(i)
-            if line.strip() == ends[0]:
+            if said == ends[0]:
                 ends.pop(0)
-        elif not line.strip().startswith("#"):
+        elif not said.startswith("#"):
             out.add(i)
-            ends = [m[2] or m[3] or m[4] for m in HEREDOC.finditer(line) if line[max(0, m.start() - 1):m.start()] != "<"]
+            if not yaml or block is not None:
+                line = MATH.sub("", line)
+                ends = [m[2] or m[3] or m[4] for m in HEREDOC.finditer(line) if line[max(0, m.start() - 1):m.start()] != "<"]
+            if yaml and block is None and BLOCK.search(line):
+                block = deep
+    if ends:
+        raise Unread(f"<<{ends[0]} の終わりの行が無い")
     return out
+
+
+TOML = re.compile(r'''("""(?:\\.|[^\\])*?"""|\'{3}.*?\'{3})|("""|\'{3})|("(?:\\.|[^"\\\n])*"|'[^'\n]*')|#[^\n]*''', re.S)
+
+
+def _toml_lines(text: str) -> set[int]:
+    """# から行の終わりまでがコメント。引用符 3 つの文字の中の # は字。"""
+    if any(m[2] for m in TOML.finditer(text)):
+        raise Unread("引用符 3 つの文字が閉じていない")
+    left = TOML.sub(lambda m: m[1] or m[3] or "", text)
+    return {i for i, line in enumerate(lines_of(left), 1) if line.strip()}
 
 
 class Scanner:
@@ -145,11 +177,15 @@ class Scanner:
         return min(j, end)
 
     # ------------------------------------------------ CSS・HTML
+    PATH = re.compile(r"""url\(\s*(?![\s'"])[^)\n]*\)""", re.I)
+
     def css(self, end: int) -> None:
         s = self.s
         while self.i < end:
             if s.startswith("/*", self.i):
                 self.take(self.past("*/", self.i + 2, end, "コメント"), False)
+            elif m := self.PATH.match(s, self.i, end):                 # 引用符の無い url(…) の中の /* は字
+                self.take(m.end())
             else:
                 self.take(self.string(end) if s[self.i] in "'\"" else self.i + 1)
 
@@ -237,6 +273,8 @@ class Scanner:
             elif c == '"':
                 frames.append(["text", 0])
                 self.take(i + 1)
+            elif s.startswith("$'", i) and (m := re.compile(r"\$'(?:\\.|[^'\\])*'", re.S).match(s, i, end)):      # $'…' の中は \\' で引用符を書ける
+                self.take(m.end())
             elif c == "'":
                 self.take(self.past("'", i + 1, end, "引用符"))
             elif c == "#" and (i == 0 or s[i - 1] in " \t\n;|&()"):
@@ -261,6 +299,7 @@ class Scanner:
     REGEX = re.compile(r"/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*")
     WORD = re.compile(r"[\w$]+")
     BEFORE_VALUE = frozenset("return typeof case in of do else void delete instanceof new throw yield await default extends".split())
+    AFTER_BLOCK = re.compile(r"\}[^\S\n]*\n\s*$")                       # 閉じ括弧の次の行の頭の / は、割り算でなく正規表現の始まり
     JSX_NOTE = re.compile(r"\{\s*(?:(?:/\*(?:(?!\*/).)*\*/|//[^\n]*\n)\s*)+\}", re.S)
     JSX_OPEN = re.compile(r"<(?:([A-Za-z_$][\w$.:-]*)|(?=\s*>))")
 
@@ -270,6 +309,8 @@ class Scanner:
         value は、次に値が来る所か。/ が正規表現か割り算か、< が要素の始まりか比べる印かを、これで決める。
         """
         s, frames, value, parens, last = self.s, ["code"], True, [], ""
+        if self.i == 0 and s.startswith("#!"):                         # 起動のしかたの行（py・sh と同じく、実コードに数えない）
+            self.take(self.line_end(end), False)
         while self.i < end:
             i, c, frame = self.i, s[self.i], frames[-1]
             if frame == "template":
@@ -344,7 +385,7 @@ class Scanner:
                 value, last = m[0] in self.BEFORE_VALUE and s[i - 1:i] != ".", m[0]
                 self.take(m.end())
                 continue
-            elif c == "/" and value and (m := self.REGEX.match(s, i, end)):
+            elif c == "/" and (value or self.AFTER_BLOCK.search(s, max(0, i - 200), i)) and (m := self.REGEX.match(s, i, end)):
                 self.take(m.end())
                 value = False
             elif c == "<" and value and self.jsx and (m := self._element(i, end)):
@@ -368,12 +409,12 @@ class Scanner:
             raise Unread({"template": "` ", "tag": "要素の印", "text": "要素"}.get(frames[-1], "{ ") + "が閉じていない")
 
     def _element(self, i: int, end: int) -> re.Match | None:
-        """< が要素の始まりか。型の引数（<T,>・<T extends X>・<T>(x: T) => …）は違う。"""
+        """< が要素の始まりか。型の引数（<T,>・<T = X,>・<const T,>・<T extends X>・<T>(x: T) => …）は違う。"""
         m = self.JSX_OPEN.match(self.s, i, end)
         if not m or not m[1]:
             return m
         rest = self.s[m.end():m.end() + 40]
-        if re.match(r"\s*,|\s+extends\b", rest) or re.match(r"\s*>\s*\(", rest) and f"</{m[1]}" not in self.s[m.end():end]:
+        if m[1] == "const" or re.match(r"\s*[,=]|\s+extends\b", rest) or re.match(r"\s*>\s*\(", rest) and f"</{m[1]}" not in self.s[m.end():end]:
             return None
         return m
 
@@ -390,16 +431,19 @@ def jsx_in(path: str) -> bool:
 
 def count(text: str, kind: str, jsx: bool = False) -> dict:
     lines = lines_of(text)
-    live = {"py": _python_lines, "hash": _hash_lines, "plain": lambda t: set(range(1, len(lines) + 1))}.get(kind, lambda t: scanned(t, kind, jsx).lines)(text)
+    live = {"py": _python_lines, "hash": _hash_lines, "yaml": lambda t: _hash_lines(t, True), "toml": _toml_lines, "plain": lambda t: set(range(1, len(lines) + 1))}.get(kind, lambda t: scanned(t, kind, jsx).lines)(text)
     blank = sum(not x.strip() for x in lines)
     code = sum(1 for i in live if i <= len(lines) and lines[i - 1].strip())
     return {"blank": blank, "comment": len(lines) - blank - code, "code": code}
 
 
 # ---------------------------------------------------------------- 先頭の説明
-LICENSE = re.compile(r"copyright|SPDX-|licen[sc]ed? |all rights reserved|著作権|使用許諾", re.I)
-ORDER = re.compile(r"(?:ruff|flake8|noqa|type|pylint|mypy|isort|fmt|shellcheck|eslint|biome-ignore|prettier-ignore|stylelint|vim|@ts|TODO|FIXME|XXX)\b|-\*-|@\w|coding[:=]|name:|[\W_]+$", re.I)
-NOTE_MARK = {"js": "//", "sql": "--", "hash": "#", "sh": "#", "py": "#"}
+# 説明でない行の頭。語があるだけでは外さない（「使用許諾の一覧を返す」「TODO の一覧の画面」は説明）
+LICENSE = re.compile(r"(?:.*\b)?copyright\s*(?:\(c\)|©|\d{4})|©|\(c\)\s*\d{4}|SPDX-|.*\ball rights reserved|(?:this .{0,40} is )?licen[sc]ed (?:under|to)|licen[sc]e\s*[:：]"
+                     r"|permission is hereby granted|the above copyright|the software is provided|redistribution and use|(?:著作権|使用許諾)\s*[:：]|著作権所有", re.I)
+ORDER = re.compile(r"(?:ruff|flake8|pylint|mypy|isort|fmt|black|vim|eslint|type)\s*:|noqa\b(?!\s*\w)|shellcheck\s+\w+=|eslint-|biome-ignore|prettier-ignore|stylelint-|@ts-"
+                   r"|(?:TODO|FIXME|XXX)\b(?!\s*[のはをがにへと、])|-\*-|@\w|coding[:=]|name:|[\W_]+$", re.I)
+NOTE_MARK = {"js": "//", "sql": "--", "hash": "#", "yaml": "#", "toml": "#", "sh": "#", "py": "#"}
 
 
 def _said(lines: list[str]) -> list[str]:
@@ -409,7 +453,7 @@ def _said(lines: list[str]) -> list[str]:
         if x:
             group.append(x)
         else:
-            out += [] if any(LICENSE.search(g) for g in group) else [g for g in group if not ORDER.match(g)]
+            out += [] if any(LICENSE.match(g) for g in group) else [g for g in group if not ORDER.match(g)]
             group = []
     return out
 
@@ -429,7 +473,8 @@ def head(text: str, kind: str) -> list[str]:
             while i < len(lines) and lines[i].strip().startswith(mark):
                 group.append(lines[i].strip()[len(mark):])
                 i += 1
-        elif not line or line.startswith("#!") or re.match(r"""(['"])use \w+\1;?$""", line) or kind == "hash" and re.match(r"name:|---$", line):
+        elif not line or line.startswith("#!") or re.match(r"""(['"])use \w+\1;?$""", line) or kind in ("hash", "yaml") and re.match(r"name:|---$", line) \
+                or kind in ("html", "css") and re.match(r"<!doctype[^>]*>$|<\?xml[^>]*>$|@charset\b[^;]*;$", line, re.I):
             i += 1
             continue
         else:
@@ -648,11 +693,20 @@ class TableHelpers:
 
 
 # ---------------------------------------------------------------- 試験
+def _functions(tree: ast.AST):
+    """試験の道具が拾う関数: 一番上とクラスの中（入れ子も）と、if・try・with の中。関数の中の関数は拾わない。"""
+    for n in ast.iter_child_nodes(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield n
+        elif isinstance(n, (ast.ClassDef, ast.If, ast.Try, ast.ExceptHandler, ast.With)):
+            yield from _functions(n)
+
+
 def python_tests(tree: ast.Module, scenarios: set[str], features: dict[str, list[str]]) -> list[dict]:
     """試験の関数と、シナリオへの結び付け。結び付けの関数は題で数え、ループの中の結び付けは、文に出る題で数える。"""
     out, bound = [], []
-    for f in [n for c in [tree, *(c for c in tree.body if isinstance(c, ast.ClassDef))] for n in c.body]:
-        if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) or not f.name.startswith("test"):
+    for f in _functions(tree):
+        if not f.name.startswith("test"):
             continue
         marks = [d for d in f.decorator_list if isinstance(d, ast.Call) and getattr(d.func, "id", getattr(d.func, "attr", "")) == "scenario" and len(d.args) > 1]
         title = next((d.args[1].value for d in marks if isinstance(d.args[1], ast.Constant)), None)
@@ -670,13 +724,69 @@ def python_tests(tree: ast.Module, scenarios: set[str], features: dict[str, list
     return out + [{"scenario": t} for t in dict.fromkeys(bound)]
 
 
-def script_tests(clean: str) -> list[dict]:
-    return [{"name": m[2]} for m in re.finditer(r"""(?<![\w.])(?:it|test)(?:\.\w+(?:\([^()]*\))?)?\(\s*(["'`])(.+?)\1""", clean)]
+CALL = re.compile(r"(?<![\w$.])(?<!function )(?:it|test)(?![\w$])")
+MORE = frozenset("only skip todo concurrent sequential shuffle fails failing fail fixme each for runIf skipIf".split())      # 試験のままの書き足し
+NOTES = frozenset("skip fixme fail".split())                           # test.skip(条件, "訳") は、試験でなく印
+ASIDE = frozenset("describe suite step beforeEach beforeAll afterEach afterAll use extend info setTimeout slow expect configure".split())      # 試験でない物
+
+
+def _past(s: str, i: int) -> int | None:
+    """開く括弧か引用符から、閉じた後ろまで。閉じなければ None。"""
+    if (mark := s[i]) in "'\"":
+        m = re.compile(rf"{mark}(?:\\.|[^{mark}\\\n])*{mark}", re.S).match(s, i)
+        return m.end() if m else None
+    close, i = {"(": ")", "[": "]", "{": "}", "`": "`"}[mark], i + 1
+    while i < len(s):
+        if s[i] == close:
+            return i + 1
+        if mark == "`":
+            i = (_past(s, i + 1) or len(s)) if s.startswith("${", i) else i + (2 if s[i] == "\\" else 1)
+        else:
+            i = (_past(s, i) or i + 1) if s[i] in "([{`'\"" else i + 1
+    return None
+
+
+def _arguments(s: str) -> list[str]:
+    """一番外の , で分けた引数。"""
+    out, i, start = [], 0, 0
+    while i < len(s):
+        if s[i] == ",":
+            out.append(s[start:i])
+            start = i + 1
+        i = (_past(s, i) or i + 1) if s[i] in "([{`'\"" else i + 1
+    return [x.strip() for x in [*out, s[start:]] if x.strip()]
+
+
+def script_tests(clean: str) -> tuple[list[dict], list[int]]:
+    """(題の読めた試験, 試験らしいが読めない呼び出しの行)。表で回す試験（each）は、題の付いた 1 つを 1 本と数える。"""
+    out, unknown = [], []
+    for m in CALL.finditer(clean):
+        i, words, given = m.end(), [], None
+        while x := re.compile(r"\s*(?:\.\s*([\w$]+)|([(`]))").match(clean, i):
+            i = x.end()
+            if x[1]:
+                words.append(x[1])
+                continue
+            end = _past(clean, i - 1)
+            if end is None:
+                break
+            if x[2] == "(" and not (words and re.match(r"\s*[(`.]", clean[end:end + 40]) and words[-1] in ("each", "for", "runIf", "skipIf")):
+                given = _arguments(clean[i:end - 1])
+                break
+            i = end
+        if not given or ASIDE & set(words):
+            continue
+        title = re.match(r"""(["'`])((?:\\.|(?!\1).)+)\1""", given[0], re.S)
+        if title and MORE >= set(words):
+            out.append({"name": title[2]})
+        elif len(given) > 1 and not (NOTES & set(words) and not re.search(r"=>|\bfunction\b", given[-1])):
+            unknown.append(clean.count("\n", 0, m.start()) + 1)
+    return out, unknown
 
 
 # ---------------------------------------------------------------- まとめ
 def read(order: dict) -> dict:
-    known, tables, out = order["known"], set(order.get("tables") or []), {}
+    known, tables, told, out = order["known"], set(order.get("tables") or []), set(order.get("test_files") or []), {}
     texts, trees, rows, unread = {}, {}, {}, {}
     for p in order["files"]:
         if kind := kind_of(p):
@@ -699,7 +809,7 @@ def read(order: dict) -> dict:
     for p, t in texts.items():
         kind = kind_of(p)
         row = {**rows[p], "uses": [], "unresolved": [], "routes": [], "requests": [], "reads": [], "writes": [],
-               "any_table": False, "part": None, "tests": []}
+               "any_table": False, "part": None, "tests": [], "unknown_tests": [], "no_head": kind == "plain"}
         reads, writes = set(), set()
         if kind == "py":
             row["uses"], row["routes"] = python_uses(p, trees[p], modules), python_routes(trees[p])
@@ -710,7 +820,8 @@ def read(order: dict) -> dict:
             row["uses"], row["unresolved"] = script_uses(p, clean[p], aliases)
             row["requests"] = requests.of(p)
             row["part"] = "型" if types_only(p, clean[p]) else None
-            row["tests"] = script_tests(clean[p]) if re.search(r"\.(?:test|spec)\.\w+$", p) else []
+            if p in told or re.search(r"\.(?:test|spec)\.\w+$|(?:^|/)__tests__/", p):
+                row["tests"], row["unknown_tests"] = script_tests(clean[p])
         elif kind == "sql":
             reads, writes = sql_tables("".join(scanned(t, "sql").clean), tables)
         elif kind == "css":

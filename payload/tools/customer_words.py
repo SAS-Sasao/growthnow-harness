@@ -40,7 +40,7 @@ TEAM_SOURCES = (("docs/01-requirements/02-business/stakeholders.yaml", "items", 
 @functools.lru_cache(maxsize=None)
 def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
     groups = yaml.safe_load(path.read_text(encoding="utf-8"))
-    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "decision", "overview", "changes") if k in groups}
+    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "decision", "overview", "changes", "programs") if k in groups}
     words["team"] = list(groups["all"].get(TEAMS) or [])
     words["broken"] = [w for ws in (groups.get("broken") or {}).values() for w in ws]
     return {k: re.compile("|".join(f"(?:{w})" for w in ws) or r"(?!)") for k, ws in words.items()}
@@ -131,6 +131,14 @@ def overview_words(text: str, root: pathlib.Path | None = None) -> list[str]:
     path = pathlib.Path(root) / FILE if root else HERE / FILE
     rx = _patterns(path if path.is_file() else HERE / FILE).get("overview") or _patterns(HERE / FILE)["overview"]
     return sorted({m.group(0) for m in rx.finditer(str(text))})
+
+
+def program_words(text: str, root: pathlib.Path | None = None) -> list[str]:
+    """プログラム一覧の本に出せない語: 客先に出せない語の全部と、ソースの説明に混じる開発の手順の語（PR・GitHub）。案件の許す語は除く。"""
+    allow = project_words(root)[1]
+    left = allow.sub("\0", str(text)) if allow else str(text)
+    rx = _pats(root).get("programs") or _patterns(HERE / FILE)["programs"]
+    return sorted({*find(text, root), *(m.group(0) for m in rx.finditer(left))})
 
 
 def _pats(root: pathlib.Path | None) -> dict[str, re.Pattern]:

@@ -20,6 +20,7 @@ import doc_style
 import id_shapes
 import program_canvas
 import program_graph
+import program_list
 import program_overview
 import program_scan as S
 import render_forms
@@ -31,7 +32,7 @@ from openpyxl.utils import get_column_letter as letter
 from openpyxl.utils.units import pixels_to_EMU as emu
 from openpyxl.worksheet.pagebreak import Break
 
-INK, INDIGO, LIGHT, LINE, GRAY, NG = (doc_style.color(x) for x in ("ink", "indigo", "indigo_light", "line", "gray", "ng"))
+INK, INDIGO, LIGHT, GRAY, NG = (doc_style.color(x) for x in ("ink", "indigo", "indigo_light", "gray", "ng"))
 ROW, PAD = 12.4, 3                                      # 1 行の字の高さと、行の余白（全部のシートで同じ）
 FULL = 1290                                             # 横に結合した文の、字の入る幅（px）
 CELL = 144                                              # 図のシートの 1 列の幅（px。列の幅 20）
@@ -84,9 +85,7 @@ def width_of(pixels: float) -> float:
 
 
 # ---------------------------------------------------------------- 表の部品
-_LINE = Side(style="thin", color=LINE)
-BOX = Border(left=_LINE, right=_LINE, top=_LINE, bottom=_LINE)
-HEAD_BOX = Border(left=_LINE, right=_LINE, top=_LINE, bottom=Side(style="medium", color=INDIGO))
+UNDER = Side(style="medium", color=INDIGO)                # 見出しの行の下の線
 FILL = PatternFill("solid", fgColor=LIGHT)
 
 
@@ -145,13 +144,20 @@ class Sheet:
         if last:
             self.ws.merge_cells(start_row=r, start_column=c, end_row=r, end_column=last)
 
+    def lines(self, top: int, end: int, last: int, kind: str = "list") -> None:
+        """表の線。一覧は四方の線で、見出しの行の下だけを太くする。"""
+        doc_style.excel_lines(self.ws, top, 1, end, last, kind)
+        for c in range(1, last + 1) if kind == "list" else ():
+            x = self.ws.cell(top, c)
+            x.border = Border(left=x.border.left, right=x.border.right, top=x.border.top, bottom=UNDER)
+
     def table(self, heads, rows: list, *, num=(), center=(), bold=(), repeat=(), links=None, total=False, filtered=True, reds=(), extra=0, kind="list") -> int:
         """一覧の表（四方の線）。kind が text なら、項目と文章の 2 列の欄（外枠と、行の間の薄い横線）。repeat の列は、同じ値が続く 2 行目から字を背景と同じ色にする（絞り込みで値が残る）。見出しの行を返す。"""
         top, last = self.next, len(rows) - 1 if total else None
         for c, h in enumerate(heads):
             x = self.put(top, c + 1, h, font(color=INDIGO, bold=True),
                          Alignment(wrap_text=True, vertical="center", horizontal="center" if c in num or c in center else "left"))
-            x.fill, x.border = FILL, HEAD_BOX
+            x.fill = FILL
         self.ws.row_dimensions[top].height = max(rows_in(h, w - 8, True) for h, w in zip(heads, self.widths)) * ROW + 6 + extra
         before = None
         for k, row in enumerate(rows):
@@ -162,7 +168,6 @@ class Sheet:
                 color = "FFFFFF" if hidden else NG if (k, c) in reds else GRAY if v in ("", None, NO_TEXT, UNKNOWN) else INK
                 x = self.put(r, c + 1, "—" if v in ("", None) else v, font(color=color, bold=strong),
                              Alignment(wrap_text=not hidden, vertical="top", horizontal="right" if c in num else "center" if c in center else "left"))
-                x.border = BOX
                 if k == last:
                     x.fill = FILL
                 if c in num and isinstance(v, (int, float)):
@@ -175,8 +180,7 @@ class Sheet:
             self.ws.row_dimensions[r].height = min(409, high * ROW + PAD)
             before = row
         end = top + len(rows)
-        if kind != "list":
-            doc_style.excel_lines(self.ws, top, 1, end, len(heads), kind)
+        self.lines(top, end, len(heads), kind)
         self.ws.freeze_panes = self.ws.cell(top + 1, 1)
         self.ws.print_title_rows = f"{top}:{top}"
         if filtered and rows:
@@ -193,7 +197,7 @@ def sheet_link(name: str, cell: str = "A1") -> str:
 class Book:
     def __init__(self, m: dict, folder: pathlib.Path):
         self.m, self.folder, self.plan, self.design = m, folder, m["plan"], m["design"]
-        self.rows, self.by = m["rows"], {r["path"]: r for r in m["rows"]}
+        self.rows, self.by = program_list.outward(m), {r["path"]: r for r in m["rows"]}
         self.area, self.module = {a["id"]: a for a in m["areas"]}, {x["key"]: x for x in m["modules"]}
         self.counted = [r for r in self.rows if r["counted"]]
         self.unknown = [r for r in self.counted if r["code"] is None]
@@ -202,7 +206,7 @@ class Book:
         self.order = {x["key"]: i for i, x in enumerate(m["modules"])}
         self.wb = Workbook()
         self.wb.remove(self.wb.active)
-        self.rest = f"。ほかに {len(self.unknown)} 本は数えていない" if self.unknown else ""
+        self.rest = f"。うち {len(self.unknown)} 本は数えられない" if self.unknown else ""
 
     def of(self, area: str) -> list[dict]:
         return [r for r in self.rows if r["area"] == area]
@@ -292,17 +296,21 @@ class Book:
     def reading(self) -> None:
         m, areas = self.m, [a["name"] for a in self.m["areas"]]
         some = next((a["name"] for a in m["areas"] if self.figures[a["id"]]), areas[0])
-        out = len(m["skipped"])
+        why = collections.Counter(m["sources"]["外すと決めた物"].values())
+        missed = [*([f"数えられないファイル {len(self.unknown)} 本（{self._some([r['path'] for r in self.unknown])}）。文が読めないか、数え方の決まりが無い。0 行とはみなさず、本数にだけ入れた"] if self.unknown else []),
+                  *([f"数えられない試験 {sum(map(len, lost.values()))} 本（{self._some(lost)}）。書き方が読めないので、試験の本数に入れていない"] if (lost := m["unknown_tests"]) else []),
+                  *([f"1 本も読めない試験のファイル {len(m['unread_tests'])} 本（{self._some([p for p, _ in m['unread_tests']])}）"] if m["unread_tests"] else [])]
         rows = [
-            ["元のソース", f"{m['date'] or '日付なし'} の時点（ソースの控え {m['commit'] or 'なし'}）"],
+            ["元のソース", f"{m['date'] or '日付なし'} の時点"],
             ["この本で分かる大きさ", f"手で書いたソース {len(self.counted)} 本・実コード {self.code(self.rows) / 1000:.1f} キロライン・試験 {sum(sum(t.values()) for t in self.tests.values()):,} 本{self.rest}"],
             ["使い方 1: 直す所を探す", f"「サマリ」で業務機能を選び、そのシートの「処理の概要」で探す。{'・'.join(self.plan.layers)}の順に並ぶ。"],
             ["使い方 2: 影響を見る", f"「使われる数」が多いファイルほど、直したときの影響が広い。全体は「関連図」、ファイルどうしのつながりは「{some}の関連図」などの業務機能ごとの図、全部の組は「関連の表（ファイル）」で見る。"],
             ["使い方 3: 見積に使う", "似た業務機能の本数・実コード・試験の本数を、追加する機能の規模の目安にする。同じ数は、隣の「規模」の表（タブ区切り）にもある。"],
             ["実コードの数え方", "空行・コメントだけの行・説明の文字列（先頭と途中の説明）を除いた行。コードと同じ行にあるコメントは、その行を実コードに数える。1 キロライン（KL）は、実コード 1,000 行。"],
-            ["数えていないファイル", "・".join([f"{self.plan.short(r['path'])}" for r in self.unknown[:9]]) + (f" ほか {len(self.unknown) - 9} 本" if len(self.unknown) > 9 else "") + "。文が読めないか、数え方の決まりが無い。0 行とはみなさず、合計に入れていない" if self.unknown else "無し"],
+            ["数えていないファイル", "。".join(missed) or "無し"],
+            ["全部のソースの内訳", program_list.whole(m) + "。" + (f"外すと決めた物は、{'・'.join(f'{w} {n:,}' for w, n in why.most_common())}。" if why else "") + "どれにも入らないソースがあると、この本は作れない"],
             ["規模に数えない物", "自動で作るファイル・データ・設定は、空行とコメントを除いた行を載せるが、本数とキロラインの合計には足さない。"],
-            ["載せない物", f"文書・設計・試験のソース・開発の道具。試験は本数だけをサマリに載せる。{f'分け方で外した {out} 本も除いた。' if out else ''}"],
+            ["載せない物", "文書・設計・試験のソース・開発の道具。試験は本数だけをサマリに載せる。"],
             ["フォルダ", f"先頭の {'・'.join(self.plan.data.get('trim') or [])} は省いた。" if self.plan.data.get("trim") else "一番上のフォルダから書いた。"],
             ["処理の概要", f"ソースの先頭の説明から写した。説明が無いファイルは「{NO_TEXT}」と書き、文を補わない。「対応する設計書」と重なる番号と名前は省き、3 行に入らない分は … で切った。"],
             ["使うテーブル", "ソースの SQL に出るテーブル。「書」は登録・更新・削除、「読」は参照だけ。「呼ぶ側が指定」は、テーブルの名前を引数で受け取る共通の部品。全部のテーブルは「関連の表（ファイル）」にある。"],
@@ -311,6 +319,10 @@ class Book:
             ["対応する設計書", "ソースの先頭の説明に書いてある設計の番号と名前。全部の番号は「関連の表（ファイル）」にある。"],
         ]
         Sheet(self.wb, "読み方", [24, 118], "プログラム一覧", ["どのモジュールのどのファイルを直せばよいかと、その大きさを、ソースを開かずにつかむための本。運用・保守と、追加開発の見積に使う。"]).table(["項目", "内容"], rows, filtered=False, kind="text")
+
+    def _some(self, paths, most: int = 9) -> str:
+        names = [self.plan.short(p) for p in paths]
+        return "・".join(names[:most]) + (f" ほか {len(names) - most} 本" if len(names) > most else "")
 
     def summary(self) -> None:
         s = Sheet(self.wb, "サマリ", [17, 51, 8, 9, 10.5, 11, 8, 9, 8, 44, 7.5], "サマリ: 業務機能ごとの大きさ",
@@ -345,11 +357,8 @@ class Book:
         rows = [["業務機能", "ファイル", "順", "実コード（行）", "キロ\nライン", "処理の概要"], *([self.name(r), self.plan.short(r["path"]), i, r["code"], round(r["code"] / 1000, 2), r["desc"] or NO_TEXT] for i, r in enumerate(big, 1))]
         for k, row in enumerate(rows):
             r, room = top + 1 + k, sum(s.widths[5:]) - 8
-            for c in range(1, 12):
-                x = ws.cell(r, c)
-                x.border = BOX if k else HEAD_BOX
-                if not k:
-                    x.fill = FILL
+            for c in range(1, 12) if not k else ():
+                ws.cell(r, c).fill = FILL
             for c, v in enumerate(row, 1):
                 x = s.put(r, c, v, font(color=INK if k else INDIGO, bold=not k or c == 2),
                           Alignment(wrap_text=True, vertical="top" if k else "center", horizontal=("right" if k else "center") if 2 < c < 6 else "left"))
@@ -357,6 +366,7 @@ class Book:
                     x.number_format = "#,##0.00" if isinstance(v, float) else "#,##0"
             ws.merge_cells(start_row=r, start_column=6, end_row=r, end_column=11)
             ws.row_dimensions[r].height = min(409, max(rows_in(row[5], room), rows_in(row[1], s.widths[1] - 8, True), rows_in(row[4], 60) if not k else 1) * ROW + (PAD if k else 6))
+        s.lines(top + 1, top + len(rows), 11)
         s.next = top + 1 + len(rows)
 
     def _picture(self, s: Sheet, file: pathlib.Path, r: int, w: float, h: float) -> int:
@@ -476,12 +486,12 @@ class Book:
     def pairs(self) -> None:
         """ファイルごとの全部の相手。"""
         at, short, rows = {a["id"]: i for i, a in enumerate(self.m["areas"])}, self.plan.short, []
-        names = self.design.table_names
+        names, at_path = self.design.table_names, {r["path"] for r in self.rows}
         for r in sorted(self.rows, key=lambda r: (at[r["area"]], r["path"])):
             me = [self.name(r), short(r["path"])]
-            for t in sorted(dict.fromkeys(r["uses"]), key=lambda t: (at[self.by[t]["area"]], t)):
+            for t in sorted({t for t in r["uses"] if t in at_path}, key=lambda t: (at[self.by[t]["area"]], t)):
                 rows.append([*me, "読み込む", self.name(self.by[t]), short(t)])
-            rows += [[*me, "API を呼ぶ", self.name(self.by[t]), short(t)] for t in r["calls"]]
+            rows += [[*me, "API を呼ぶ", self.name(self.by[t]), short(t)] for t in r["calls"] if t in at_path]
             rows += [[*me, how, "テーブル", f"{names[t]}（{t}）" if names.get(t, t) != t else t] for how, some in (("書く", r["writes"]), ("読む", r["reads"])) for t in some]
             rows += [[*me, "読み書き", "テーブル", "呼ぶ側が指定したテーブル"]] if r["any_table"] else []
             rows += [[*me, "設計書", "設計書", t] for t in self.each(r)]
@@ -503,7 +513,7 @@ class Book:
         lost = sum(r["code"] is None for r in counted)
         s = Sheet(self.wb, a["name"], [width_of(x) for x in wide], f"{a['name']}: ファイルの一覧",
                   [f"{a['about']}。ソース {len(counted)} 本・実コード {self.code(rows) / 1000:.2f} キロライン・試験 {tests} 本" + (f"・規模に数えないファイル {other} 本" if other else "")
-                   + (f"。ほかに {lost} 本は数えていない" if lost else "") + "。"])
+                   + (f"。うち {lost} 本は数えられない" if lost else "") + "。"])
         out = [[i, self.module_name(r), folders[i - 1], r["path"].split("/")[-1], SHORT_KIND.get(r["kind"], r["kind"]), UNKNOWN if r["code"] is None else r["code"],
                 self.said_in(r, said - 8), self.tables(r, tables - 8), self.callees(r, callee - 8), r["used_by"], self.designs(r, design - 8)] for i, r in enumerate(rows, 1)]
         heads = [{"使うテーブル": "使う\nテーブル", "使われる数": "使われる\n数"}.get(h, h) if h != "使うテーブル" or tables < 100 else h for h in HEAD]
@@ -540,7 +550,7 @@ class Book:
 
     def history(self) -> None:
         Sheet(self.wb, "改版履歴", [8, 14, 70, 18], "改版履歴").table(["版", "日付", "変更の概要", "承認者"],
-                                                            [["", self.m["date"], f"ソースから作り直した（ソースの控え {self.m['commit'] or 'なし'}）", ""]], filtered=False)
+                                                            [["", self.m["date"], "ソースから作り直した", ""]], filtered=False)
 
     def make(self, out: pathlib.Path, mark: str) -> None:
         self.reading()

@@ -28,6 +28,18 @@ SYNC = ".harness/lock.yaml"                                          # 配った
 NOT_WRITTEN = ("generated", "depends")                                # 作り方の定義の分類のうち、人が書かない物（道具の作る物・取り寄せた物）
 MADE = ("db/schema.sql", "db/migrations/")                            # 道具（gen_ddl.py）が原本から作る DDL
 SHEETS = ("読み方", "サマリ", "関連図", "関連の表", "設計とのずれ", "関連の表（ファイル）", "改版履歴")      # 本の決まったシート。業務機能の名前に使えない
+# 全部のソースは、この 5 つのどれか 1 つに入る。どれにも入らないファイルがあれば、measure が名前を出して止まる
+SOURCES = ("実コード", "試験", "自動で作った物", "数えられない", "外すと決めた物")
+GIVEN, FETCHED, AROUND = "開発の道具として配った物", "取り寄せる部品の指定", "文書・設計・開発の道具のフォルダ"      # 外す理由のうち、道具が決めている物
+# 言語の分かるファイル（数え方の決まりの有無によらない）。設定とデータの形（YAML・JSON・CSV など）と文書は、roots か作り方の定義に書いた所だけを見る
+LANGUAGES = frozenset("""py pyi pyx ipynb ts tsx js jsx mts cts mjs cjs vue svelte astro css scss sass less html htm jsp jspx jsf xhtml asp aspx cshtml razor php erb ejs twig
+    java kt kts scala groovy gradle clj cs vb fs vbs bas cls frm c h cc cpp cxx hh hpp hxx m mm swift go rs rb pl pm lua r jl dart ex exs erl hs ml nim zig f f90 for pas dpr
+    cbl cob cobol cpy pco jcl rpg rpgle clle pli asm s abap sql ddl pls plsql pkb pks prc trg sh bash zsh ksh csh fish ps1 psm1 bat cmd awk tf tfvars bicep hcl proto graphql gql sol""".split())
+HELD = tuple(f"{x}/" for x in D.HELD_PLACES)                          # tests/ の下の、試験の決まった場所
+NAMED_SOURCES = ("Makefile", "Dockerfile", "Containerfile", "Jenkinsfile", "Rakefile", "Gemfile", "Vagrantfile", "Procfile")
+# 作り方の定義が決めていないときの、試験の名前の形。下は、試験の書けない設定やデータには当てない
+TEST_NAMES = ("**/*.{test,spec}.*", "**/__tests__/**", "**/test_*.py", "**/tests.py", "**/*_test.*", "**/*_spec.rb", "**/src/test/**",
+              "**/*{Test,Tests,TestCase,Spec,IT}.{java,kt,kts,scala,groovy,cs,vb,swift,php}")
 TEST_KINDS = ("単体", "シナリオ", "画面")
 ROLES = ("entry", "wiring", "store")                                   # 入口・組み立て・保存
 # 読み手の答えの欄 → (型, 意味)。blank・comment・code は必須で、ほかは無ければ空とみなす
@@ -35,7 +47,8 @@ ANSWER = {"blank": (int, "空行"), "comment": (int, "コメントだけの行")
           "uses": (list, "読み込むファイル。読み込む名前 1 つを 1 か所と数え、同じ先は重ねて書く"), "unresolved": (list, "行き先の分からない読み込み"),
           "routes": (list, "このファイルが定義する API の道筋。変わる所は *"), "requests": (list, "このファイルが呼ぶ API の道筋"),
           "reads": (list, "読むだけのテーブル"), "writes": (list, "書くテーブル"), "any_table": (bool, "テーブルの名前を引数で受ける部品か"),
-          "part": (str, "図で箱に畳む物の呼び名（CSS・型）"), "tests": (list, "試験の並び。{name} か {scenario}")}
+          "part": (str, "図で箱に畳む物の呼び名（CSS・型）"), "tests": (list, "試験の並び。{name} か {scenario}"),
+          "unknown_tests": (list, "試験らしいが、数えられない書き方の行"), "no_head": (bool, "先頭の説明を書けない形か")}
 # 分け方の欄 → (行に書ける欄, 要る欄)
 MAP_KEYS = {"schema": None, "roots": None, "trim": None, "skip": (("glob", "reason"), ("glob", "reason")),
             "layers": (("name", "column"), ("name",)), "areas": (("id", "name", "about", "common"), ("id", "name", "about")),
@@ -49,9 +62,9 @@ NAMED = ("FN", "SC", "API", "BT", "RP", "IF", "RL", "EN", "PA", "PT", "MD")   # 
 class CannotMeasure(Exception):
     """測れない。理由の並びを持つ。"""
 
-    def __init__(self, *why: str):
+    def __init__(self, *why: str, code: int = 1):
         super().__init__("\n".join(why))
-        self.why = list(why)
+        self.why, self.code = list(why), code              # code: 終わりの値（2 = 数えていないソースがある）
 
 
 def globs_of(row: dict) -> list[str]:
@@ -264,12 +277,14 @@ def _wrong(path: str, row, order: dict, known: set[str], tables: set[str], root:
         return f"uses の {lost[0]} が一覧に無い"
     if lost := [x for k in ("reads", "writes") for x in row.get(k) or [] if x not in tables]:
         return f"テーブル {lost[0]} が無い"
+    if [x for x in row.get("unknown_tests") or [] if not isinstance(x, int) or isinstance(x, bool)]:
+        return "unknown_tests は行の番号の並び"
     if [t for t in row.get("tests") or [] if not isinstance(t, dict) or len(t) != 1 or set(t) - {"name", "scenario"}]:
         return "tests は {name: 名前} か {scenario: 題} の並び"
     return None
 
 
-def read_all(root: pathlib.Path, files: list[str], known: list[str], design: Design, features: dict[str, list[str]]) -> tuple[dict[str, dict], dict[str, str]]:
+def read_all(root: pathlib.Path, files: list[str], known: list[str], design: Design, features: dict[str, list[str]], tests: list[str]) -> tuple[dict[str, dict], dict[str, str]]:
     """(ファイル → 読み手の答え, ファイル → 数えられない訳)。部品が読み手を持てばそれ、無ければ同梱の読み手に渡す。"""
     try:
         d = D.load(root)
@@ -281,7 +296,8 @@ def read_all(root: pathlib.Path, files: list[str], known: list[str], design: Des
         parts[((owner.data.get("entry") or {}).get("programs") if owner else None) or ""].append(p)
     out, unread, tables = {}, {}, set(design.tables)
     for entry, mine in sorted(parts.items()):
-        order = {"files": mine, "known": known, "tables": design.tables, "scenarios": sorted({t for ts in features.values() for t in ts}), "features": features}
+        order = {"files": mine, "known": known, "tables": design.tables, "scenarios": sorted({t for ts in features.values() for t in ts}), "features": features,
+                 "test_files": [p for p in mine if p in set(tests)]}
         name = entry or f"同じ組の読み手 {READER.name}"
         got, left = _call(root, [str(root / entry)] if entry else [sys.executable, str(READER)], name, order)
         unread.update({p: str(left.get(p) or "この種類の読み手が無い。作り方の定義の entry.programs に読み手を足す") for p in mine if p not in got})
@@ -394,7 +410,7 @@ class _Tests:
     def sort(self, path: str, tests: list[dict]) -> tuple[collections.Counter, list[str]]:
         """((業務機能, 種類, 機能) → 本数, 業務機能の決まらない試験)。"""
         out, lost = collections.Counter(), []
-        kind, place = self.plan.first("tests.kinds", path), self.plan.first("tests.areas", path) or {}
+        kind, place = self.plan.first("tests.kinds", path), self.plan.first("tests.areas", path) or self.plan.first("files", path) or {}
         for t in tests:
             if "scenario" in t:
                 fns, name = self.tags.get(t["scenario"], []), t["scenario"]
@@ -412,6 +428,66 @@ class _Tests:
         return out, lost
 
 
+def language(root: pathlib.Path, path: str) -> bool:
+    """言語の分かるファイルか。拡張子の無い物は、名前か、先頭の #! で見分ける。"""
+    name = path.rsplit("/", 1)[-1]
+    if "." in name.lstrip("."):
+        return name.rsplit(".", 1)[-1].lower() in LANGUAGES
+    if name in NAMED_SOURCES:
+        return True
+    try:
+        with open(root / path, "rb") as f:
+            return f.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def named_test(root: pathlib.Path, path: str) -> bool:
+    return D.hit(TEST_NAMES, path) and language(root, path)
+
+
+def _sort(root: pathlib.Path, plan: Plan, owner: D.Definition, every: list[str], given: set[str]) -> tuple[dict[str, dict[str, str]], list[str], list[str]]:
+    """(5 つの分け → {ファイル: 理由}, 一覧に載せるファイル, 試験のファイル)。どれにも入らないソースがあれば、名前を出して止める。
+
+    試験は、作り方の定義が言う場所と名前を先に見て、定義が決めていなければ言語ごとの名前の形で見分ける。分け方には頼らない（書き忘れると、規模が膨らみ試験が減る）。
+    """
+    out: dict[str, dict[str, str]] = {k: {} for k in SOURCES}
+    listed, at_tests, lost = [], [], []
+    off = {g["glob"]: g["reason"] for c in owner.components for g in (c.data.get("files") or {}).get("other") or [] if isinstance(g, dict) and g.get("reason")}
+    off |= {o["glob"]: o.get("reason") or "作り方の定義で外した物" for o in owner.data.get("outside") or []}
+    for p in every:
+        inside = any(p == r or p.startswith(r.rstrip("/") + "/") for r in plan.data["roots"])
+        kind = owner.place(p).kind
+        known = language(root, p)
+        if not (inside or known or kind in ("source", "test", "internal")):
+            continue
+        skip = plan.first("skip", p)
+        named = not inside and any(D.hit([g], p) for r in (plan.data.get("tests") or {}).get("kinds") or [] for g in globs_of(r) if not g.startswith("*"))      # 分け方が場所を名指しした試験
+        held = kind in ("test", "internal") or p.startswith(HELD) or named or not inside and kind == "control"
+        if skip:
+            out["外すと決めた物"][p] = skip["reason"]
+        elif p.startswith("tests/tools/") or p in given and not inside:
+            out["外すと決めた物"][p] = GIVEN
+        elif p not in given and (held or kind not in NOT_WRITTEN and not p.startswith(MADE) and named_test(root, p)):
+            out["試験"][p] = ""
+            at_tests.append(p)
+        elif inside:
+            listed.append(p)
+        elif kind == "generated" or p.startswith(MADE):
+            out["自動で作った物"][p] = "道具が作る"
+        elif kind == "depends":
+            out["外すと決めた物"][p] = FETCHED
+        elif why := next((w for g, w in off.items() if D.hit([g], p)), None):
+            out["外すと決めた物"][p] = why
+        elif kind != "source" and (D.hit(D.HARNESS_FILES, p) or owner.owner(p)[1] and not p.startswith(("db/", "docker/"))):
+            out["外すと決めた物"][p] = AROUND
+        else:
+            lost.append(p)
+    if lost:
+        raise CannotMeasure(*(f"{p}: どこにも数えていないソース（{MAP} の roots に入れて分け方を書くか、skip に理由を書いて外す）" for p in lost), code=2)
+    return out, listed, at_tests
+
+
 def measure(root: pathlib.Path) -> dict:
     """プログラム一覧の元の値。測れなければ CannotMeasure。"""
     root = pathlib.Path(root).resolve()
@@ -422,21 +498,15 @@ def measure(root: pathlib.Path) -> dict:
         owner = D.load(root)
     except D.DefinitionError as e:
         raise CannotMeasure(str(e)) from None
-    inside = [p for p in every if any(p == r or p.startswith(r.rstrip("/") + "/") for r in plan.data["roots"])]
-    at_tests = [p for p in every if p not in set(inside) and p not in given and not p.startswith("tests/tools/") and (plan.first("tests.kinds", p) or plan.first("tests.areas", p))]
-    skipped, listed, why = [], [], []
-    for p in inside:
-        if row := plan.first("skip", p):
-            skipped.append((p, row["reason"]))
-        elif plan.first("tests.areas", p) and re.search(r"\.(?:test|spec)\.\w+$|/__tests__/", p):
-            at_tests.append(p)                                            # 実装のフォルダに置いた画面の試験
-        else:
-            listed.append(p)
+    sources, listed, at_tests = _sort(root, plan, owner, every, given)
+    why = []
     rows = []
     layered = sorted({g.split("*")[0].split("{")[0] for m in plan.data["modules"] for g in globs_of(m)})
     for p in listed:
         area, kind, module = plan.first("files", p), plan.first("kinds", p), plan.first("modules", p)
-        counted = bool(kind and kind["count"] and owner.place(p).kind not in NOT_WRITTEN and p not in given and not p.startswith(MADE))
+        made = owner.place(p).kind == "generated" or p.startswith(MADE)
+        fetched = owner.place(p).kind == "depends"
+        counted = bool(kind and kind["count"] and not made and not fetched and p not in given)
         need = counted and any(p.startswith(x) for x in {x.split("/")[0] + "/" for x in layered})
         for name, got in (("files", area), ("kinds", kind), ("modules", module or not need)):
             if not got:
@@ -445,10 +515,12 @@ def measure(root: pathlib.Path) -> dict:
             key = (module or {}).get("key") if counted else None
             info = next((m for m in plan.modules if m["key"] == key), {}) if key else {}
             rows.append({"path": p, "area": area["area"], "kind": kind["kind"], "counted": counted, "module": key, "md": info.get("md"), "layer": info.get("layer")})
+            if not counted:
+                sources["自動で作った物" if made else "外すと決めた物"][p] = "道具が作る" if made else GIVEN if p in given else FETCHED if fetched else f"規模に数えない種類（{kind['kind']}）"
     if why:
         raise CannotMeasure(*why)
     tests = _Tests(root, plan, design, rows)
-    answers, unread = read_all(root, [r["path"] for r in rows] + at_tests, [*listed, *at_tests], design, tests.features)
+    answers, unread = read_all(root, [r["path"] for r in rows] + at_tests, [*listed, *at_tests], design, tests.features, at_tests)
     calls, lost = _calls(answers, listed)
     here = set(listed)
     tables = set(design.tables)
@@ -456,7 +528,9 @@ def measure(root: pathlib.Path) -> dict:
         a = answers.get(r["path"])
         r["lines"], r["code"], r["why"] = lines_in(root / r["path"]), a["code"] if a else None, unread.get(r["path"])
         a = a or {k: [] for k in ANSWER}
-        r["head"], r["desc"], r["ids"] = bool(a["head"]), first_sentence(a["head"]), id_shapes.opened(" ".join(a["head"]), NAMED)
+        if r["counted"]:
+            sources["実コード" if r["why"] is None else "数えられない"][r["path"]] = r["why"] or ""
+        r["head"], r["desc"], r["ids"] = bool(a["head"]) or bool(a["no_head"]), first_sentence(a["head"]), id_shapes.opened(" ".join(a["head"]), NAMED)
         r["uses"], r["calls"] = [x for x in a["uses"] if x in here], calls[r["path"]]
         r["reads"], r["writes"], r["any_table"], r["part"] = a["reads"], a["writes"], bool(a["any_table"]), a["part"] or None
         r["unresolved"] = [*a["unresolved"], *lost.get(r["path"], [])]
@@ -469,11 +543,16 @@ def measure(root: pathlib.Path) -> dict:
     used = collections.Counter(t for r in rows for t in set(r["uses"]))
     for r in rows:
         r["used_by"] = used[r["path"]]
-    sorted_tests, undecided, unread_tests = {}, [], []
+    sorted_tests, undecided, unread_tests, unknown_tests = {}, [], [], {}
     for p in sorted(at_tests):
-        if p in unread and not pathlib.PurePosixPath(p).name.startswith("."):
+        a = answers.get(p) or {}
+        if lines := a.get("unknown_tests"):
+            unknown_tests[p] = lines
+        if p in unread and language(root, p):
             unread_tests.append((p, unread[p]))
-        got, left = tests.sort(p, (answers.get(p) or {}).get("tests") or [])
+        elif a.get("code") and not a["tests"] and not lines and named_test(root, p):
+            unread_tests.append((p, "試験の名前なのに、試験が 1 本も読めない"))
+        got, left = tests.sort(p, a.get("tests") or [])
         undecided += left
         if got:
             sorted_tests[p] = got
@@ -481,7 +560,7 @@ def measure(root: pathlib.Path) -> dict:
         raise CannotMeasure(*(f"{x}: 業務機能か種類が決まらない試験（{MAP} の tests に場所を足す）" for x in undecided))
     have = {m["md"] for m in plan.modules if m["md"] and any(r["module"] == m["key"] for r in rows)}
     return {"commit": _git(root, "log", "-1", "--format=%h").strip(), "date": _git(root, "log", "-1", "--format=%cs").strip(), "plan": plan, "design": design,
-            "areas": plan.areas, "modules": [m for m in plan.modules if any(r["module"] == m["key"] for r in rows)], "rows": rows, "skipped": skipped, "stale": stale(plan, every), "unread_tests": unread_tests, "tests": sorted_tests,
+            "areas": plan.areas, "modules": [m for m in plan.modules if any(r["module"] == m["key"] for r in rows)], "rows": rows, "sources": {k: dict(sorted(v.items())) for k, v in sources.items()}, "unknown_tests": unknown_tests, "stale": stale(plan, every), "unread_tests": unread_tests, "tests": sorted_tests,
             "missing_modules": [k for k in design.modules if k not in have], **relations(rows, plan, design)}
 
 

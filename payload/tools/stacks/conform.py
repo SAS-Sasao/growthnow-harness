@@ -1,6 +1,6 @@
 """conform — 適合の試し。案件の作り方の定義と入口で、正しい変更は通り、悪い変更は決めた守りが止めるかを、その案件の中で確かめる。
 
-  run <部品 | - | --all> [--only K01,K21] [--limit 秒] [--json ファイル]     件（conform-cases.yaml の where が案件の物）を走らせる
+  run <部品 | - | --all> [--base <ref>] [--only K01,K21] [--limit 秒] [--json ファイル]     件（conform-cases.yaml の where が案件の物）を走らせる
 
 案件を一時の場所に写し、案件の実装・試験・仕様・確定と許しの記録を外して、案件が書いた例（script/gn/<部品>/conform/）を並べ替えて置く。案件のファイルと Git には触らない。
 守りは、案件の道具をそのまま呼ぶ。件ごとに「期待した符号だけが出たか」を見るので、別の理由で止まった物は「違う」になる。記録は使い回さない。
@@ -966,6 +966,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("command", choices=["run"])
     ap.add_argument("part", nargs="?")
     ap.add_argument("--all", action="store_true", help="自分で書いた部品の全部")
+    ap.add_argument("--base", help="比べる元（PR の CI）。定義から消えた部品の名前を、書き間違いと見分ける")
     ap.add_argument("--only", help="件の番号（, で区切る）。選んだ時の結果は、使えるにならない")
     ap.add_argument("--limit", type=float, default=LIMIT, help="1 つの部品の全部の件の上限の秒（既定 %(default)s）")
     ap.add_argument("--json", type=pathlib.Path, help="結果を書くファイル")
@@ -983,6 +984,9 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(f"走らせられる件でない: {'・'.join(x or '（空）' for x in odd)}")
         if not mine and (a.all or a.part == parts.NONE):
             parts.say("適合の試し: 案件が自分で書いた部品は無い（作り方の定義が無いか、同梱の部品だけ。同梱の部品の守りは、汎用版の試験が見る）")
+            done = {}
+        elif a.part and a.part not in mine and a.part in {*parts.before(root, a.base), *parts.left(root)}:
+            parts.say(f"適合の試し: 部品 {a.part} は今の定義に無いので、試す物が無い（確定した試験が残っていれば、parts の試験の段が止める）")
             done = {}
         elif not a.all and a.part not in mine:
             raise RuntimeError(f"部品 {a.part} は、案件が自分で書いた部品でない（ある: {'・'.join(mine) or '無し'}）")

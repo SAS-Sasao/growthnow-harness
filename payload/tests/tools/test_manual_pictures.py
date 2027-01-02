@@ -568,3 +568,10 @@ def test_HTML_の画面の名前も_画面一覧の名前を出す():
     got = render.build_names({"docs/01-requirements/03-system/functional-requirements.yaml": {"screens": [{"id": "SC-06", "name": "医療機関マスタ"}]},
                               SCREENS: {"items": [{"id": "SC-06", "name": "医療機関マスタ登録"}]}})
     assert got["SC-06"] == "医療機関マスタ登録"
+
+
+def test_画面の無い手順は_写しが無いと知らせない(tmp_path):
+    root = project(tmp_path)
+    capture(root)
+    manual(root, GOOD[1], {"do": "申請書を保管します", "expect": "—"})
+    assert found(root) == []

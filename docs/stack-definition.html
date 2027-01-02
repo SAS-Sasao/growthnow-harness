@@ -1049,6 +1049,7 @@ def _(box, state):
 </div>
 <ul>
 <li>DB を使う案件では、先に <code>uv run python tools/stacks/environment.py prepare</code> で道具と DB をそろえる</li>
+<li>承認の前の入口を <code class="nw">up</code> で起こせるのは、人が端末か会話から打った時だけである。起きた部品は、<code class="nw">up</code> が終わった後も動き続ける</li>
 <li><code class="nw">up</code> は <code class="nw">db_reset</code> を打つので、<code class="nw">env.services</code> の DB の中身は消える</li>
 <li><code class="nw">db_reset</code> と <code class="nw">seed</code> は、道具が起こした DB（<code class="nw">env.services</code>）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである</li>
 <li>部品の記録は <code class="nw">out/nightly/app/</code> に残る。<code class="nw">up</code> の記録は <code class="nw">up.log</code>。このフォルダを消すか、作業場所を動かすと、見張りが気づいて部品を止める</li>

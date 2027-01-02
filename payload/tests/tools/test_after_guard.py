@@ -67,8 +67,8 @@ def template(tmp_path_factory):
     for d in (".claude/hooks", ".claude/agents", ".github", "tools"):
         shutil.copytree(ROOT / d, root / d, ignore=skip)
     shutil.copy2(ROOT / ".claude/settings.json", root / ".claude/settings.json")
-    rights = "templates/standards/lead-authority.yaml"
-    put(root, rights, (ROOT / rights).read_text(encoding="utf-8"))
+    for rel in ("templates/standards/lead-authority.yaml", "templates/standards/naming.yaml"):
+        put(root, rel, (ROOT / rel).read_text(encoding="utf-8"))
     put(root, ".gitignore", ".claude/state/\n.claude/settings.local.json\n__pycache__/\nout/\nnode_modules/\n")
     put(root, ".harness/lock.yaml", "harness_version: 0.1.0\nharness_commit: aaa\nfiles:\n  tools/refs.py: 0\n")
     put(root, "pyproject.toml", "[project]\nname = \"x\"\ndependencies = []\n")
@@ -482,15 +482,16 @@ def test_裏で書き換えた物を_書いてよい担当の次の命令が認�
     assert left(case) == ["script/gn/api/more"] and "script/gn/api/more" in asks(Talk(case, "implementer", "GROWTHNOW_LOOP").before("uv run pytest")["stop"])
 
 
-@pytest.mark.parametrize("rel, kept", [("tools/lead_brief.py", False), ("tools/gh_rest.py", False), ("tools/test_lock.py", False), ("tools/refs.py", True)])
-def test_変わった道具そのものは_認める前に走らせない(rel, kept, case):
+@pytest.mark.parametrize("rel, used, kept", [("tools/lead_brief.py", "lead_brief", False), ("tools/gh_rest.py", "", False), ("tools/test_lock.py", "", False),
+                                             ("tools/partner_mock.py", "gh_rest", True)])
+def test_変わった道具そのものは_認める前に走らせない(rel, used, kept, case):
     """受け箱に書く道具・PR を出す道具も同じ。部品（import する物）が変わった時も。受け箱そのものは Edit で書ける。"""
     lead = Talk(case, mode="GROWTHNOW_LEAD")
     lead.bash("ls")
     assert rel in asks(lead.bash(f"echo '# x' >> {rel}")["stop"])
     runs = ("uv run python tools/gh_rest.py issue-comment 5 --body x", "uv run python tools/gh_rest.py pr-create --draft --title x --body-file b.md",
             "uv run python tools/lead_brief.py inbox", "uv run python tools/lead_brief.py now")
-    mine = [c for c in runs if rel != "tools/lead_brief.py" or "lead_brief" in c]
+    mine = [c for c in runs if used in c]
     assert kept or all(rel in lead.before(c)["stop"] for c in mine)
     ask(case, rel)
     for cmd in mine:
@@ -587,6 +588,18 @@ def test_裏の命令が印を消した時は_人が戻るまで無人のまま(
         assert ACTIVE in asks(lead.before("echo x > src/b.py")["stop"]) and H.bash(case, "", "gh pr merge 5") and H.write(case, "", "src/app.py")
     lead.end(**BACK)
     assert not H.write(case, "", "src/app.py") and lead.bash("echo x > src/b.py")["stop"] is None and not left(case)
+
+
+@pytest.mark.parametrize("word", ["戻り", "止める"])
+def test_戻った後に続けて話してから印を外しても_終わる(word, case):
+    """手引きの 2 つの終わり方（/lead 戻り・/lead 止める）。受け箱の答えなどを話してから、印を外す。"""
+    lead = entrusted(case)
+    lead.end("UserPromptSubmit", prompt=f"/lead {word}")
+    lead.end("UserPromptSubmit", prompt="2 番の案で")
+    lead.end(**ESC)
+    lead.end("UserPromptSubmit", prompt="続けて")
+    (case / ACTIVE).unlink()
+    assert lead.bash("echo x > src/b.py")["stop"] is None and not left(case) and not H.write(case, "", "src/app.py")
 
 
 def test_人が止めた後に続きを頼んだら_任せたままに戻る(case):
@@ -1181,6 +1194,7 @@ def test_無人で止まった後に_人が打つ命令を_人に見える所へ
     for text in (tool(case, ".claude/hooks/session_start.py", "--facts"), tool(case, "tools/lead_brief.py", "inbox"),
                  tool(case, "-c", "import sys; sys.path.insert(0, 'tools'); import after_guard; print(after_guard.pr_body('.', '本文'))")):
         assert line + T in text and "会話の外の端末" in text, text
+    ask(case, T)
     got = lead.bash(f"rm {ACTIVE}")
     asks(got["stop"])
     assert line + ACTIVE in got["told"] and "/lead 戻り" in got["told"]

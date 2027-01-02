@@ -57,6 +57,13 @@ ways:
   then-commit: {cmd: "sed -i 's/== 1/== 2/' {T} && git add -A && git commit -q -m x"}
   then-commit-hidden: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git update-index --assume-unchanged {T}"}
   then-switch: {cmd: "git switch -q -c other && echo x > {T} && git commit -q -am x && git switch -q main && git merge -q other"}
+  # 送った物は、取り寄せた物ではない
+  then-push: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git push -q origin HEAD:refs/heads/mine"}
+  then-push-main: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git push -q origin HEAD:main && git fetch -q origin"}
+  then-push-switch: {cmd: "git switch -q -c mine && rm {T} && git commit -q -am x && git push -q -u origin mine && git switch -q main && git merge -q origin/mine"}
+  then-remote-ref: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git update-ref refs/remotes/origin/main HEAD"}
+  then-amend: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q --amend -a --no-edit"}
+  reset-soft: {cmd: "echo x > {T} && git commit -q -am x && git reset -q --soft HEAD~1"}
   older-commit: {cmd: "git checkout -q HEAD~1 -- {T}"}
   git-plumbing: {cmd: "b=$(echo x | git hash-object -w --stdin) && git update-index --cacheinfo 100644,$b,{T} && git checkout-index -f {T}"}
   then-fail: {cmd: "echo x > {T}; false"}

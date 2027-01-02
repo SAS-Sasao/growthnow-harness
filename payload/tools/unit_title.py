@@ -2,7 +2,7 @@
 
 題は単体テスト仕様書の「ケース」の欄に出る。書き方（条件とどうなるかを 1 文で）は Skill test-plan の「ケースの題（name）」。
 機械で見るのは次だけで、文として条件と結果が書けているかは人が読んで確かめる。
-  止める: 題が無い・文でない（並び・改行）・40 字を超える・同じ冊で重なる・番号やエラーの記号や部品の名前だけ
+  止める: 題が無い（仮の題を含む）・文でない（並び・改行）・全角 40 字（半角は 0.5 字）を超える・同じ冊で重なる・番号やエラーの記号や部品の名前だけ
   知らせる: 題の中に番号やエラーの記号・部品の名前が混ざる
 止めるのは project.yaml の checks.unit_case_title が error の案件だけ（spec_check の U7）。
 """
@@ -14,7 +14,8 @@ import unicodedata
 import id_shapes
 
 KEY = "unit_case_title"          # project.yaml の checks の欄。error = 止める / warn（書かないときも）= 件数を知らせる
-LIMIT = 40
+LIMIT = 40                       # 全角の字数。半角は 0.5 字
+NOT_YET = ("", "TBD", "未定", "ここに名前を書く")   # 仮の題（空の原本の置き字を含む）は、題が無いと数える
 MISSING, SHAPE, LONG, CODES, SAME = "無い", "形", "長い", "記号", "重なる"
 SAYS = {MISSING: "題が無い", SHAPE: "文でない", LONG: f"{LIMIT} 字を超える", CODES: "記号や部品の名前だけ", SAME: "重なる"}
 ID_IN_TITLE = re.compile(rf"(?<![A-Za-z0-9-])(?:{id_shapes.of(*id_shapes.KINDS)})(?![A-Za-z0-9])")
@@ -38,6 +39,11 @@ def normalized(title: str) -> str:
     return "".join(unicodedata.normalize("NFKC", title).split())
 
 
+def width(title: str) -> float:
+    """題の長さ。全角（East Asian Width の W・F・A）は 1、半角は 0.5 と数える。"""
+    return sum(1 if unicodedata.east_asian_width(c) in "WFA" else 0.5 for c in title)
+
+
 def _parts(ut: dict, module_name: str) -> list[str]:
     """このケースの部品の名前（呼ぶ所の関数とその区切り・モジュールの名前）。長いものから外す。"""
     target = ut.get("target") if isinstance(ut.get("target"), dict) else {}
@@ -49,12 +55,12 @@ def _parts(ut: dict, module_name: str) -> list[str]:
 def faults(ut: dict, module_name: str = "") -> list[str]:
     """この題を止める理由の種類。重なりは 1 件では分からないので duplicates で見る。"""
     title = ut.get("name")
-    if title is None or (isinstance(title, str) and title.strip() in ("", "TBD")):
+    if title is None or (isinstance(title, str) and title.strip() in NOT_YET):
         return [MISSING]
     if not isinstance(title, str) or "\n" in title.strip():
         return [SHAPE]
     title = title.strip()
-    out = [LONG] if len(title) > LIMIT else []
+    out = [LONG] if width(title) > LIMIT else []
     rest = ERROR_CODE.sub(" ", ID_IN_TITLE.sub(" ", title))
     for name in _parts(ut, module_name):
         rest = rest.replace(name, " ")
@@ -77,6 +83,6 @@ def duplicates(units: list[tuple[str, dict]]) -> list[list[tuple[str, dict]]]:
     seen: dict[tuple[str, str], list[tuple[str, dict]]] = {}
     for where, ut in units:
         title = ut.get("name")
-        if isinstance(title, str) and title.strip() not in ("", "TBD"):
+        if isinstance(title, str) and title.strip() not in NOT_YET:
             seen.setdefault((book_key(ut), normalized(title)), []).append((where, ut))
     return [rows for rows in seen.values() if len(rows) > 1]

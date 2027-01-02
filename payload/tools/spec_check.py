@@ -1351,7 +1351,8 @@ def check_unit_titles(repo: Repo, rep: Report) -> tuple[bool, str]:
         rep.add("info", "U7", "specs/unit/", f"題に番号やエラーの記号・部品の名前が混ざるケースが {len(mixed)} 件（{_some(mixed, 5)}）。題は業務の言葉で書く")
     if strict:
         for (kind, where), ids in sorted(found.items(), key=lambda x: (x[0][1], x[0][0])):
-            rep.err("U7", where, f"ケースの題（name）が{unit_title.SAYS[kind]}: {_some(ids)}（書き方は .claude/skills/test-plan の「ケースの題」）")
+            said = "が無い" if kind == unit_title.MISSING else f"が{unit_title.SAYS[kind]}"
+            rep.err("U7", where, f"ケースの題（name）{said}: {_some(ids)}（書き方は .claude/skills/test-plan の「ケースの題」）")
         for rows in same:
             rep.err("U7", rows[0][0], f"同じ冊でケースの題（name）が重なる: {_some([str(u.get('id')) for _, u in rows])}「{rows[0][1]['name']}」")
     note = ""
@@ -1365,7 +1366,7 @@ def check_unit_titles(repo: Repo, rep: Report) -> tuple[bool, str]:
     return strict, note
 
 
-def check_unit_spec(repo: Repo, rep: Report):
+def check_unit_spec(repo: Repo, rep: Report, release: str | None = None):
     need = required_patterns(repo)
     if not need and not repo.units:
         return
@@ -1383,7 +1384,8 @@ def check_unit_spec(repo: Repo, rep: Report):
         if empty(ut.get("name")) and empty(ut.get("from")):
             untitled.append((where, str(ut.get("id"))))
     if untitled and not strict:      # 止める案件は、題が無いことを check_unit_titles が誤りにする
-        rep.warn("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本）。"
+        # 止めない案件は、版のタグを打つ検査（--release）では知らせるだけにする（中の警告はここで誤りに変わる）
+        (rep.warn if not release else lambda *a: rep.add("info", *a))("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本）。"
                                       f"{'・'.join(i for _, i in untitled[:5])}{' ほか' if len(untitled) > 5 else ''}。"
                                       "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く"
                                       + (f"（{note}）" if note else ""))   # かっこの中は、ゲートの記録と比べる鍵に入らない
@@ -2975,7 +2977,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_design_conflicts(repo, rep, release)
     check_changes(repo, rep, release, gate_name)
     check_gherkin(repo, rep, release)
-    check_unit_spec(repo, rep)
+    check_unit_spec(repo, rep, release)
     check_test_trace(repo, rep, release)
     check_operation_docs(repo, rep)
     check_level_cover(repo, rep, release)

@@ -189,6 +189,8 @@ def _headless(path: pathlib.Path) -> list[tuple]:
     for ws in [w for w in load_workbook(path) if w.title.startswith("2-")]:
         top = next((r for r in range(1, ws.max_row + 1) if _line(ws, r)[0].startswith("【")), ws.max_row + 1)   # 証跡の始まり（上の項目の表は、見出しの行を持たない）
         for s in [s for s in _pages(ws)[1:] if s >= top]:
+            if not any(_line(ws, s)) and s not in [i.anchor._from.row + 1 for i in ws._images]:   # 塊の間の空きの 1 行が頁の頭に来てもよい（次の行は題）
+                s += 1
             if not EB._is_lead(ws, s):
                 out.append((ws.title, s, _line(ws, s)))
             elif _line(ws, s)[0].startswith("行 ") and _line(ws, s)[0].endswith("（続き）") and EB.ST.in_own_table(ws.cell(row=s + 1, column=1)) and _line(ws, s + 1) != DB_HEAD:

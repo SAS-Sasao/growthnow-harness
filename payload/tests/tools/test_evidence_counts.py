@@ -141,12 +141,12 @@ def test_決まらない段に_test_level_を書けば_その段の判定で決�
     assert _row(root, "結合テスト", ["結合テスト"])[0] == PC.UNMET
 
 
-def test_どのフェーズにも当たらない段は_テストのフェーズの根拠に出す(tmp_path):
+def test_どのフェーズにも当たらない段が不合格なら_テストのフェーズを満たすと言わない(tmp_path):
     root = TG.staged(tmp_path, levels=(LV, "性能テスト"))
     TG._stage(root, n=1, test_level="総合テスト", verdict="不合格")
     SR.collect(root)
     r, why = _row(root, LV, ["要件定義", LV])
-    assert r == PC.MET and "どのフェーズにも当たらない段" in why and "性能テスト（不合格）" in why, why
+    assert r == PC.UNMET and "どのフェーズにも当たらない段" in why and "性能テスト（不合格）" in why and "test_level" in why, why
     r, why = _row(root, LV, ["要件定義", LV, "総合テスト"])
     assert "性能テスト" not in why, why
 
@@ -182,3 +182,71 @@ def test_Git_に無い版の理由の文は_空白で始まらない(tmp_path):
         subprocess.run(["git", "-C", str(root), *args], check=True)
     whys = [f["why"] for f in EB.inspect(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE)) if "Git に無い" in str(f["why"])]
     assert whys and [w for w in whys if w != w.strip()] == [], whys
+
+
+@pytest.mark.parametrize("records", ["仕様だけ", "記録も"])
+@pytest.mark.parametrize("name, value", [("総合テスト", ""), ("ITa", "総合テスト")])
+def test_計画のどの段も数えない結合テストの仕様と記録は_検査の誤りになる(tmp_path, name, value, records):
+    root = TG.staged(tmp_path, levels=(name,))
+    TG._stage(root, counts=TG.HAND, **({"test_level": value} if value else {}))
+    if records == "仕様だけ":
+        (root / "out/evidence").rename(root / "out/別の場所")
+    errs = [m for lv, _, _, m in SR.check_plan(root) if lv == "error"]
+    assert any("内部結合テスト" in m and "数える段が無い" in m and "次に打つ物" in m for m in errs), errs
+    assert any("外部結合テスト" in m for m in errs), errs
+
+
+def test_計画のどの段も数えない単体テストも_検査の誤りになる(tmp_path):
+    root = TA._unit_stage(tmp_path)
+    assert not [m for *_, m in SR.check_plan(root) if "単体テスト" in m]
+    TA._edit(root, SR.PLAN, lambda d: d["levels"][0].update(name="総合テスト"))
+    assert [m for *_, m in SR.check_plan(root) if "単体テスト" in m]
+
+
+def test_数える段がそろっていれば_誤りは出ず_計画の無い案件も止めない(tmp_path):
+    root = TG.staged(tmp_path)
+    assert SR.check_plan(root) == []
+    (root / SR.PLAN).rename(root / "別の場所.yaml")
+    assert SR.check_plan(root) == []
+
+
+def test_数える段の無い記録に_NG_があれば_フェーズを満たすと言わず_集計も記録が無いと言わない(tmp_path):
+    root = TG.staged(tmp_path, levels=("総合テスト",))
+    TG._stage(root, counts=TG.HAND)
+    TE.run_dir(root, "order-2", TE.good_records(), TE.LATE)
+    assert _row(root, "総合テスト", ["総合テスト"])[0] == PC.UNMET
+    said = SR.collect(root)
+    assert "実行の記録が無い" not in said and "数える段が無い" in said, said
+
+
+# ---------------------------------------------------------------- コミットしていない直しのある木で回した単体テスト
+def _git_unit(tmp: pathlib.Path) -> pathlib.Path:
+    root = TA._unit_stage(tmp, junit=False)
+    (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    return root
+
+
+@pytest.mark.parametrize("change, clean", [("なし", True), ("直し", False), ("新しいファイル", False), ("記録だけ", True), ("集計だけ", True)])
+def test_コミットしていない直しのある木で回した単体テストは_合格と言わず_止めずに注意を出す(tmp_path, change, clean):
+    root = _git_unit(tmp_path)
+    for name, rel in (("直し", "app.py"), ("新しいファイル", "new.py"), ("記録だけ", "out/evidence/a.txt"), ("集計だけ", "docs/00-project/test-counts.yaml")):
+        if change == name:
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text("x = 2\n", encoding="utf-8")
+    TA._junit(root)
+    got = EB.unit_results(root, root / "out/evidence/unit/junit.xml")
+    assert {g["result"] for g in got["got"].values()} == ({"OK"} if clean else {"未実施"})
+    assert got["errors"] == []   # 試験を先に書く進め方の邪魔をしない
+    said = [m for m in got["warns"] if "コミットしていない直し" in m]
+    assert bool(said) is not clean
+    assert clean or all("コミットしていない直し" in g["message"] for g in got["got"].values())
+
+
+def test_回の頭の後で直した時も_テストの記録の印で分かる(tmp_path):
+    root = _git_unit(tmp_path)
+    TA._junit(root)
+    f = root / "out/evidence/unit/junit.xml"
+    f.write_text(f.read_text(encoding="utf-8").replace("<properties>", '<properties><property name="dirty" value="1"/>'), encoding="utf-8")
+    assert {g["result"] for g in EB.unit_results(root, f)["got"].values()} == {"未実施"}

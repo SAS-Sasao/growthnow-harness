@@ -21,8 +21,8 @@ SECRETS = [("csrf",), ("csrf", "token"), ("xsrf", "token"), ("refresh",), ("refr
 CONTACTS = [("mail",), ("email",), ("e", "mail"), ("mail", "address"), ("phone", "number"), ("mobile", "phone"), ("tel",), ("fax", "no"), ("postal", "code"), ("birth", "date"),
             ("home", "address"), ("account", "holder")]
 # 社員番号。人と結び付くので、数だけの番号でも伏せる（行は「何行目」でたどれる）
-STAFF = [(who, what) for who in ("employee", "staff", "emp") for what in ("no", "number", "code", "cd")]
-JAPANESE = ["社員番号", "社員コード", "従業員番号", "職員番号", "社員 ID", "スタッフコード",
+STAFF = [(who, what) for who in ("employee", "staff", "emp", "shain", "tanto") for what in ("no", "number", "code", "cd")]
+JAPANESE = ["社員No", "社員 No.", "社員ＮＯ", "社員CD", "従業員No", "担当者コード", "担当者番号", "担当者CD", "社員番号", "社員コード", "従業員番号", "職員番号", "社員 ID", "スタッフコード",
             "ログイン ID", "ログインID", "ログインＩＤ", "ログイン名", "ユーザー ID", "ユーザID", "ユーザー名", "利用者 ID", "利用者ID", "メール", "メールアドレス", "Ｅメール", "電話", "電話番号",
             "携帯電話", "住所", "氏名", "生年月日", "口座名義", "パスワード", "認証コード", "暗証番号"]
 
@@ -92,6 +92,7 @@ KEEP += [(n, "テスト品Ｘ") for n in ("product_name", "product_name_kana", "
 KEEP += [("メール送信件数", 3), ("メール送信済み", True), ("メールの状態", "送信済み"), ("電話の件数", 2), ("住所の件数", 4), ("トークンの数", 120), ("ログイン日時", "2028-02-15 10:00:00"), ("利用者区分", "社員")]
 KEEP += [("employee_id", UUID), ("staffId", 1024), ("employee_count", 12), ("staff_type", "正社員"), ("approved_by", "E00001"), ("registered_by", "E00002"), ("承認者", "E00001")]
 KEEP += [(n, "A00123456") for n in ("temp_id", "temp_code", "tempNo", "template_no", "attempt_no", "item_code", "plugin_id", "exempt_code")]   # emp・login を一部に含むだけの名前
+KEEP += [("医療機関担当者番号", "C00000001"), ("担当者数", 3), ("社員Note", "x"), ("tanto_count", 3), ("社員区分", "正社員")]
 KEEP += [("author", "SYS"), ("cancel_key", "K1"), ("institution_code", "H000000001"), ("request_id", "IT-01_P01_S02"), ("order_no", "J0000001"), ("refresh_interval", 30), ("approved_by", UUID),
          ("担当", "佐藤"), ("contact_no", "C00000001"), ("contact_status", "担当中"), ("refreshed", True), ("zip_file", "IF01_000001.csv")]
 

@@ -388,7 +388,7 @@ class Environment:
             inner = _ports(_services(data)[service])[0]
             said = self._docker(name, "port", service, inner, quiet=True)
             m = re.fullmatch(r"127\.0\.0\.1:([1-9]\d*)", said.stdout.strip())
-            if said.returncode or not m:
+            if not m:
                 raise CannotRun(f"{name} の {service} が、番号 {inner} を出していない（起こした後にファイルが変わった）。prepare を打ち直す")
             ports[service] = m[1]
         return fill(data, ports)

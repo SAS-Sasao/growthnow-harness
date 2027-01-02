@@ -657,6 +657,14 @@ def test_人がいない間と担当は_別の書き方でも承認の記録を�
     assert bash(hooked, agent, cmd, env) == "deny"
 
 
+def test_まとめて書き換える形は_記録がある案件だけで止める(hooked, tmp_path):
+    import shutil
+    shutil.copytree(hooked, tmp_path / "p")
+    (tmp_path / "p" / UNLOCKS).unlink()
+    for cmd in ("sed -i 's/a/b/' docs/00-project/*.yaml", "find docs/00-project -name '*.yaml' -exec sed -i 's/a/b/' {} +"):
+        assert bash(hooked, "pm-planner", cmd) == "deny" and bash(tmp_path / "p", "pm-planner", cmd) == "allow", cmd
+
+
 @pytest.mark.parametrize("cmd", READ)
 def test_承認の記録を読む命令と_申し出の文の中の名前は止めない(hooked, cmd):
     from test_test_lock import hook

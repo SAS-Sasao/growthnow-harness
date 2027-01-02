@@ -445,7 +445,7 @@ def _phase_stages(root: pathlib.Path, plan: dict, phase: dict) -> tuple[dict, li
         said = [name] + [_s(r.get("task")) for r in plan.get("schedule") or [] if isinstance(r, dict) and _s(r.get("wbs")) in _numbers(p)]
         mine = {x for n in said for x in WPH.match(n, phases)}
         levels = [n for n, to in at.items() if mine & to or n == name]
-        return {"levels": levels, "says": bool(levels or mine & tests or re.search("テスト|試験", name)), "lack": [], "odd": []}
+        return {"levels": levels, "says": bool(levels or mine & tests or re.search("テスト|試験", name)), "lack": [], "odd": [], "other": bool(mine)}
 
     every = master_phases(plan)
     got = {id(p): of(p) for p in [*every, phase]}
@@ -454,7 +454,7 @@ def _phase_stages(root: pathlib.Path, plan: dict, phase: dict) -> tuple[dict, li
     shown = own["says"]
     if lone and not shown and every and _s(every[-1]["id"]) == _s(phase.get("id")):   # 最後のフェーズ。ここで言わないと、誰も言わずに終わる
         rows = {_s(r.get("level")): _s(r.get("verdict")) for r in SR._rows(_load(root, SR.FILE).get("stages"))}
-        shown = not any(got[id(p)]["says"] for p in every) or any(rows.get(n) not in SR.PASSED for n in lone)
+        shown = not own.get("other") and not any(got[id(p)]["says"] for p in every) or any(rows.get(n) not in SR.PASSED for n in lone)
     return own, lone, shown
 
 

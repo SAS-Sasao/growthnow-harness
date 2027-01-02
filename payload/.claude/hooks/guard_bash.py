@@ -29,6 +29,8 @@ from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason
 inp = read_strict()
 if not after_bash.sound(str(root(inp)), os.path.dirname(os.path.abspath(__file__))):      # 守りの写しが書き換わっている。settings.json の文が、案件の側で見直す
     raise SystemExit(3)
+if why := after_bash.unsure(str(root(inp))):
+    deny(why)
 cmd = (inp.get("tool_input") or {}).get("command", "")
 agent = who(inp)
 

@@ -6,15 +6,11 @@
 動く時: Bash の後（失敗した命令の後も）・次の Bash と Edit と担当を起こす前・終わる時・設定の読み直し・人の入力と Esc（人が戻ったかを見るだけ）。
 ここは速い道だけを持つ: 前に見た時から、守る物の stat（ctime を含む）が 1 つも変わっていなければ、中身を読まずに通す。
 落ちたとき・何も出さずに終わったときは、settings.json の文が案件の側の物で見直し、それも動かなければ人に知らせる（無人なら止める）。通すときも必ず {} を出す。"""
-import atexit
-import fnmatch
 import hashlib
 import json
 import os
-import shutil
 import stat
 import sys
-import tempfile
 import time
 
 KEPT = "growthnow-after"                     # 控えの置き場（.git の下。担当が書く場所の外）
@@ -27,6 +23,8 @@ TRACE = "lead-entrusted"                     # .git の直下の跡。任せて�
 # 守りの台本と担当の表（.claude/hooks/・tools/）は、控えの写し（code/）の側で動くので、ここには無い
 RULES = ("templates/standards/lead-authority.yaml", "docs/00-project/lead-policy.yaml", "docs/02-design/00-architecture/build-definition.*", "docs/00-project/test-locks/*.json")
 VIEWS: dict[str, str] = {}
+TRUE: set[str] = set()                        # 中身を指紋と照らし終えた控えの要約
+WAIT = 5                                      # 秒。控えが読めない時に、並んで動く後ろの守りが作り直すのを待つ
 
 
 def place(root: str) -> str:
@@ -53,26 +51,80 @@ def mark(root: str) -> list[str]:
         return ["", "", "", ""]
 
 
+def blob(data: bytes, size: int = 40) -> str:
+    """Git と同じ取り方の指紋。"""
+    return hashlib.new("sha1" if size == 40 else "sha256", b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def flat(data: bytes) -> bytes:
+    """改行の変換では変わらない形（確定の一覧の指紋と同じ。中身が文でない物はそのまま）。"""
+    return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
+
+
+def true(fp: str, data: bytes) -> bool:
+    """中身が指紋のとおりか。リンクの指紋は行き先の物なので、ここでは見ない。"""
+    sha = fp.split()[1]
+    return fp.startswith("120000") or sha in (blob(flat(data), len(sha)), blob(data, len(sha)))
+
+
+def honest(seal: str, have: dict) -> bool:
+    """控えの決まりの中身が、どれも指紋のとおりか（要約だけを合わせた書き換えを、前の守りも見つける）。"""
+    if seal not in TRUE and all(true(fp, text.encode("utf-8", "surrogateescape")) for fp, text in have["files"].values()):
+        TRUE.add(seal)
+    return seal in TRUE
+
+
 def rules(root: str) -> dict | None:
-    """控えのうち、前の守りも読む分（認めた版の決まり・無人か・写しの要約）。無い・壊れた・印と合わない時は None。
+    """控えのうち、前の守りも読む分（認めた版の決まり・無人か・写しの要約）。無い・壊れた・印や中身の指紋と合わない時は None。
     並んで動く後ろの守りが書き換えている途中なら、少し待つ。"""
     path = os.path.join(place(root), "rules.json")
     for _ in range(20):
         try:
             with open(path, encoding="utf-8") as f:
                 seal, _, body = f.read().partition("\n")
-            if seal == hashlib.sha256(body.encode()).hexdigest() and mark(root)[2] in ("", seal):
-                return json.loads(body) | {"seal": seal}
+            want = mark(root)[2]
+            if seal == hashlib.sha256(body.encode()).hexdigest() and (not want or seal in want.split(",")) and honest(seal, have := json.loads(body)):
+                return have | {"seal": seal}
         except FileNotFoundError:
             return None
-        except (OSError, ValueError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
             pass
         time.sleep(0.01)
     return None
 
 
+def unsure(root: str) -> str:
+    """人がいないのに、1 度は見た案件の控えが読めない時の、止める訳。作業の木の決まりで通さない。並んで動く後ろの守りが作り直せば、空。"""
+    root = str(root)
+    if not (headless() or os.path.lexists(os.path.join(root, ACTIVE)) or traced(root)) or not (mark(root)[0] or traced(root) or os.path.isdir(place(root))):
+        return ""
+    end = time.time() + WAIT
+    while rules(root) is None:
+        if time.time() > end:
+            return "実行の後の守りの控えが読めないので、人が認めた版の決まりで確かめられない。後ろの守り（after_bash）が作り直すので、もう一度打つ。続けて止まるときは人に伝える"
+        time.sleep(0.05)
+    return ""
+
+
+def older(root: str) -> str:
+    """止める文に足す訳と、人が打つ命令。認めた版と今の中身が同じなら空。違いの名前は、後ろの守りが控えに書いた物（作業の木の決まりは読まない）。"""
+    import shlex
+    try:
+        paths = (rules(root) or {}).get("open")
+        names = [shlex.quote("".join(c if c.isprintable() else "?" for c in p)) for p in paths[:8]]
+    except Exception:          # 訳が作れなくても、止めることは変えない
+        return ""
+    if not names:
+        return ""
+    return (f"\n（人が最後に認めた版で決めている。今の中身と違う: {'・'.join(names)}{f' ほか {len(paths) - 8} 件' * (len(paths) > 8)}。"
+            f"main に入った物でも、この写しで直した物は認めるまで前の版で決める。正しい変更なら、人が会話の外の端末で打つ: uv run python tools/after_guard.py accept {' '.join(names)}）")
+
+
 def lay(files: dict[str, str]) -> str:
     """決まりの中身を、案件と同じ並びで一時のフォルダに置く。終わる時に消える。"""
+    import atexit           # 使う時だけ読む（速い道を遅くしない）
+    import shutil
+    import tempfile
     top = tempfile.mkdtemp(prefix="gn-rules.")
     atexit.register(shutil.rmtree, top, ignore_errors=True)
     for path, text in files.items():
@@ -95,6 +147,7 @@ def view(root: str) -> str:
 
 
 def ruled(path: str) -> bool:
+    import fnmatch
     return any(fnmatch.fnmatch(path, g) for g in RULES)
 
 

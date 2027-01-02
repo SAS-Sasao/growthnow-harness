@@ -146,7 +146,7 @@ jobs:
           git fetch --no-tags origin "$GITHUB_BASE_REF"   # 浅く取らない（履歴が切れ、次の検査が過去のコミットまで PR の物と数える）
           uv run python tools/test_lock.py check --base FETCH_HEAD
       - name: 守る物（確定したテスト・守り・道具・流れ）が base と違う所の一覧（知らせるだけ。認めるのは PR の承認）
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
         run: uv run python tools/after_guard.py pr --base FETCH_HEAD
       - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}

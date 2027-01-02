@@ -16,7 +16,8 @@ Git の取り込みと切り替え（取り寄せた物・前からあった物�
 控えは .git/growthnow-after/（消えた・壊れたら、前に見た commit から作り直して比べる）。任せている間に、印や控えが読めなければ無人とみなす。
 違いが残る間、守りは人が最後に認めた版で決める。決まりのファイル（after_bash.RULES）は控えの rules.json から、台本・担当の表・道具は控えの写し（code/）から読む。
 docker の類（policy.json で環境の担当だけが書く所と、根の compose）は止めない。人がいない間に変わった物の名前を、終わりと PR の本文に出す（人が戻った後の会話の始めと終わりにも）。
-限り: 控え・印（.claude/state/）・任せた跡（.git/lead-entrusted）をそろえて消すか作り替える動き・控えの速い道（quick）だけを合う形に作り替える動き・
+限り: 替えた中身を commit してから控えと印（.claude/state/）の 2 つを消す動き・作業の木と控え（rules.json・state.json）と印を要約までそろえて作り替える動き・
+控えの速い道（quick）だけを合う形に作り替える動き・写し（code/）の守りが裏で替わった直後の 1 つの命令・
 会話の裏で動き続けている命令から「人が戻った」と知らせる動き・1 つの命令の中で変えて走らせて元に戻す動き・
 別の写しで書いて遠隔に送ってから取り寄せた物・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
 案件が test_lock.py や _common.py を変えていると、同期は前の版を残す。ここでは新しい名前を求めない。
@@ -84,13 +85,7 @@ def above(files) -> set[str]:
     return out
 
 
-def blob(data: bytes, size: int = 40) -> str:
-    return hashlib.new("sha1" if size == 40 else "sha256", b"blob %d\0" % len(data) + data).hexdigest()
-
-
-def flat(data: bytes) -> bytes:
-    """改行の変換では変わらない形（確定の一覧の指紋と同じ。中身が文でない物はそのまま）。"""
-    return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
+blob, flat = quick.blob, quick.flat
 
 
 def part(path: str, data: bytes) -> bytes | None:
@@ -397,7 +392,7 @@ class Guard:
     def load(self) -> None:
         empty = {"snap": {}, "head": "", "heads": [], "seen": {}, "good": {}, "odd": {}, "stat": {}, "names": [], "links": [], "flags": [],
                  "later": [], "open": {}, "undone": [], "index": [], "late": [], "code": "", "copied": ["", {}], "broken": "", "since": 0,
-                 "active": "", "lost": "", "back": [], "alone": "", "docker": [], "told": [], "area": [], "rows": []}
+                 "rules": "", "active": "", "lost": "", "back": [], "alone": "", "docker": [], "told": [], "area": [], "rows": []}
         self.size, self.runs, self.extra, self.seen_now, self._stash = 40, (), (), {}, None
         self._heads, self.doing = None, False
         if self.git_dir and b"objectformat = sha256" in self._config():
@@ -405,6 +400,10 @@ class Guard:
         mark, self.was, self.first, self.rules = quick.mark(self.root), empty, True, quick.rules(str(self.root))
         if state := sealed(self.kept, mark[0]):
             self.was, self.first = empty | state, False
+        if not self.first and self.was["rules"] != (self.rules or {}).get("seal"):          # 控えの決まりだけが替わっている。捨てて、認めた版から作り直す
+            if self.was["rules"] and "," not in mark[2]:
+                self.news.append("人が最後に認めた版の控え（rules.json）が書き換わったか消えていたので、作り直した。覚えがなければ、直前に動いた命令と台本を見る")
+            self.rules = None
         self.base = mark[1]
         self.lost = self.first and bool(self.base or (self.kept / "code").exists())
 
@@ -694,6 +693,8 @@ class Guard:
             return False
         inp = {"hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": str(self.root), **({"agent_type": self.agent, "agent_id": self.agent} if self.agent else {}),
                "tool_input": {"file_path": str(self.root / path), "content": text}}
+        if self.alone and self.rules is None:           # 控えが消えた・書き換わった間の書き込み。認めた版で確かめられないので、人に聞く
+            return False
         env = dict(os.environ)
         if any(r.get("lone") and r["tool"] == "Bash" for r in self.running()):          # 無人の命令が動いている間は、その中からの知らせかもしれない
             env["GROWTHNOW_LEAD"] = "1"
@@ -795,11 +796,16 @@ class Guard:
                 fp in w["seen"].get(p, []) or p not in w["open"] and self.equal(p, self.now.get(p), fp) for p, fp in self.tree(head).items()):
             w["heads"], w["head"] = [*[h for h in w["heads"] if h != head], head][-200:], head
         self.copy()
-        rules, seal = self.seal_rules(), put_sealed(self.kept / "state.json", w)
-        try:
-            put(self.root / MARK, f"{seal} {w['head']} {rules}{' lead' * bool(w['active'] or w['lost'])}")
-        except OSError:
-            pass
+        had = quick.mark(self.root)
+        rules, text = self.seal_rules()
+        w["rules"] = rules
+        seal, state = pack(w)
+        if had[0]:                                  # どこで切れても控えが読めるように、先に、前と後の両方の要約を印に書く
+            self.sign(",".join(dict.fromkeys((had[0].split(",")[-1], seal))), ",".join(dict.fromkeys(x for x in (had[2].split(",")[-1], rules) if x)))
+        put(self.kept / "state.json", state)
+        if text:
+            put(self.kept / "rules.json", text)
+        self.sign(seal, rules)
         trace, code = quick.trace(str(self.root)), str(self.kept / "code")
         if w["active"] or w["lost"]:
             put(pathlib.Path(trace), "")
@@ -814,27 +820,36 @@ class Guard:
         else:
             put(self.kept / "quick", "\0".join([f"{quick.headless()} {quick.total(paths)}", *paths]))
 
+    def sign(self, state: str, rules: str) -> None:
+        """控えの要約を、控えとは別の所（印）に書く。"""
+        w = self.was
+        try:
+            put(self.root / MARK, f"{state} {w['head']} {rules}{' lead' * bool(w['active'] or w['lost'])}")
+        except OSError:
+            pass
+
     def text(self, path: str) -> str | None:
         """認めた版の中身。無いのが正しい・見つからない時は None。"""
         fp = self.was["snap"].get(path)
         if not fp or fp == "unreadable":
             return None
-        if self.now.get(path) == fp:
-            return (self.root / path).read_bytes().decode("utf-8", "surrogateescape")
+        if self.now.get(path) == fp and quick.true(fp, data := (self.root / path).read_bytes()):          # 指紋を取った後に替わった中身は使わない
+            return data.decode("utf-8", "surrogateescape")
         if data := self.git("cat-file", "blob", fp.split()[1]):
             return data.decode("utf-8", "surrogateescape") if not fp.startswith("120000") else None
         kept = ((self.rules or {}).get("files") or {}).get(path) or ["", None]
         return kept[1] if kept[0] == fp else None
 
-    def seal_rules(self) -> str:
-        """前の守りも読む分（rules.json）をしまい、要約を返す。中身が前と同じなら書かない。"""
+    def seal_rules(self) -> tuple[str, str]:
+        """前の守りも読む分（rules.json）の要約と、書く文。中身が前と同じなら、文は空。"""
         w, had = self.was, self.rules or {}
         fps, files = {p: fp for p, fp in w["snap"].items() if quick.ruled(p)}, had.get("files") or {}
         if {p: row[0] for p, row in files.items()} != fps:
             files = {p: [fp, text] for p, fp in fps.items() for text in [self.text(p)] if text is not None}
         doc = {"lead": bool((w["lost"] or w["active"]) and not w["back"]), "back": w["back"][0] if w["back"] else "", "docker": bool(w["docker"] or w["alone"]),
-               "told": w["told"], "files": files, "code": w["copied"]}
-        return had["seal"] if {**doc, "seal": had.get("seal")} == had else put_sealed(self.kept / "rules.json", doc)
+               "told": w["told"], "files": files, "code": w["copied"],
+               "open": sorted(p for p in w["open"] if quick.ruled(p) or p.startswith((".claude/hooks/", "tools/")))}
+        return (had["seal"], "") if {**doc, "seal": had.get("seal")} == had else pack(doc)
 
     def keep(self, paths: list[str]) -> None:
         """戻せるように、正しい中身を Git の置き場に入れておく（commit していない物だけが増える）。"""
@@ -987,17 +1002,16 @@ def sealed(kept: pathlib.Path, mark: str = "") -> dict | None:
     """控えの中身。壊れている・印と合わない時は None。"""
     try:
         seal, _, body = (kept / "state.json").read_text(encoding="utf-8").partition("\n")
-        return json.loads(body) if seal == hashlib.sha256(body.encode()).hexdigest() and mark in ("", seal) else None
+        return json.loads(body) if seal == hashlib.sha256(body.encode()).hexdigest() and (not mark or seal in mark.split(",")) else None
     except (OSError, ValueError):
         return None
 
 
-def put_sealed(path: pathlib.Path, doc: dict) -> str:
-    """要約を 1 行目に付けてしまう。要約を返す。"""
+def pack(doc: dict) -> tuple[str, str]:
+    """要約と、要約を 1 行目に付けた文。"""
     body = json.dumps(doc)
     seal = hashlib.sha256(body.encode()).hexdigest()
-    put(path, f"{seal}\n{body}")
-    return seal
+    return seal, f"{seal}\n{body}"
 
 
 def put(path: pathlib.Path, text: str) -> None:

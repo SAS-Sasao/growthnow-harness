@@ -200,6 +200,8 @@ def who(inp: dict) -> str:
 def deny(reason: str) -> None:
     if os.environ.get("GROWTHNOW_LEAD") == "1" and not reason.startswith(LEAD_MARK):
         reason = f"{LEAD_MARK} {reason}"
+    import after_bash
+    reason += after_bash.older(str(root({})))
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason}}, ensure_ascii=False))
     sys.exit(0)

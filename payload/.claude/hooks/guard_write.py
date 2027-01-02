@@ -19,6 +19,8 @@ inp = read_strict()
 base = root(inp)
 if not after_bash.sound(str(root(inp)), os.path.dirname(os.path.abspath(__file__))):      # 守りの写しが書き換わっている。settings.json の文が、案件の側で見直す
     raise SystemExit(3)
+if why := after_bash.unsure(str(root(inp))):
+    deny(why)
 ti = inp.get("tool_input") or {}
 path = ti.get("file_path") or ti.get("notebook_path") or ""
 if not path:

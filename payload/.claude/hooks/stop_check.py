@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 
+import after_bash
 from _common import HOOKS, lead_session, read_input, root, test_locks
 from _definition import entry_changed, own, rules
 from _fail_closed import fail_closed
@@ -18,7 +19,7 @@ WHOLE = 860   # 秒。部品の試験まで含めた全部。settings.json の t
 
 
 def block(reason: str) -> None:
-    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    print(json.dumps({"decision": "block", "reason": reason + after_bash.older(str(root({})))}, ensure_ascii=False))
     sys.exit(0)
 
 

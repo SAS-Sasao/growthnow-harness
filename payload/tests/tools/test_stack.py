@@ -463,6 +463,73 @@ def test_SD_UT_157_分け直しで見落とさない(tmp_path):
     put(root, here)
 
 
+def moves(root: pathlib.Path, definition: dict) -> list[list[str]]:
+    """base の定義を commit した案件に definition を置いて、moved の行を返す。"""
+    put(root, {DEF: yaml.safe_dump(definition, allow_unicode=True)})
+    p = run(root, "compile")
+    assert p.returncode == 0, p.stdout
+    p = run(root, "moved", "--base", "HEAD")
+    assert p.returncode == 0, p.stderr
+    return [x.split("\t") for x in p.stdout.splitlines()]
+
+
+def test_SD_UT_179_消えた走り方のファイル(tmp_path):
+    control = "apps/api/src/test/resources/junit-platform.properties"
+    root = project(tmp_path, {"files": {control: "a"}})
+    commit(root)
+    put(root, {control: None})
+    assert moves(root, SPEC["base"]["definition"]) == [[control, "api control", "消えた"]]
+
+
+# 欄 → 今の定義と違う値。欄の一覧（FIELDS）から、ここに無い欄が見つかれば落ちる
+OTHER_VALUES = {
+    "stack": ["TS-02"], "roots": ["apps/api", "b"], "entry.setup": None, "entry.build": None, "entry.lint": None, "entry.start": None, "entry.test": None,
+    "red.skeleton": False, "red.marker": "NOT_YET", "red.isolate": True, "alive.url": "http://127.0.0.1:8081/health", "alive.expect": 204,
+    "env.tools": [{"name": "java", "version": "24"}], "env.services": "docker/a.yaml", "dependency_commands": ["mvn versions:use"],
+    "screens": {"shared": "apps/api/src/main/shared"}, "unit_id": r"CASE-(\d+)", "timeout": 5, "absent": {"screens": "画面は別の部品"}}
+NOT_ALONE = {"id", "bundle", "files", "entry", "entry.db_reset", "results", "results.unit", "red", "alive", "alive.exit", "env",      # 別の欄か、別の試験で見る
+             "screens.shared", "screens.internal", "screens.external"}
+
+
+def test_SD_UT_183_どの欄の差も出す(tmp_path):
+    stack, base = mod("stack"), SPEC["base"]["definition"]
+    fields = set(stack.FIELDS) - set(stack.TOP)
+    assert fields == set(OTHER_VALUES) | NOT_ALONE
+    root = project(tmp_path, {"files": {"docker/a.yaml": "services: {}", "apps/api/src/gen/a": ""}})
+    commit(root)
+    silent = []
+    for field, value in OTHER_VALUES.items():
+        edits = {f"components.0.{field}": value}
+        if field.startswith("entry."):                        # 入口を消すなら、要らなくなる欄も消して理由を書く
+            name = field.split(".")[1]
+            edits[f"components.0.absent.{name}"] = "無い"
+            edits |= {"test": {"components.0.results": None, "components.0.red": None}, "start": {"components.0.alive": None}}.get(name, {})
+        if field == "env.services":
+            edits["components.0.absent.db_reset"] = "x"
+        if field == "screens":
+            edits["components.0.absent"] = None
+        silent += [field] if not any(r[0].startswith(f"（定義）api の {field}") or field == "roots" and r[0] == "（定義）api の根" for r in moves(root, change(base, edits))) else []
+    assert silent == []
+    ends = change(base, {"components.0.alive": {"exit": 0}})
+    assert ["（定義）api の alive.exit", "-", "0"] in moves(root, ends)
+    outside = moves(root, change(base, {"outside": [{"glob": "seeds/**", "reason": "見本"}], "own_ddl": {"glob": "apps/api/src/gen/a", "reason": "別の DB"}}))
+    assert [r[0] for r in outside] == ["（定義）outside", "（定義）own_ddl"] and "seeds/**" in outside[0][2] and outside[0][1] == "-"
+    more = change(base, {"components.1": {**copy.deepcopy(base["components"][0]), "id": "b", "roots": ["apps/api/src/test/next"], "entry": {"test": "script/gn/b/test"},
+                                          "files": {"internal": ["apps/api/src/test/next/**"], "test": ["apps/api/src/test/next/t/**"]}, "alive": None,
+                                          "absent": dict.fromkeys(("setup", "build", "lint", "start", "screens"), "x")}})
+    del more["components"][1]["alive"]
+    got = moves(root, more)
+    assert got[0] == ["（定義）部品 b", "無い", "ある"] and ["（定義）b の internal", "-", "apps/api/src/test/next/**"] in got
+
+
+def test_SD_UT_182_同梱の道具で走らない試験(tmp_path):
+    files = {"src/web/shared/a.ts": "", "src/app/a.py": "", "tests/unit/a/test_a.py": "def test_UT_001_x(): pass", "tests/A.cs": "void UT_002() {}",
+             "tests/a.test.ts": "it('UT-003 x', f)", "tests/web/calc.mjs": "export const a = 1", "tests/unit/a/rows.json": '{"id": "UT-001"}'}
+    r = report(project(tmp_path, {"files": files}, own=False))
+    assert found(r) == [["S3", "tests/A.cs"], ["S3", "tests/a.test.ts"]]
+    assert {f["level"] for f in r["findings"]} == {"notice"} and all("作り方の定義が要る" in f["message"] for f in r["findings"])
+
+
 def test_SD_UT_171_同梱の部品の空のfiles():
     text = "schema: 1\ncomponents:\n  - {id: web, bundle: react-web, stack: [TS-01], files: }\n"
     assert [f.where for f in mod("stack").read_text(text, "定義")[1]] == ["components.web.files"]

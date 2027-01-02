@@ -9,6 +9,8 @@
 一覧は docs/00-project/test-locks/{feature}.json（Git に残すので、Actions の新しい checkout でも効く。
 docs/00-project/runs/ は案件リードが記録の枝にだけ送るので、その下に置かない）。
 載ったファイルは test-writer が書けない（.claude/hooks）。hooks が読むので標準ライブラリだけで書く。
+案件が作り方の定義（build-definition.yaml）を持てば、どれが契約のテストかは定義の分類で決まり、一覧に UT と部品（uts）も載せる（tools/stacks/guards.py）。
+無ければこのファイルの決めで動く（同梱の定義と同じ分け）。
 指紋は確定の時点で tests/ の下にあったファイルの全部に取る（期待値のデータ・補助のモジュール・golden を後から変えさせない）。
 道具が原本から作った相手の模擬だけは外す（made_mocks。原本と同じかは partner_mock.py check が見る）。
 契約のテストに効く conftest.py・__init__.py（上の階層の分も）も一覧に入れ、確定したテストに効くものは後から足せない。
@@ -44,6 +46,16 @@ MOCKS = "tests/external/mocks/"                   # 外部結合の相手の模�
 SYNCED = ("tests/conftest.py",)                  # 一覧に載るファイルのうち、汎用版の同期が書き換えるもの
 
 
+def own(root: pathlib.Path):
+    """案件の作り方の定義の読み手。無ければ None（このファイルの決めで動く）。使えない定義は例外にする。
+    隣の own_definition.py は、定義らしいファイルがある時だけ読む（このファイルだけを写した案件でも、今までのとおり動く）。"""
+    if not any((root / "docs/02-design/00-architecture").glob("build-definition.*")):
+        return None
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import own_definition
+    return own_definition.own(root)
+
+
 def is_web_test(rel: str) -> bool:
     """画面の単体の試験か（期待値の写しと、__tests__ の下の補助のファイルも含む）。"""
     parts = rel.split("/")
@@ -65,14 +77,22 @@ def web_tests(root: pathlib.Path) -> list[str]:
     return [f for f in web_files(root) if is_web_test(f)]
 
 
+def is_contract(rel: str) -> bool:
+    """tests/ の下の契約のテストか（名前だけで見る）。"""
+    parts = rel.split("/")
+    return rel.startswith(tuple(d + "/" for d in CONTRACT_DIRS)) and not rel.startswith(INTERNAL) and "__pycache__" not in parts \
+        and not rel.endswith(".pyc") and not parts[-1].startswith(".")      # .gitkeep など
+
+
 def contract_files(root: pathlib.Path) -> list[str]:
     """契約のテストのファイル（conftest・補助のモジュール・データも含む。上の階層の conftest.py・__init__.py と、画面の単体の試験も）。"""
+    if g := own(root):
+        return [f for f in g.files() if g.contract(f, is_contract)]
     out = [f for f in OUTER if (root / f).is_file()] + web_tests(root)
     for d in CONTRACT_DIRS:
         for p in (root / d).rglob("*"):
             rel = p.relative_to(root).as_posix()
-            if p.is_file() and not rel.startswith(INTERNAL) and "__pycache__" not in p.parts and p.suffix != ".pyc" \
-                    and not p.name.startswith("."):      # .gitkeep など
+            if p.is_file() and is_contract(rel):
                 out.append(rel)
     return sorted(out)
 
@@ -90,6 +110,8 @@ def made_mocks(root: pathlib.Path) -> set[str]:
 def lock_files(root: pathlib.Path) -> list[str]:
     """確定で指紋を取るファイル: 契約のテストと、tests/ の下のほかの全部。
     実装者の細部のテスト・汎用版の道具のテスト・隠しファイル・Git が無視する実行の出力・道具が作った相手の模擬は除く。"""
+    if g := own(root):
+        return [f for f in g.files() if g.held(f) and f not in made_mocks(root)]
     out = set(contract_files(root))
     more = set()
     for p in (root / "tests").rglob("*"):
@@ -149,6 +171,7 @@ def held_files(locks: dict[str, dict]) -> set[str]:
 
 def problems(root: pathlib.Path) -> list[tuple[str, str]]:
     """一覧とファイルの食い違いを (場所, 中身) で返す。"""
+    g = own(root)
     locks, bad = load(root)
     out = [(f"{LOCKS}/{n}", "確定の一覧が読めない") for n in bad]
     for name, d in locks.items():
@@ -162,9 +185,11 @@ def problems(root: pathlib.Path) -> list[tuple[str, str]]:
                 out.append((rel, f"確定したテストが無い（{where}）"))
             elif digest(p) != sha:
                 out.append((rel, f"確定したテストが変わっている（{where}）。期待値を変えるのは人だけが決める"))
+            elif g and not g.held(rel):
+                out.append((rel, f"確定したテストなのに、作り方の定義では確定の対象でない（{where}）。定義の分類を直す"))
     held, listed = held_files(locks), {f for d in locks.values() for f in d["files"]}
     out += [(f, "確定したテストに効くファイルが後から増えている（消すか、下の階層の新しいディレクトリに置く）")
-            for f in lock_files(root) if f not in listed and any(affects(f, t) for t in held)]
+            for f in lock_files(root) if f not in listed and any(affects(f, t) or g and g.affects(f, t) for t in held)]
     return out
 
 
@@ -194,8 +219,16 @@ def now() -> str:
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def uts_of(root: pathlib.Path, g, files) -> list[dict]:
+    """確定するファイルの中の UT と部品。番号の書き方は単体テスト仕様に合わせる（仕様に無ければ 3 桁）。"""
+    from stacks import stack                      # YAML を読むので、hooks からは呼ばない
+    names = stack.units(root, g.d)[2]
+    found = {u for f in files if (root / f).is_file() for u in g.units(f, (root / f).read_text(encoding="utf-8", errors="replace"))}
+    return [{"id": i, "component": c} for i, c in sorted((names.get(n, f"UT-{n:03}"), c) for n, c in found)]
+
+
 def lock(root: pathlib.Path, feature: str) -> str:
-    path = path_of(root, feature)
+    path, g = path_of(root, feature), own(root)
     locks, bad = load(root)
     if bad:
         raise SystemExit(f"確定の一覧が読めない: {', '.join(bad)}")
@@ -208,16 +241,21 @@ def lock(root: pathlib.Path, feature: str) -> str:
             raise SystemExit("確定したテストが変わっているので確定し直さない（仕様の改訂なら先に unlock）: " + ", ".join(changed))
         files = dict(mine["files"])
     wanted = set(mine["files"]) if mine and mine.get("unlocked") else set()
-    added = [f for f in lock_files(root) if f not in files and (f in wanted or f not in others)]
+    shared = {f for f in others if g and g.kind(f) == "control"}          # 走り方のファイルは、どの部品の確定にも全部の分を入れる
+    added = [f for f in lock_files(root) if f not in files and (f in wanted or f not in others or f in shared)]
     files.update({f: digest(root / f) for f in added})
     held = held_files(locks)
-    if bad := [f for f in added if f not in wanted and any(affects(f, t) for t in held)]:
+    if bad := [f for f in added if f not in wanted | shared and any(affects(f, t) or g and g.affects(f, t) for t in held)]:
         raise SystemExit(f"確定したテストに効くファイルが増えているので確定しない（消すか、下の階層の新しいディレクトリに置く）: {', '.join(bad)}")
-    if not files or (mine is None and not set(added) & set(contract_files(root))):
-        raise SystemExit("確定するテストが無い（tests/steps・tests/unit・src/web の画面の単体の試験に、どの一覧にも無いファイルが無い）")
+    if not files or (mine is None and not (set(added) - shared) & set(contract_files(root))):
+        raise SystemExit("確定するテストが無い（" + ("作り方の定義の契約の試験と tests/steps" if g else "tests/steps・tests/unit・src/web の画面の単体の試験") + "に、どの一覧にも無いファイルが無い）")
     removed = sorted(wanted - set(files))
     doc = {"feature": feature, "spec": latest_spec(root), "locked_at": now(), "unlocked": None,
            "files": dict(sorted(files.items()))}
+    if g:
+        doc["uts"] = uts_of(root, g, files)
+        if any(g.kind(f) == "test" and g.component(f) and not g.given(f) for f in set(added) - shared) and not doc["uts"]:
+            raise SystemExit("足した契約の試験に UT の番号が読めないので確定しない（試験の名前に UT-001 の形で書く。違う形なら定義の unit_id に書く）")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     msg = f"{path.relative_to(root).as_posix()}: {len(files)} ファイルを確定した（足した {len(added)}）"
@@ -312,6 +350,13 @@ def main() -> int:
     ap.add_argument("--base", help="check で、この ref の一覧から消えた・指紋が変わった分も見る")
     a = ap.parse_args()
     root = a.root.resolve()
+    try:
+        own(root)
+    except MemoryError:
+        raise
+    except Exception as e:                        # 定義の道具は標準の部品だけで読む。落ちたら、確定も検査も通さない
+        print(f"test_lock: 作り方の定義が使えない: {e}", file=sys.stderr)
+        return 2
     if a.command != "check":
         if not a.feature:
             ap.error(f"{a.command} には --feature が要る")

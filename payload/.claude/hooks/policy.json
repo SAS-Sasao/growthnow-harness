@@ -1,5 +1,5 @@
 {
-  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。守りの hooks の H3・H12。docs/00-project/ は決定の記録と実行の記録（harness-design §6）",
+  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。守りの hooks の H3・H12。作り方の定義（build-definition.yaml）のある案件では、implementer・test-writer・env-engineer の場所は定義の分類が決め、この表は同梱の部品の中にだけ使う（tools/stacks/guards.py）。docs/00-project/ は決定の記録と実行の記録（harness-design §6）",
   "generated": [
     "db/schema.sql",
     "db/migrations/*"

@@ -66,7 +66,7 @@
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
      N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない。
-     PR の CI で、その PR が変えた文書の分はエラー）
+     PR の CI で、その PR が足した語はエラー。案件の同期の枝では警告）
      N7 成果物の関連の図の更新漏れ: 図に箱が出るのに線が 1 本も無い文書・相手の箱も理由（map_reason）も無い map: false（エラー。
      tools/map_lint.py。統括 2026-12-25）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
@@ -2718,10 +2718,13 @@ def check_customer_words(repo: Repo, rep: Report):
     hits = customer_words.scan(out, internal, repo.root)
     if hits and before is None and os.environ.get("GITHUB_BASE_REF") and _git_out(repo.root, "rev-parse", "--is-inside-work-tree") is not None:
         rep.warn("N5", DP.OUT, f"比べる枝 origin/{os.environ['GITHUB_BASE_REF']} が読めないので、今回足した語を分けられなかった（全部を警告にした）")
+    import ci_scope
+    # 同期の枝は、様式の変わった文書と新しい文書を作るので、前からある語でも「足した」に見える。止めずに知らせる
+    sync = os.environ.get("GITHUB_HEAD_REF", "").startswith(ci_scope.SYNC_PREFIX)
     for rel, words in hits.items():
         where = f"{DP.OUT}/{rel}"
         new = _new_words(repo.root, where, before) if before and where in before[1] else []
-        say, why = (rep.err, f"この変更で足した語がある（{'・'.join(new[:8])}）。") if new else (rep.warn, "")
+        say, why = (rep.warn if sync else rep.err, f"この変更で足した語がある（{'・'.join(new[:8])}）。") if new else (rep.warn, "")
         if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
             say("N5", where, f"{why}案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
                              "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")

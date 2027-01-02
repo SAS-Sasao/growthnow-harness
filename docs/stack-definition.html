@@ -1080,11 +1080,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>人がいない間の照らしには限りが 3 つある。後から見る守りと、PR での人の承認で補う<ul>
 <li>無人の作業が終わった後に動き出す処理と、別の利用者（<code class="nw">sudo</code>・<code class="nw">su</code>）で動かす処理は、見分けられない</li>
 <li>会話の途中で任せた時の印（<code class="nw">.claude/state/lead/active</code>）はファイルなので、消されれば外れる。古い印が残っていると人の入口も止まるので、止まった文にある <code class="nw">rm</code> を人が端末で打って外す</li>
+</ul>
+</li>
+<li>入口の置き場所に、編集の途中の物（<code class="nw">.setup.swp</code>）や <code class="nw">.DS_Store</code> が 1 つでもあると、人がいない間は全部の入口が止まる。止まった文に出た名前の物を片付ける<ul>
 <li>目印を付けずに始めた <code class="nw">claude -p</code> は、人がいると見る。<code class="cc nw">/proc</code> の無い機械（Mac）では、<code class="nw">ps</code> が環境を出さない処理を見落とす</li>
 </ul>
 </li>
 <li><code class="nw">reset --values &lt;ファイル&gt;</code> は、戻した後の接続の値を JSON で書く。案件の外の、まだ無いファイルだけに、本人だけが読める形で書く。戻しが落ちたら残さない</li>
-<li><code class="nw">--past</code> は、赤の見直しの道具が、別の場所に作った写しに付ける指定である。人がいない間でも、main が前に指した版の入口と丸ごと同じなら打てる。手で付けるものではない</li>
+<li><code class="nw">--past</code> は、赤の見直しの道具が、別の場所に作った写しに付ける指定である。人がいない間でも、main が前に指した版の入口と丸ごと同じなら打てる。手で付けるものではない。「main が前に指した版」は、main の 1 本の記録に並ぶ版を指す。PR を rebase で入れると途中の版も全部並ぶので、案件のマージは merge commit か squash にする</li>
 <li><code class="nw">versions.txt</code> は <code class="nw">setup</code> の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ <code class="nw">PATH</code> の文を読む</li>
 </ul>
 <p><code class="nw">db_reset</code> はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、<code class="nw">prepare</code> と <code class="nw">reset</code> のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は <code class="nw">db_reset</code> に渡さない。つなぐ先の Docker がこの機械の物でなければ（<code class="nw">DOCKER_HOST</code>・<code class="nw">DOCKER_CONTEXT</code>・<code class="nw">docker context</code>）、起こす・戻す・止めるのどれもしない。</p>

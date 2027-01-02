@@ -1,0 +1,46 @@
+# FastAPI の決まり。Python の部品があり、技術スタックか依存の定義に名前があるときに当たる
+tech: FastAPI
+when: {ext: [py], word: fastapi}
+names:
+  - [エラーのコード, 全部大文字を下線でつなぐ, VERSION_CONFLICT（ほかの人が先に更新）, E001, CS-402]
+rules:
+  - id: CS-402
+    name: 業務エラー
+    title: 業務のエラーは案件で 1 つの共通の型と、API の定義にあるコードで返す
+    level: 必須
+    quality: 信頼性
+    why: 画面はコードを見てメッセージを選ぶ。処理ごとに文を書くと、同じエラーに違う文が出て、問い合わせのときに場所を絞れない。
+    see: HTTPException の直接の利用
+    basis: 方式設計書のエラーの扱い
+    check: {tool: Ruff, codes: [TID251]}
+    human: 返すコードが、API の定義にある物か。共通の型を使っているか
+    lang: python
+    good: |
+      if not contract.is_pending:
+          raise BusinessFailure("NOT_PENDING_APPROVAL")
+    bad: |
+      from fastapi import HTTPException
+
+      if not contract.is_pending:
+          raise HTTPException(400, "承認できません")
+  - id: CS-408
+    name: 入力の検査
+    title: 画面から届いた値は、API の入口で型・桁・必須を確かめ、定義に無い項目は受け付けない
+    level: 必須
+    quality: セキュリティ
+    why: 画面の検査は通らずに届くことがある。入口で確かめると、業務の処理は正しい値だけを扱える。
+    see: 桁あふれ・必須漏れ・余分な項目のテストがあるか
+    how: テストとレビュー
+    basis: 方式設計書の入力の検査
+    lang: python
+    good: |
+      class ContractEntry(StrictModel):
+          customer_code: str = Field(max_length=10)
+          product_code: str = Field(max_length=20)
+          contract_price: Decimal
+    bad: |
+      def register_contract(body: dict) -> dict:
+          return contracts.register(**body)
+ruff:        # CS-402 があるときに、検査の設定（ruff.toml の [lint] の下）に足す分
+  flake8-tidy-imports.banned-api:
+    fastapi.HTTPException: {msg: "CS-402 業務のエラーは共通の型と、定義したコードで返す"}

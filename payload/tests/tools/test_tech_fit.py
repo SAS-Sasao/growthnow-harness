@@ -18,6 +18,7 @@ SPEC = yaml.safe_load((HERE / "specs/tech_fit.yaml").read_text(encoding="utf-8")
 TODAY = SPEC["today"]
 STACK = "docs/02-design/00-architecture/tech-stack.yaml"
 DRAFT = "docs/01-requirements/03-system/tech-stack.yaml"
+OWN = "docs/00-project/tech-fit.yaml"
 
 
 def tool():
@@ -46,7 +47,7 @@ def words(hit):
 @pytest.mark.parametrize("item", having("judge"))
 def test_1つの組の結果(item):
     tech, version, place = item["judge"]
-    got = table().judge(tech, version, place)
+    got = table().judge(tech, version, place, item.get("min_of", ()))
     assert got.state == item["state"], got
     assert item.get("says", "") in got.text()
 
@@ -56,18 +57,31 @@ def test_文の読み取り(item):
     assert [words(h) for h in table().read(item["read"])] == item["found"]
 
 
+def rows_of(rows):
+    """仕様の行に、原本の行としての欄（id・choice）を足す。"""
+    return [{"id": f"TS-{n:02d}", "layer": "x", "choice": "（文は見ない）", **r} for n, r in enumerate(rows, 1)]
+
+
 @pytest.mark.parametrize("item", having("rows"))
 def test_技術スタックの行(item):
-    decisions = {"items": [{"id": d} for d in item.get("decisions", [])]}
-    rep = tool().check_stack({"items": item["rows"]}, table(), decisions, conform=None)
+    decisions = {"items": [d if isinstance(d, dict) else {"id": d} for d in item.get("decisions", [])]}
+    doc = {"items": rows_of(item["rows"]), **({"fit_required": item["required"]} if "required" in item else {})}
+    rep = tool().check_stack(doc, table(), decisions, conform=None)
     got = [f"{r.tech}{' ' + r.version if r.version else ''} @ {r.place or '-'} = {r.state}" for r in rep.results]
     assert sorted(got) == sorted(item["expect"])
     assert len(rep.stops()) == item.get("stops", 0)
-    assert [u.id for u in rep.unread] == item.get("unread", [])
-    assert len(rep.problems) == len(item.get("problems", [])), rep.problems
-    for w in item.get("problems", []):
-        assert any(w in p for p in rep.problems), rep.problems
+    for kind in ("problems", "notices"):
+        have = getattr(rep, kind)
+        assert len(have) == len(item.get(kind, [])), have
+        for w in item.get(kind, []):
+            assert any(w in p for p in have), have
     assert item.get("says", "") in rep.text()
+
+
+@pytest.mark.parametrize("item", having("draft"))
+def test_fit_の下書き(item):
+    got, = tool().draft({"items": rows_of([item["draft"]])}, table())
+    assert got.fit == item["fit"] and got.unread == item.get("unread", []), got
 
 
 @pytest.mark.parametrize("item", having("broken"))
@@ -86,8 +100,7 @@ def test_表の誤り(item):
 
 def test_TF_UT_100_適合の試しに通っていない部品は_使えると数えない():
     """使えるには、公式の頁の根拠と適合の試しの合格の両方が要る。試しの要らない DB には掛けない。"""
-    rows = [{"id": "TS-01", "layer": "言語", "choice": "Java 21"}, {"id": "TS-02", "layer": "x", "choice": "Cloud Fn と PgHost"},
-            {"id": "TS-03", "layer": "RDB", "choice": "PostgreSQL 17"}]
+    rows = rows_of([{"fit": {"tech": ["java@21"]}}, {"fit": {"place": ["fn", "pg"]}}, {"fit": {"tech": ["postgresql@17"]}}])
     for conform, want in (({}, "条件つき"), ({"TS-01": False}, "条件つき"), ({"TS-01": True}, "使える")):
         rep = tool().check_stack({"items": rows}, table(), {}, conform=conform)
         state = {(r.tech, r.place): r.state for r in rep.results}
@@ -95,9 +108,14 @@ def test_TF_UT_100_適合の試しに通っていない部品は_使えると数
         assert ("適合の試し" in rep.text()) == (want != "使える")
 
 
+def below(a, b):
+    a, b = ([int(x) for x in v.split(".")] + [0, 0] for v in (a, b))
+    return a[:3] < b[:3]
+
+
 def test_TF_UT_101_総当たりで_使えるは根拠のある新しい行からだけ出る():
     """技術 × 置き場所 × 版 × 日の全部で、表の生の行から別に求めた上限を超えない。"""
-    for data, days in ((SPEC["table"], (0, 60, 200, 900)), (real().data, (0, 60, 200, 900))):
+    for data, days in ((SPEC["table"], (0, 60, 200, 900)), (real().data, (0, 60, 90, 91, 200, 900))):
         rows = {(r["tech"], r["at"]): r for r in data["rows"]}
         base = max(r["checked"] for r in data["rows"])
         seen = 0
@@ -107,46 +125,60 @@ def test_TF_UT_101_総当たりで_使えるは根拠のある新しい行から
             for tech, place in itertools.product(data["techs"], data["places"]):
                 if data["places"][place].get("members"):
                     continue
-                r = rows.get((tech, place))
-                vers = list((r or {}).get("versions") or {})
-                for v in [None, "0", "999", *vers, *(f"{x}.7" for x in vers)]:
-                    got = t.judge(tech, v, place)
+                r, kind = rows.get((tech, place)), data["techs"][tech]["kind"]
+                vers, least = list((r or {}).get("versions") or {}), (r or {}).get("min") or {}
+                for v in [None, "0", "999", *vers, *(f"{x}.7" for x in vers), *least.values()]:
+                    got = t.judge(tech, v, place, ("999",))
                     assert got.state in tool().STATES
                     fresh = r and (today - r["checked"]).days <= data["stale_days"]
                     if got.state == "使える":
                         seen += 1
                         assert r and r["state"] == "使える" and fresh and not r.get("beta")
-                        if vers:
-                            until = [r["versions"][x] for x in vers if v and (v == x or v.startswith(x + "."))]
-                            assert until and all(u is None or u > today for u in until)
+                        until = [r["versions"][x] for x in vers if v and (v == x or v.startswith(x + "."))]
+                        assert all(u is None or u > today for u in until)
+                        assert until or (not vers and tech in least and v and not below(v, least[tech])) or (kind == "組み込みDB" and v is None)
+                        assert not (tech in least and below(v, least[tech]))
                     if not r:
                         assert got.state == "未確認"
                     elif r["state"] == "使えない":
                         assert got.state == "使えない"
-                    elif not fresh and got.state != "使えない":
-                        assert got.state == "未確認"
+                    elif not fresh:
+                        assert got.state == "未確認", (tech, v, place)
         assert seen
 
 
-def test_TF_UT_102_本物の表の名前は_どの文脈でも自分の番号だけに読める():
+def shaken(name):
+    """名前の大小・つなぎ方の揺れ。"""
+    bare = name if name.startswith(".") else name.replace(".", "")
+    return {name, name.lower(), name.upper(), name.capitalize(), name.replace(" ", ""), name.replace(" ", "-"), bare, bare.lower()}
+
+
+def test_TF_UT_102_本物の表の名前は_揺れても_どの文脈でも_自分の番号だけに読める():
     t = real()
+    exact = set(t.data["exact"])
     for kind in ("techs", "places"):
         for key, v in t.data[kind].items():
             for name in [*v["names"], *v.get("bare", [])]:
-                for text in (name, f"言語は{name}とする", f"（{name}）", f"A・{name}、B", f"| {name} |"):
-                    assert [h.id for h in t.read(text)] == [key], (name, text)
+                for x in {name} if name in exact else shaken(name):
+                    for text in (x, f"言語は{x}とする", f"（{x}）", f"A・{x}、B", f"| {x} |"):
+                        assert [h.id for h in t.read(text)] == [key], (name, text)
             for name in v.get("ignore", []):
-                assert t.read(f"次に{name}をする") == [], name
+                for x in shaken(name):
+                    assert t.read(f"次に{x}をする") == [], x
+    for text, want in (("nextjs", "nextjs"), ("nodejs", "node"), ("node.js", "node"), ("postgres", "postgresql"), ("golang", "go"), ("dotnet", "dotnet"),
+                       ("Typescript", "node"), ("ExpressJS", "express"), ("ReactJS", "react"), ("ASP.NET", "aspnet-core"), ("aws lambda", "aws-lambda"),
+                       ("AWS FARGATE", "aws-ecs"), ("neon", "neon"), ("vercel", "vercel"), ("sqlite", "sqlite")):
+        assert [h.id for h in t.read(text)] == [want], text
 
 
-def test_TF_UT_103_行は_どれも結果か読めない名前のどちらかに必ず出る():
+def test_TF_UT_103_行は_どれも結果か誤りか置き場所のどれかに必ず出る():
     """黙って落ちる行が無いこと。本物の表の技術と置き場所の 2 行の組を全部作って見る。"""
     t = real()
-    names = [v["names"][0] for k in ("techs", "places") for v in t.data[k].values()] + ["知らない製品 3"]
-    for a, b in itertools.product(names, names):
-        rows = [{"id": "TS-01", "layer": "x", "choice": a}, {"id": "TS-02", "layer": "x", "choice": b}]
-        rep = tool().check_stack({"items": rows}, t, {}, conform=None)
-        shown = {i for r in rep.results for i in r.rows} | {u.id for u in rep.unread} | {i for i, _ in rep.places}
+    fits = [{"tech": [f"{k}@1"]} for k in t.data["techs"]] + [{"place": [k]} for k in t.data["places"]]
+    fits += [{"tech": ["other"], "name": "知らない製品"}, {"place": ["other"], "name": "知らない場所"}, {"tech": ["x"]}, {}, {"none": "対象外"}]
+    for a, b in itertools.product(fits, fits):
+        rep = tool().check_stack({"items": rows_of([{"fit": a}, {"fit": b}])}, t, {}, conform=None)
+        shown = {i for r in rep.results for i in r.rows} | {i for i, _ in rep.places} | {i for i, _ in rep.nones} | {p.split(":")[0] for p in rep.problems}
         assert shown == {"TS-01", "TS-02"}, (a, b)
 
 
@@ -181,7 +213,10 @@ def run(root, *args):
                           capture_output=True, text=True, encoding="utf-8")
 
 
-BAD = {"items": [{"id": "TS-01", "layer": "RDB", "choice": "MySQL 8.4"}, {"id": "TS-02", "layer": "RDB の置き場所", "choice": "Neon"}]}
+NG_FIT = {"tech": ["mysql@8.4"]}
+BAD = {"fit_required": True, "items": [{"id": "TS-01", "layer": "RDB", "choice": "MySQL 8.4", "fit": NG_FIT},
+                                       {"id": "TS-02", "layer": "RDB の置き場所", "choice": "Neon", "fit": {"place": ["neon"]}}]}
+OLD = {"items": [{k: v for k, v in r.items() if k != "fit"} for r in BAD["items"]]}        # 前の版から来た案件（fit も印も無い）
 
 
 def test_TF_UT_110_要件の案は知らせるだけ_設計の確定は止める(tmp_path):
@@ -191,12 +226,16 @@ def test_TF_UT_110_要件の案は知らせるだけ_設計の確定は止める
     put(tmp_path, STACK, BAD)
     assert run(tmp_path, "check").returncode == 1
     assert run(tmp_path, "check", "--stage", "req").returncode == 0
+    put(tmp_path, STACK, {**BAD, "items": [{**BAD["items"][0], "fit": {}}, BAD["items"][1]]})
+    assert run(tmp_path, "check").returncode == 1
 
 
 def test_TF_UT_111_RFP_の文は行と文を添えて知らせるだけ(tmp_path):
-    put(tmp_path, "rfp.md", "# 条件\n\nサーバは Java 21 とする。\n画面は Vercel に置く。\n")
+    put(tmp_path, "rfp.md", "# 条件\n\nサーバは java 21 とする。\n画面は nextjs、DB は mysql。Vercel と Neon に置く。\n")
     p = run(tmp_path, "rfp", str(tmp_path / "rfp.md"))
-    assert p.returncode == 0 and "条件つき" in p.stdout and "3 行目" in p.stdout and "サーバは Java 21 とする。" in p.stdout, p.stderr
+    assert p.returncode == 0 and "使えない（1 件）" in p.stdout and "4 行目" in p.stdout and "サーバは java 21 とする。" in p.stdout, p.stderr
+    put(tmp_path, "rfp.md", "サーバは java 21 とする。\n")
+    assert "照らした組 0 件" in run(tmp_path, "rfp", str(tmp_path / "rfp.md")).stdout
 
 
 def test_TF_UT_112_走らせられないときは_2_で終わる(tmp_path):
@@ -206,17 +245,23 @@ def test_TF_UT_112_走らせられないときは_2_で終わる(tmp_path):
     assert run(tmp_path, "check").returncode == 2
 
 
+OFFICIAL = "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md"
+
+
+def own_row(**over):
+    return {"tech": "ruby", "at": "aws-lambda", "state": "使える", "versions": {"4.0": datetime.date(2029, 3, 31)}, "checked": datetime.date(2027, 1, 2),
+            "evidence": [{"url": OFFICIAL, "quote": "| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |"}], **over}
+
+
 def test_TF_UT_113_案件が確かめた行を足せる_形の誤りは止める(tmp_path):
-    rows = {"items": [{"id": "TS-01", "layer": "言語", "choice": "Ruby 4.0"}, {"id": "TS-02", "layer": "x", "choice": "AWS Lambda"}]}
-    put(tmp_path, STACK, rows)
+    put(tmp_path, STACK, {"items": rows_of([{"fit": {"tech": ["ruby@4.0"]}}, {"fit": {"place": ["aws-lambda"]}}])})
     assert "未確認" in run(tmp_path, "check").stdout
-    own = {"rows": [{"tech": "ruby", "at": "aws-lambda", "state": "使える", "versions": {"4.0": datetime.date(2029, 3, 31)}, "checked": datetime.date(2027, 1, 2),
-                     "evidence": [{"url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md", "quote": "Ruby 4.0"}]}]}
-    put(tmp_path, "docs/00-project/tech-fit.yaml", own)
+    put(tmp_path, OWN, {"rows": [own_row()]})
     p = run(tmp_path, "check")
     assert p.returncode == 0 and "Ruby 4.0 × AWS Lambda" in p.stdout and "案件" in p.stdout
-    del own["rows"][0]["evidence"]
-    put(tmp_path, "docs/00-project/tech-fit.yaml", own)
+    row = own_row()
+    del row["evidence"]
+    put(tmp_path, OWN, {"rows": [row]})
     p = run(tmp_path, "check")
     assert p.returncode == 2 and "evidence" in p.stderr
 
@@ -252,15 +297,295 @@ def test_TF_UT_116_今日は日本の日付で数える(monkeypatch):
     assert tool().today_jst() == datetime.date(2027, 1, 2)
 
 
+def codes(root, today=TODAY):
+    return [(level, code, where) for level, code, where, _ in tool().spec_findings(root, today) if level != "info"]
+
+
 def test_TF_UT_115_仕様の凍結の検査が_使えない組で止まる(tmp_path):
     import check_levels
     levels = check_levels.load_table(ROOT)["levels"]
     assert levels["TF1"]["level"] == "高" and levels["TF1"]["from"] == "spec" and levels["TF2"]["level"] == "低"
     put(tmp_path, DRAFT, BAD)
-    assert [(c, w) for _, c, w, _ in tool().spec_findings(tmp_path, TODAY)] == [("TF2", DRAFT)]
+    assert codes(tmp_path) == [("warn", "TF2", DRAFT)]
     put(tmp_path, STACK, BAD)
-    got = tool().spec_findings(tmp_path, TODAY)
-    assert [(c, w) for _, c, w, _ in got] == [("TF1", STACK)] and "MySQL" in got[0][3]
+    assert codes(tmp_path) == [("warn", "TF1", STACK)]
+    text = [m for level, *_, m in tool().spec_findings(tmp_path, TODAY) if level == "warn"][0]
+    assert "MySQL" in text and "at" in text and "accept" in text          # 止めた文に、直し方の両方が出る
     import spec_check
     rep = spec_check.run(tmp_path, "spec", False)
-    assert any(i["code"] == "TF1" for i in rep.items)
+    assert any(i["code"] == "TF1" and i["level"] == "error" for i in rep.items)
+
+
+# ---------------------------------------------------------------- 止める・通すの総当たり
+PLACES = {  # 置き場所の書き方: (足す行, その行が正しいか, 原本の全体で照らす置き場所)
+    "1 つ": ([{"fit": {"place": ["neon"]}}], True, {"neon"}),
+    "2 つを 1 行": ([{"fit": {"place": ["neon", "aws-rds"]}}], True, {"neon", "aws-rds"}),
+    "2 つを 2 行": ([{"fit": {"place": ["neon"]}}, {"fit": {"place": ["local"]}}], True, {"neon", "local"}),
+    "まとめの名前": ([{"fit": {"place": ["aws"]}}], True, {"aws"}),
+    "表に無い場所": ([{"fit": {"place": ["other"], "name": "社内のサーバ"}}], True, set()),
+    "書いていない": ([], True, set()),
+    "番号の間違い": ([{"fit": {"place": ["Neon"]}}], False, set()),
+    "文字だけ": ([{"fit": {"place": "neon"}}], False, set()),
+    "fit が無い": ([{"choice": "Neon"}], None, set()),
+}
+MY, PG = "mysql@8.4", "postgresql@17"
+ACCEPT = {"tech": "mysql", "at": "neon", "decision": "DC-001"}
+# fit の形: (行の fit, 正しい形か, MySQL を置く場所。"*" は原本の全体・None は MySQL でない, Neon で使う決定があるか)
+FITS = {
+    "使える技術": ({"tech": [PG]}, True, None, False), "使える技術と at": ({"tech": [PG], "at": ["neon"]}, True, None, False),
+    "使えない技術": ({"tech": [MY]}, True, "*", False), "使えない技術と at": ({"tech": [MY], "at": ["neon"]}, True, {"neon"}, False),
+    "ほかへ置く at": ({"tech": [MY], "at": ["aws-rds"]}, True, {"aws-rds"}, False), "at が 2 つ": ({"tech": [MY], "at": ["aws-rds", "neon"]}, True, {"aws-rds", "neon"}, False),
+    "2 つの技術": ({"tech": [PG, MY]}, True, "*", False),
+    "決定つき": ({"tech": [MY], "accept": [ACCEPT]}, True, "*", True), "決定と at": ({"tech": [MY], "at": ["neon"], "accept": [ACCEPT]}, True, {"neon"}, True),
+    "無い決定": ({"tech": [MY], "accept": [{**ACCEPT, "decision": "DC-009"}]}, False, "*", False),
+    "取り消した決定": ({"tech": [MY], "accept": [{**ACCEPT, "decision": "DC-002"}]}, False, "*", False),
+    "決定の欄が足りない": ({"tech": [MY], "accept": [{"tech": "mysql", "decision": "DC-001"}]}, False, "*", False),
+    "別の組の決定": ({"tech": [MY], "accept": [{**ACCEPT, "at": "vercel"}]}, True, "*", False),
+    "表に無い技術": ({"tech": ["other"], "name": "COBOL"}, True, None, False), "対象外": ({"none": "認証の仕組み"}, True, None, False),
+    "空": ({}, False, None, False), "値なし": (None, False, None, False), "並び": ([MY], False, None, False), "文字": (MY, False, None, False),
+    "at だけ": ({"at": ["neon"]}, False, None, False), "技術が空": ({"tech": []}, False, None, False), "技術が文字": ({"tech": MY}, False, None, False),
+    "知らない番号": ({"tech": ["MySQL@8.4"]}, False, None, False), "版なし": ({"tech": ["mysql"]}, False, "*", False), "latest": ({"tech": ["mysql@latest"]}, False, None, False),
+    "知らない欄": ({"tech": [PG], "plase": ["neon"]}, False, None, False), "真偽値の欄": ({"tech": [PG], True: ["neon"]}, False, None, False),
+    "名前の無い other": ({"tech": ["other"]}, False, None, False), "none と技術": ({"none": "x", "tech": [MY]}, False, None, False), "空の理由": ({"none": " "}, False, None, False),
+    "fit が無い": ("無し", None, None, False),
+}
+
+
+def test_TF_UT_130_総当たりで_止まるべきが通らず_通るべきが止まらない(tmp_path):
+    """fit の形 × 置き場所の書き方 × 印 × {全部・部分} の凍結。正しい答えは、上の 2 つの表から別に求める。"""
+    import check_levels
+    import freeze_scope
+    import spec_check
+    put(tmp_path, "docs/00-project/decisions.yaml", {"items": [{"id": "DC-001"}, {"id": "DC-002"}, {"id": "DC-003", "supersedes": ["DC-002"]}]})
+    put(tmp_path, "docs/01-requirements/03-system/functional-requirements.yaml", {"items": [{"id": "FN-001", "br": ["BR-001"]}, {"id": "FN-002", "br": ["BR-002"]}]})
+    for fn in ("1", "2"):
+        put(tmp_path, f"specs/features/f{fn}.feature", f"# language: ja\n機能: x\n\n  @FN-00{fn}\n  シナリオ: x\n    もし x\n    ならば y\n")
+    repo = spec_check.Repo(tmp_path, spec_check.Report())
+    wrong, seen = [], {True: 0, False: 0}
+    for (form, (fit, good, mysql, dc)), (way, (more, fine, where)), flag in itertools.product(FITS.items(), PLACES.items(), (True, None)):
+        rows = rows_of([{"choice": "文", "br": ["BR-002"], **({} if fit == "無し" else {"fit": copy.deepcopy(fit)})}, *more])
+        put(tmp_path, STACK, {"items": rows, **({"fit_required": True} if flag else {})})
+        ng = "neon" in (where if mysql == "*" else mysql or set()) and not dc
+        want = ng or good is False or fine is False or bool(flag and (good is None or fine is None))
+        found = [{"level": a, "code": b, "where": c, "msg": m} for a, b, c, m in tool().spec_findings(tmp_path, TODAY)]
+        graded = check_levels.grade(found, "spec", tmp_path)
+        seen[want] += 1
+        for scope, items in (("全部", graded), ("部分", freeze_scope.apply(repo, graded, ["f1"]))):
+            stop = any(i["level"] == "error" and i["code"] == "TF1" for i in items)
+            if stop != want:
+                wrong.append((form, way, flag, scope, "止まるべきが通る" if want else "通るべきが止まる"))
+    assert not wrong, (len(wrong), wrong[:10])
+    assert min(seen.values()) > 100
+
+
+def test_TF_UT_131_部分の凍結でも_技術の組は対象外に下がらない(tmp_path):
+    """技術は全体の物で、機能の範囲では分けられない。行に BR を書いても、止まり方が変わらない。"""
+    import spec_check
+    put(tmp_path, "docs/01-requirements/03-system/functional-requirements.yaml", {"items": [{"id": "FN-001", "br": ["BR-001"]}, {"id": "FN-002", "br": ["BR-002"]}]})
+    put(tmp_path, "docs/01-requirements/02-business/business-requirements.yaml", {"items": [{"id": "BR-001", "title": "a"}, {"id": "BR-002", "title": "b"}]})
+    for fn in ("1", "2"):
+        put(tmp_path, f"specs/features/f{fn}.feature", f"# language: ja\n機能: x\n\n  @FN-00{fn}\n  シナリオ: x\n    もし x\n    ならば y\n")
+    for features, br in itertools.product((None, ["f1"], ["f2"]), ([], ["BR-001"], ["BR-002"])):
+        put(tmp_path, STACK, {**BAD, "items": [{**BAD["items"][0], "br": br}, BAD["items"][1]]})
+        rep = spec_check.run(tmp_path, "spec", False, features=features)
+        assert [i["level"] for i in rep.items if i["code"] == "TF1"] == ["error"], (features, br)
+
+
+def test_TF_UT_132_前の版から来た案件は_知らせるだけで_前と同じに通る(tmp_path):
+    """fit も印も無い原本。使えない組の名前が文にあっても、決定の記録が読めなくても、止める指摘を足さない。"""
+    put(tmp_path, STACK, OLD)
+    for dec in (None, "- {id: DC-001}\n"):
+        if dec:
+            put(tmp_path, "docs/00-project/decisions.yaml", dec)
+        got = tool().spec_findings(tmp_path, TODAY)
+        assert codes(tmp_path) == [] and any("fit の無い行 2 件" in m for *_, m in got) and any("照らした組 0 件" in m for *_, m in got), got
+    assert run(tmp_path, "check").returncode == 0
+
+
+def test_TF_UT_133_凍結の時にも_未確認と条件つきの件数と名前を出す(tmp_path):
+    put(tmp_path, STACK, {"fit_required": True, "items": rows_of([{"fit": {"tech": ["go@1.27", "rust@1"], "at": ["vercel"]}}, {"fit": {"tech": ["other"], "name": "COBOL 2014"}}])})
+    text = "\n".join(m for *_, m in tool().spec_findings(tmp_path, TODAY))
+    assert codes(tmp_path) == [] and "条件つき 1 件" in text and "Go 1.27 × Vercel" in text and "未確認 2 件" in text and "Rust 1 × Vercel" in text and "COBOL 2014" in text
+
+
+@pytest.mark.parametrize("rel,body,says", [
+    ("templates/standards/tech-fit.yaml", "schema: 1\nrows: [", "tech-fit.yaml"), (OWN, "rows: [ruby]\n", "rows"), (OWN, "row: []\n", "row"),
+    (OWN, "- a\n", "tech-fit.yaml"), ("docs/00-project/decisions.yaml", "- {id: DC-001}\n", "decisions.yaml"), (STACK, "- a\n", "tech-stack.yaml")])
+def test_TF_UT_134_読めない表と記録は_黙って消えず_指摘になる(tmp_path, rel, body, says):
+    row = {**BAD["items"][0], "fit": {**NG_FIT, "accept": [ACCEPT]}}
+    put(tmp_path, STACK, {**BAD, "items": [row, BAD["items"][1]]})
+    put(tmp_path, rel, body)
+    got = [(code, m) for level, code, _, m in tool().spec_findings(tmp_path, TODAY) if level in ("error", "warn")]
+    assert got and all(c == "TF1" for c, _ in got) and any(says in m for _, m in got), got
+
+
+def nodes(at, way=()):
+    yield way
+    for k, v in at.items() if isinstance(at, dict) else enumerate(at) if isinstance(at, list) else ():
+        yield from nodes(v, (*way, k))
+
+
+def test_TF_UT_135_表のどこを書き間違えても_落ちずに誤りを言う():
+    """表の欄を 1 つずつ、違う形の値に替える・消す。読めたときは、照らしも最後まで動く。"""
+    wrong = [None, 1, 1.5, True, "x", "", [], {}, [1], [None], ["x"], {"x": 1}, {1: None}, datetime.datetime(2027, 1, 1), datetime.date(2027, 1, 1)]
+    mine = {"techs": {"perl": {"kind": "言語", "name": "Perl", "names": ["Perl"], "bare": ["PERL6"]}},
+            "places": {"heroku": {"name": "Heroku", "names": ["Heroku"], "checks": ["言語"], "docs": "https://devcenter.heroku.com/"}},
+            "hosts": ["devcenter.heroku.com"], "rows": [own_row(min={"ruby": "3.0"}), own_row(at="heroku", condition="x", others="未確認", beta=False)]}
+    std = copy.deepcopy(SPEC["table"])
+    std["rows"] = std["rows"][:3]
+    real_data = real().data
+    rows = rows_of([{"fit": {"tech": ["java@21", "ruby@4.0", "spring@4"], "at": ["fn", "heroku"]}}])
+    count = 0
+    for data, build in ((std, lambda d: tool().Table(d, TODAY)), (mine, lambda d: tool().Table(real_data, TODAY, d))):
+        for way in list(nodes(data)):
+            for value in [*wrong, "消す"]:
+                d = copy.deepcopy(data)
+                if way:
+                    at = d
+                    for k in way[:-1]:
+                        at = at[k]
+                    if value != "消す":
+                        at[way[-1]] = value
+                    else:
+                        del at[way[-1]]
+                elif value == "消す":
+                    continue
+                else:
+                    d = value
+                count += 1
+                try:
+                    t = build(d)
+                except tool().TableError as e:
+                    assert str(e).strip()
+                    continue
+                except Exception as e:
+                    raise AssertionError(f"{way} を {value!r} にすると {type(e).__name__}: {e}") from e
+                try:
+                    tool().check_stack({"items": rows}, t, {}).text()
+                    t.read("Java 21 を Perl と Cloud Fn で")
+                except Exception as e:
+                    raise AssertionError(f"{way} を {value!r} にすると、照らしが {type(e).__name__}: {e}") from e
+    assert count > 1000
+
+
+def test_TF_UT_136_原本のどこを書き間違えても_落ちない():
+    wrong = [None, 1, 3.1, True, "x", "", [], {}, [1], [None], {"x": 1}, {1: None}, datetime.date(2027, 1, 1)]
+    doc = {"fit_required": True, "items": [{"id": "TS-01", "layer": "x", "choice": "MySQL 8 と PgHost", "version": "8", "status": "確定",
+                                          "fit": {"tech": ["mysql@8"], "at": ["pg"], "accept": [{"tech": "mysql", "at": "pg", "decision": "DC-001"}]}},
+                                         {"id": "TS-02", "choice": "x", "fit": {"tech": ["other"], "name": "x"}}, {"id": "TS-03", "choice": "x", "fit": {"none": "x"}}]}
+    dec = {"items": [{"id": "DC-001", "supersedes": []}]}
+    for way in [w for w in nodes({"doc": doc, "dec": dec}) if w]:
+        for value in wrong:
+            both = copy.deepcopy({"doc": doc, "dec": dec})
+            at = both
+            for k in way[:-1]:
+                at = at[k]
+            at[way[-1]] = value
+            try:
+                rep = tool().check_stack(both["doc"], table(), both["dec"])
+                tool().draft(both["doc"], table())
+                rep.text()
+            except tool().CannotRun:
+                continue
+            except Exception as e:
+                raise AssertionError(f"{way} を {value!r} にすると {type(e).__name__}: {e}") from e
+
+
+def over(**kw):
+    row = own_row(tech="sqlite", at="vercel", **kw)
+    return {k: v for k, v in row.items() if k != "versions"}
+
+
+def test_TF_UT_137_案件の表で公式の使えないを弱めるには_決定の番号が要る(tmp_path):
+    stack = {"fit_required": True, "items": rows_of([{"fit": {"tech": ["sqlite"], "at": ["vercel"]}}])}
+    put(tmp_path, STACK, stack)
+    assert codes(tmp_path) == [("warn", "TF1", STACK)]
+    put(tmp_path, OWN, {"rows": [over()]})
+    assert codes(tmp_path) == [("error", "TF1", OWN)]
+    put(tmp_path, OWN, {"rows": [over(decision="DC-001")]})
+    assert codes(tmp_path) == [("warn", "TF1", STACK)]                      # 決定の記録に無い番号
+    put(tmp_path, "docs/00-project/decisions.yaml", {"items": [{"id": "DC-001"}]})
+    got = tool().spec_findings(tmp_path, TODAY)
+    assert codes(tmp_path) == [] and any("SQLite × Vercel" in m and "DC-001" in m for *_, m in got), got
+    # 「ほかの版は使えない」の行も同じ。強める行・同じ強さの行には要らない
+    pg = own_row(tech="postgresql", at="neon", versions={"20": None})
+    for row, bad in ((pg, True), ({**pg, "versions": {"18": None}}, True), ({**pg, "versions": {"18": None}, "others": "使えない"}, False),
+                     ({**pg, "state": "使えない", "condition": "x"}, False), ({**pg, "decision": "DC-001"}, False)):
+        put(tmp_path, OWN, {"rows": [row]})
+        assert (("error", "TF1", OWN) in codes(tmp_path)) == bad, row
+
+
+@pytest.mark.parametrize("url,quote,says", [
+    ("https://example.com/", "| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 |", "example.com"), ("https://docs.aws.amazon.com.example.com/a", "| Ruby 4.0 | `ruby4.0` | Amazon Linux |", "example.com"),
+    ("https://raw.githubusercontent.com/someone/x/main/README.md", "| Ruby 4.0 | `ruby4.0` | Amazon Linux |", "someone"), (OFFICIAL, "Ruby", "20 字"), (OFFICIAL, "Amazon Linux 2023 is the base image.", "名前")])
+def test_TF_UT_138_案件の表の根拠は_公式の頁のホストと_中身のある引用だけ(url, quote, says):
+    data = real().data
+    with pytest.raises(tool().TableError) as e:
+        tool().Table(data, TODAY, {"rows": [own_row(evidence=[{"url": url, "quote": quote}])]})
+    assert says in str(e.value)
+    row = own_row(evidence=[{"url": "https://www.ruby-lang.org/en/", "quote": "Ruby 4.0 is the current stable version."}])
+    with pytest.raises(tool().TableError):
+        tool().Table(data, TODAY, {"rows": [row]})
+    tool().Table(data, TODAY, {"hosts": ["www.ruby-lang.org"], "rows": [row]})
+
+
+def test_TF_UT_139_下書きを貼れば_番号の誤りは出ない():
+    """本物の表の名前を全部、揺らして下書きにし、そのまま fit に貼る。残る誤りは、人が決める版だけ。"""
+    t = real()
+    exact = set(t.data["exact"])
+    for kind in ("techs", "places"):
+        for v in t.data[kind].values():
+            for name in (n for x in [*v["names"], *v.get("bare", [])] for n in ({x} if x in exact else shaken(x))):
+                d, = tool().draft({"items": rows_of([{"choice": name}])}, t)
+                rep = tool().check_stack({"items": rows_of([{"choice": name, "fit": d.fit}])}, t, {})
+                assert d.fit and not d.unread and not [p for p in rep.problems if "@版" not in p] and not rep.notices, (name, d, rep.problems, rep.notices)
+
+
+def test_TF_UT_140_下書きの命令は_貼れる行と_読めない語を出し_原本を書き換えない(tmp_path):
+    put(tmp_path, STACK, {"items": [{"id": "TS-01", "choice": "nextjs 16 と Vite 7"}, {"id": "TS-02", "choice": "Neon", "fit": {"place": ["neon"]}}]})
+    before = (tmp_path / STACK).read_text(encoding="utf-8")
+    p = run(tmp_path, "draft")
+    line = next(x for x in p.stdout.splitlines() if "fit:" in x)
+    assert p.returncode == 0 and yaml.safe_load(line) == {"fit": {"tech": ["nextjs@16"]}} and "読めない: Vite 7" in p.stdout and "TS-02" not in p.stdout
+    assert (tmp_path / STACK).read_text(encoding="utf-8") == before
+
+
+def test_TF_UT_141_古くなる_30_日前から知らせる_注意の古さにも印を付ける(tmp_path):
+    data = real().data
+    rows = rows_of([{"fit": {"tech": ["python@3.14"], "at": ["vercel"]}}])
+    for days, soon, old in ((59, False, False), (60, True, False), (90, True, False), (91, False, True)):
+        rep = tool().check_stack({"items": rows}, tool().Table(data, datetime.date(2027, 1, 2) + datetime.timedelta(days=days)), {})
+        assert any("2027-04-02" in n and "recheck" in n for n in rep.notices) == soon, days
+        assert (rep.results[0].state == "未確認") == old and ("古い注意" in rep.text()) == old, days
+
+
+def test_TF_UT_142_新しい案件の雛形の原本に_印と_fit_がある():
+    for rel in (STACK, DRAFT):
+        doc = yaml.safe_load((ROOT / "templates/blank/原本" / rel).read_text(encoding="utf-8"))
+        assert doc["fit_required"] is True and all("fit" in i for i in doc["items"]), rel
+    for name in ("design-docs", "req-docs"):                                # 説明の例は、そのまま写しても誤りにならない
+        text = (ROOT / f".claude/skills/{name}/references/schemas.md").read_text(encoding="utf-8")
+        body = text.split("\n## tech-stack.yaml")[1].split("```yaml\n")[1].split("```")[0]
+        rep = tool().check_stack(yaml.safe_load(body), real(), {})
+        assert rep.required and not rep.problems and not rep.stops(), (name, rep.problems)
+
+
+@pytest.mark.listing
+def test_TF_UT_143_版の期限の引用は_版と年の両方を含む():
+    """日付だけの引用は、頁の版と期限の組が入れ替わっても当たり、見直しで気づけない。"""
+    import re
+    bad = []
+    for r in real().data["rows"]:
+        quotes = [q for e in r["evidence"] for q in (e["quote"] if isinstance(e["quote"], list) else [e["quote"]])]
+        for v, until in (r.get("versions") or {}).items():
+            year = [str(until.year)] if until else []
+            if not any(re.search(rf"(?<![\d.]){re.escape(v)}(?!\d)", q) and all(y in q for y in year) for q in quotes):
+                bad.append((r["tech"], r["at"], v, *year))
+    assert not bad, bad
+
+
+def test_TF_UT_144_引用の途中を省ける_離れすぎた文には当てない():
+    t = table()
+    t.data["rows"] = [{"tech": "java", "at": "fn", "evidence": [{"url": "https://e/1", "quote": "Java 25 (LTS) … Sep 2033"}]}]
+    near, far = "Java 25 (LTS) Sep 2025 jdk-25.0.6 At least Sep 2033", "Java 25 (LTS) Sep 2025 jdk-25.0.6 At least Sep 2031 | Java 21 (LTS) Sep 2023 jdk-21.0.14 At least Sep 2033"
+    assert list(tool().recheck(t, lambda url: near)) == [] and len(list(tool().recheck(t, lambda url: far))) == 1

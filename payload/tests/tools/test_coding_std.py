@@ -1,0 +1,253 @@
+"""コーディング規約の道具の単体の試験（技術の選び方・案件の足し引き・作る物・ずれ）。仕様は specs/coding_std.yaml。外の道具は使わない。"""
+from __future__ import annotations
+
+import importlib
+import itertools
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+import source_yaml as yaml
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+SPEC = yaml.safe_load((HERE / "specs/coding_std.yaml").read_text(encoding="utf-8"))
+IDS = yaml.safe_load((HERE / "specs/coding_ids.yaml").read_text(encoding="utf-8"))["ids"]
+EDITS = "docs/02-design/00-architecture/coding-standard.yaml"
+OUT = "docs/02-design/00-architecture/coding"
+BOOK = "deliverables/50-実装/コーディング規約/コーディング規約.xlsx"
+SOURCE = "templates/standards/coding"
+
+
+def std():
+    return importlib.import_module("coding_std")
+
+
+def rows(key):
+    return [pytest.param(i, id=f"{i['id']}-{i.get('title', i.get('stack'))}") for i in SPEC[key]]
+
+
+def run(root, *args):
+    return subprocess.run([sys.executable, str(ROOT / "tools/coding_std.py"), "--root", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+
+
+def put(root: pathlib.Path, files: dict) -> None:
+    for rel, text in files.items():
+        p = root / rel
+        if text is None:
+            p.unlink()
+            continue
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+
+def project(tmp_path, stack="sample", edits=None) -> pathlib.Path:
+    """案件の形。作り方の定義があれば、写し（JSON）も作る。"""
+    root = tmp_path / "pj"
+    root.mkdir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    put(root, SPEC["stacks"][stack])
+    if edits is not None:
+        put(root, {EDITS: edits})
+    if any("build-definition" in f for f in SPEC["stacks"][stack]):
+        from stacks import stack as S
+        src = root / "docs/02-design/00-architecture/build-definition.yaml"
+        data = yaml.safe_load(src.read_text(encoding="utf-8"))
+        src.with_suffix(".json").write_text(json.dumps(S.compiled(data, src), ensure_ascii=False), encoding="utf-8")
+    return root
+
+
+def ids_in(text: str) -> set[str]:
+    return set(re.findall(r"\b(?:CS|PJ)-\d{3}\b", text))
+
+
+# ---------------------------------------------------------------- 決まりの元
+def test_CD_UT_010_番号は台帳と同じで_使い回さない():
+    """案件は番号で外し・変えるので、配った番号が別の決まりになると、外したはずの決まりがすり替わる。"""
+    have = {r["id"]: r["name"] for r in std().source(ROOT).rules}
+    gone = {r["id"]: r["name"] for r in std().source(ROOT).retired}
+    assert not set(have) & set(gone)
+    assert {**have, **gone} == IDS
+
+
+def test_CD_UT_011_決まりの欄がそろっている():
+    src = std().source(ROOT)
+    for r in src.rules:
+        assert {"id", "name", "title", "level", "quality", "why", "see", "basis"} <= set(r), r["id"]
+        assert r["level"] in ("必須", "推奨") and int(r["id"][3]) in {c["num"] for c in src.chapters}, r["id"]
+        assert bool(r.get("good")) == bool(r.get("bad")), r["id"]
+        assert len(r["name"]) <= 16 and not r["title"].endswith("。"), r["id"]
+
+
+def test_CD_UT_012_共通は20件で_ほかは技術のファイルにある():
+    src = std().source(ROOT)
+    assert sum(r["tech"] == "共通" for r in src.rules) == 20 and len(src.rules) == 46
+
+
+@pytest.mark.parametrize("item", rows("pick"))
+def test_技術の選び方(item, tmp_path):
+    s = std().load(project(tmp_path, item["stack"]))
+    assert s.problems == []
+    assert s.techs == item["techs"] and s.missing == item["missing"]
+    assert s.undecided is item.get("undecided", False)
+    assert len(s.rules) == item["count"]
+    assert sum(r.auto for r in s.rules) == item["auto"]
+
+
+@pytest.mark.parametrize("stack", ["java", "go", "wide", "java_no_def", "empty"])
+def test_CD_UT_013_決まりの無い技術を_そろったと言わない(stack, tmp_path):
+    root = project(tmp_path, stack)
+    p = run(root, "build")
+    assert p.returncode == 0, p.stderr
+    names = std().load(root).missing or ["技術が決まっていない"]
+    text = (root / OUT / "rules.md").read_text(encoding="utf-8")
+    for n in names:
+        assert n in p.stdout and n in text
+    assert "Python" not in text and "Ruff" not in text
+    assert not (root / OUT / "ruff.toml").exists() and not (root / OUT / "biome.json").exists()
+    frame = (root / EDITS).read_text(encoding="utf-8")      # 書き足す枠
+    assert "# add:" in frame and "PJ-001" in frame
+    assert yaml.safe_load(frame) is None or not yaml.safe_load(frame).get("add")
+
+
+# ---------------------------------------------------------------- 案件の足し引き
+@pytest.mark.parametrize("item", rows("edits"))
+def test_案件の足し引き(item, tmp_path):
+    root = project(tmp_path, item.get("stack", "sample"), item["text"])
+    s = std().load(root)
+    p = run(root, "build")
+    if "error" in item:
+        assert any(item["error"] in x for x in s.problems), s.problems
+        assert p.returncode == 2 and item["error"] in p.stderr and not (root / OUT).exists()
+        return
+    assert s.problems == [] and p.returncode == 0, p.stderr
+    have = {r.id: r for r in s.rules}
+    assert len(have) == item["count"]
+    assert not set(item.get("gone", [])) & set(have) and set(item.get("plus", [])) <= set(have)
+    assert all(t in have[i].title for i, t in item.get("has", {}).items())
+    assert all(have[i].level == v for i, v in item.get("levels", {}).items())
+    assert item.get("note", "") in " ".join(s.notes)
+
+
+@pytest.mark.parametrize("stack,edit,own", list(itertools.product(
+    ["sample", "java", "java_react", "two_python", "empty"],
+    ["", "drop: [{id: CS-303, reason: 別の道具で見る}]", "values: {line_length: 88}",
+     "add: [{id: PJ-001, chapter: 7, name: 名前, title: 題, level: 推奨, why: 訳, see: 見る所}]"],
+    [False, True])))
+def test_CD_UT_014_本と短い決まりと検査の番号がいつも同じ(stack, edit, own, tmp_path):
+    import openpyxl
+    root = project(tmp_path, stack, edit)
+    mine = {"pyproject.toml": "[tool.ruff]\nline-length = 60\n", "ruff.toml": "line-length = 70\n", "biome.json": "{}\n", "src/web/biome.json": "{}\n"}
+    if own:
+        put(root, mine)
+    assert run(root, "build").returncode == 0
+    s = std().load(root)
+    want = {r.id for r in s.rules}
+    text = (root / OUT / "rules.md").read_text(encoding="utf-8")
+    assert {m for m in re.findall(r"^- ((?:CS|PJ)-\d{3})", text, re.M)} == want
+    wb = openpyxl.load_workbook(root / BOOK)
+    assert {c.value for c in wb["決まり一覧"]["A"] if ids_in(str(c.value or ""))} == want
+    inner = [c.value for ws in wb if re.match(r"[1-7]\.", ws.title) for c in ws["A"] if re.fullmatch(r"(?:CS|PJ)-\d{3}", str(c.value or ""))]
+    assert sorted(inner) == sorted(want)
+    codes = {c for r in s.rules for tool, cs in r.checks.items() if tool in ("Ruff", "Biome") for c in cs if c != "format"}
+    found = set()
+    if (root / OUT / "ruff.toml").exists():
+        import tomllib
+        found |= set(tomllib.loads((root / OUT / "ruff.toml").read_text(encoding="utf-8"))["lint"]["select"]) - {"RUF100"}
+    if (root / OUT / "biome.json").exists():
+        b = json.loads((root / OUT / "biome.json").read_text(encoding="utf-8"))
+        for part in [b, *b.get("overrides", [])]:
+            for g, v in part.get("linter", {}).get("rules", {}).items():
+                found |= {f"{g}/{n}" for n, x in v.items() if x != "off"} if isinstance(v, dict) else set()
+    assert found == codes
+    if own:      # 案件の設定には触らない
+        assert all((root / f).read_text(encoding="utf-8") == t for f, t in mine.items())
+
+
+# ---------------------------------------------------------------- 作る物
+def test_CD_UT_015_短い決まりは_番号と1行だけで_長くならない(tmp_path):
+    """実装の担当が毎回読むので、理由と例は本に置く。"""
+    root = project(tmp_path)
+    assert run(root, "build").returncode == 0
+    text = (root / OUT / "rules.md").read_text(encoding="utf-8")
+    assert len(text) <= 5000
+    assert "```" not in text and all(len(x) <= 150 for x in text.splitlines())
+
+
+def test_CD_UT_016_2回作っても同じ(tmp_path):
+    root = project(tmp_path)
+    assert run(root, "build").returncode == 0
+    first = {p.name: p.read_bytes() for p in [*(root / OUT).iterdir(), root / BOOK]}
+    assert run(root, "build").returncode == 0
+    assert first == {p.name: p.read_bytes() for p in [*(root / OUT).iterdir(), root / BOOK]}
+
+
+def test_CD_UT_017_本に社内の語と_空の例と_壊れた文が無い(tmp_path):
+    import customer_words as W
+    for stack in ("sample", "java", "empty"):
+        (tmp_path / stack).mkdir()
+        root = project(tmp_path / stack, stack)
+        assert run(root, "build").returncode == 0
+        text = W.text_of(root / BOOK)
+        assert W.find(text, ROOT) == [] and W.broken(text, ROOT) == []
+        assert "{" + "line_length}" not in text and "None" not in text
+
+
+def test_CD_UT_018_本の作成者などは名前の欄で_案件の決めから入る(tmp_path):
+    import openpyxl
+    import people
+    root = project(tmp_path, edits="book: {version: '1.0', updated: 2030-04-01, author: P-001, reviewer: P-002, approver: P-003}\n")
+    put(root, {people.PEOPLE_FILE: "items:\n  - {id: P-001, name: 見本 一郎, role: 設計}\n  - {id: P-002, name: 見本 二郎, role: 設計}\n"})
+    assert run(root, "build").returncode == 0
+    ws = openpyxl.load_workbook(root / BOOK)["表紙"]
+    cover = {r[0].value: r[1].value for r in ws.iter_rows(min_row=1, max_row=12, max_col=2)}
+    assert (cover["版"], cover["更新日"], cover["作成者"], cover["レビュー者"], cover["承認者"]) == ("1.0", "2030-04-01", "見本 一郎", "見本 二郎", people.NO_NAME)
+    assert run(root, "check", "--only-made").returncode == 0
+
+
+def test_CD_UT_019_一覧の表だけに四方の線がある(tmp_path):
+    import openpyxl
+    root = project(tmp_path)
+    assert run(root, "build").returncode == 0
+    wb = openpyxl.load_workbook(root / BOOK)
+    sides = lambda c: [getattr(c.border, s).style for s in ("left", "right", "top", "bottom")]      # noqa: E731
+    ws = wb["3.書き方（共通）"]
+    head = next(r for r in range(1, 20) if ws.cell(r, 1).value == "番号")
+    assert all(all(sides(ws.cell(r, c))) for r in (head, head + 1) for c in range(1, 8))
+    assert not any(sides(ws.cell(2, 1)))      # 章の説明の文
+
+
+# ---------------------------------------------------------------- ずれ
+@pytest.mark.parametrize("item", rows("drift"))
+def test_作った物と元のずれ(item, tmp_path):
+    root = project(tmp_path)
+    tools = tmp_path / "harness"
+    shutil.copytree(ROOT / SOURCE, tools / SOURCE)
+    if item.get("build", True):
+        assert run(root, "--source", str(tools), "build").returncode == 0
+    if item.get("harness"):
+        f = tools / SOURCE / "common.yaml"
+        f.write_text(f.read_text(encoding="utf-8").replace("探す時間が延び", "探す時間が長くなり").replace("name: コメント\n", "name: 注記\n"), encoding="utf-8")
+    put(root, item.get("edit", {}))
+    if item.get("book"):
+        import openpyxl
+        wb = openpyxl.load_workbook(root / BOOK)
+        wb["決まり一覧"]["C6"] = "書き換えた"
+        wb.save(root / BOOK)
+    p = run(root, "--source", str(tools), "check", "--only-made")
+    assert p.returncode == item["code"], p.stdout + p.stderr
+    assert item["say"] in p.stdout
+
+
+def test_CD_UT_061_案件の決めは同期の対象でない():
+    """同期が持つのは元だけ。案件の決めと作った物は、案件の docs/ と deliverables/ にある。"""
+    top = ROOT.parent / "harness.yaml"
+    if not top.is_file():
+        pytest.skip("汎用版だけで見る")
+    sync = yaml.safe_load(top.read_text(encoding="utf-8"))["payloads"]["app"]["sync"]
+    assert "templates/**" in sync and "tools/**" in sync
+    assert not any(x.startswith(("docs/02", "docs/**", "deliverables")) for x in sync)

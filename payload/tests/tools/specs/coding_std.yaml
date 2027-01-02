@@ -1,0 +1,200 @@
+# コーディング規約の道具（tools/coding_std.py・coding_check.py・coding_book.py）の仕様。表の 1 行が試験 1 件になる。
+#
+# 決め
+#   1. 決まりの元は templates/standards/coding/。案件の足し引きは docs/02-design/00-architecture/coding-standard.yaml
+#   2. 作る物は 4 つ: 担当が読む短い決まり（rules.md）・ruff.toml・biome.json・規約の本（Excel）。出る決まりの番号の集まりは、いつも同じ
+#   3. 技術は、案件の作り方の定義の部品から引く。定義の無い案件は、技術スタックに名前のある技術だけにする。どちらも無ければ共通だけ
+#   4. 「自動」と書くのは、その案件で実際に動く検査がある決まりだけ。検査の無い技術では「レビュー」になる
+#   5. 止めるのは、新しいファイルと中身を変えたファイルの「必須」の違反だけ。前からある違反・推奨の違反・確定した試験の違反は件数だけを知らせる
+#   6. 整形は実装のファイルだけに当てる。試験・道具が作る物・確定の一覧にある物には触らない
+stacks:      # 案件の形。files は案件に置くファイル
+  empty: {}
+  sample:    # 定義を持たない、Python と React の案件
+    docs/02-design/00-architecture/tech-stack.yaml: |
+      items:
+        - {id: TS-01, layer: 言語, choice: Python 3.13 と TypeScript 5}
+        - {id: TS-02, layer: RDB, choice: PostgreSQL 17}
+        - {id: TS-03, layer: バックエンド, choice: FastAPI}
+        - {id: TS-04, layer: 画面, choice: React 19}
+  java_no_def:    # 定義をまだ書いていない Java の案件。同梱の定義（Python）の決まりを出さない
+    docs/02-design/00-architecture/tech-stack.yaml: |
+      items:
+        - {id: TS-01, layer: 言語, choice: Java 21}
+        - {id: TS-02, layer: RDB, choice: PostgreSQL 17}
+  java:
+    docs/02-design/00-architecture/build-definition.yaml: |
+      schema: 1
+      components:
+        - {id: api, roots: [apps/api], files: {source: ["apps/api/src/main/**/*.java"], test: ["apps/api/src/test/**"]}}
+  go:
+    docs/02-design/00-architecture/build-definition.yaml: |
+      schema: 1
+      components:
+        - {id: api, roots: [cmd], files: {source: ["cmd/**/*.go"], test: ["cmd/**/*_test.go", "!cmd/**/x"]}}
+  wide:      # 拡張子の無い glob。置いてあるファイルから読む
+    docs/02-design/00-architecture/build-definition.yaml: |
+      schema: 1
+      components:
+        - {id: api, roots: [apps/api], files: {source: ["apps/api/**"]}}
+    apps/api/Main.kt: "fun main() {}\n"
+  java_react:
+    docs/02-design/00-architecture/build-definition.yaml: |
+      schema: 1
+      components:
+        - {id: api, roots: [apps/api], files: {source: ["apps/api/src/main/**/*.java"], test: ["apps/api/src/test/**"]}}
+        - {id: react-web, bundle: react-web}
+  two_python:
+    docs/02-design/00-architecture/build-definition.yaml: |
+      schema: 1
+      components:
+        - {id: api, roots: [apps/api], files: {source: ["apps/api/**/*.py"], test: ["apps/api/tests/**"]}}
+        - {id: batch, roots: [apps/batch], files: {source: ["apps/batch/**/*.py"], test: ["apps/batch/tests/**"]}}
+pick:        # 技術の選び方。count は決まりの数、auto は自動で見る決まりの数
+  - {id: CD-UT-001, stack: sample, techs: [Python, FastAPI, TypeScript, React, CSS, PostgreSQL], missing: [], count: 46, auto: 28}
+  - {id: CD-UT-002, stack: empty, techs: [], missing: [], undecided: true, count: 20, auto: 0}
+  - {id: CD-UT-003, stack: java_no_def, techs: [PostgreSQL], missing: [Java], count: 27, auto: 2}
+  - {id: CD-UT-004, stack: java, techs: [], missing: [Java], count: 20, auto: 0}
+  - {id: CD-UT-005, stack: go, techs: [], missing: [Go], count: 20, auto: 0}
+  - {id: CD-UT-006, stack: wide, techs: [], missing: [Kotlin], count: 20, auto: 0}
+  - {id: CD-UT-007, stack: java_react, techs: [TypeScript, React, CSS], missing: [Java], count: 31, auto: 11}
+  - {id: CD-UT-008, stack: two_python, techs: [Python], missing: [], count: 26, auto: 15}
+edits:       # 案件の足し引き。error があれば、何も作らずに止まる
+  - {id: CD-UT-020, title: 理由のある外し, text: "drop: [{id: CS-509, reason: 画面の枠組みが既定の公開を求める}]", gone: [CS-509], count: 45}
+  - {id: CD-UT-021, title: 理由の無い外し, text: "drop: [{id: CS-509}]", error: CS-509 を外す理由}
+  - {id: CD-UT-022, title: 無い番号の外し, text: "drop: [{id: CS-999, reason: 要らない}]", error: CS-999}
+  - {id: CD-UT-023, title: 2 回の外し, text: "drop: [{id: CS-509, reason: 要らない}, {id: CS-509, reason: 要らない}]", error: 2 回}
+  - {id: CD-UT-024, title: この案件の技術に無い決まりの外し, stack: java, text: "drop: [{id: CS-509, reason: 要らない}]", gone: [CS-509], count: 20, note: CS-509}
+  - {id: CD-UT-025, title: 値の変更, text: "values: {line_length: 100}", has: {CS-301: 100 字}, count: 46}
+  - {id: CD-UT-026, title: 知らない値, text: "values: {line_len: 100}", error: line_len}
+  - {id: CD-UT-027, title: 数でない値, text: "values: {line_length: 長め}", error: line_length}
+  - {id: CD-UT-028, title: 文の変更, text: "change: [{id: CS-104, level: 必須, reason: 分けるのが案件の約束}]", levels: {CS-104: 必須}, count: 46}
+  - {id: CD-UT-029, title: 理由の無い変更, text: "change: [{id: CS-104, level: 必須}]", error: CS-104}
+  - {id: CD-UT-030, title: 番号の変更はできない, text: "change: [{id: CS-104, new_id: CS-105, reason: 整理}]", error: new_id}
+  - {id: CD-UT-031, title: 検査の書き換えはできない, text: "change: [{id: CS-303, check: {tool: Ruff, codes: []}, reason: 整理}]", error: check}
+  - {id: CD-UT-032, title: 足す, text: "add: [{id: PJ-001, chapter: 4, name: 伝票の番号, title: 伝票の番号は採番の部品で取る, level: 必須, why: 欠番を出さないため, see: 番号を自分で作っていないか}]", plus: [PJ-001], count: 47}
+  - {id: CD-UT-033, title: 汎用版の番号で足せない, text: "add: [{id: CS-900, chapter: 4, name: 伝票の番号, title: 伝票の番号は採番の部品で取る, level: 必須, why: 欠番を出さないため, see: 番号を自分で作っていないか}]", error: PJ-}
+  - {id: CD-UT-034, title: 足した決まりを自動と書けない, text: "add: [{id: PJ-001, chapter: 4, name: 伝票の番号, title: 伝票の番号は採番の部品で取る, level: 必須, why: 欠番を出さないため, see: 番号, check: {tool: Ruff}}]", error: check}
+  - {id: CD-UT-035, title: 欄の足りない足し, text: "add: [{id: PJ-001, chapter: 4, name: 伝票の番号, level: 必須}]", error: title}
+  - {id: CD-UT-036, title: 同じ番号を 2 回足す, text: "add: [{id: PJ-001, chapter: 4, name: a, title: a, level: 必須, why: a, see: a}, {id: PJ-001, chapter: 4, name: b, title: b, level: 必須, why: b, see: b}]", error: 2 回}
+  - {id: CD-UT-037, title: 知らない欄, text: "drops: [{id: CS-509, reason: 要らない}]", error: drops}
+  - {id: CD-UT-038, title: 読めない文, text: "drop: [", error: 読めない}
+  - {id: CD-UT-039, title: 外して変える, text: "drop: [{id: CS-104, reason: 要らない}]\nchange: [{id: CS-104, level: 必須, reason: 要る}]", error: CS-104}
+  - {id: CD-UT-040, title: 空, text: "", count: 46}
+drift:       # 作った物と元のずれ。after に書いた変えた所ごとに、check の終わりの値と文
+  - {id: CD-UT-050, title: 作っていない, build: false, code: 0, say: まだ作っていない}
+  - {id: CD-UT-051, title: 作ったまま, code: 0, say: ずれは無い}
+  - {id: CD-UT-052, title: 検査の設定を手で直した, edit: {docs/02-design/00-architecture/coding/ruff.toml: "line-length = 300\n"}, code: 1, say: ruff.toml}
+  - {id: CD-UT-053, title: 短い決まりを手で直した, edit: {docs/02-design/00-architecture/coding/rules.md: "好きに書く\n"}, code: 1, say: rules.md}
+  - {id: CD-UT-054, title: 作った物の 1 つを消した, edit: {docs/02-design/00-architecture/coding/biome.json: null}, code: 1, say: biome.json}
+  - {id: CD-UT-055, title: 案件の決めを変えて作り直していない, edit: {docs/02-design/00-architecture/coding-standard.yaml: "values: {line_length: 100}\n"}, code: 1, say: 作り直す}
+  - {id: CD-UT-056, title: 汎用版の決まりが新しくなった, harness: true, code: 0, say: 汎用版の決まりが新しくなった}
+  - {id: CD-UT-057, title: 汎用版が新しくなり、手でも直した, harness: true, edit: {docs/02-design/00-architecture/coding/ruff.toml: "line-length = 300\n"}, code: 1, say: ruff.toml}
+  - {id: CD-UT-058, title: 本を手で直した, book: true, code: 1, say: コーディング規約.xlsx}
+  - {id: CD-UT-059, title: 本を消した, edit: {deliverables/50-実装/コーディング規約/コーディング規約.xlsx: null}, code: 1, say: コーディング規約.xlsx}
+  - {id: CD-UT-060, title: 作った記録を消した, edit: {docs/02-design/00-architecture/coding/made.json: null}, code: 1, say: made.json}
+# 変えた所の見分け。before を base に置き、after を変えて見る。code は check --base の終わりの値、stop は止める（番号, ファイル）、seen は件数だけの番号
+changes:
+  - id: CD-UT-070
+    title: 前からある違反は件数だけ
+    before: {src/app/old.py: "def f(x):\n    return x\n"}
+    after: {docs/memo.md: "x\n"}
+    code: 0
+    seen: [CS-401]
+  - id: CD-UT-071
+    title: 新しいファイルの違反を止める
+    after: {src/app/new.py: "def f(x):\n    return x\n"}
+    code: 1
+    stop: [[CS-401, src/app/new.py]]
+  - id: CD-UT-072
+    title: 変えたファイルの違反を止める
+    before: {src/app/old.py: "def f(x):\n    return x\n"}
+    after: {src/app/old.py: "def f(x):\n    return x + 1\n"}
+    code: 1
+    stop: [[CS-401, src/app/old.py]]
+  - id: CD-UT-073
+    title: 名前を変えただけのファイルは止めない
+    before: {src/app/old.py: "def f(x):\n    return x\n\n\ndef g(x):\n    return x\n"}
+    after: {src/app/old.py: null, src/app/moved.py: "def f(x):\n    return x\n\n\ndef g(x):\n    return x\n"}
+    code: 0
+    seen: [CS-401]
+  - id: CD-UT-074
+    title: 整形しただけのファイルは止めない
+    before: {src/app/old.py: "def f( x ):\n    return( x )\n"}
+    after: {src/app/old.py: "def f(x):\n    return x\n"}
+    code: 0
+    seen: [CS-401]
+  - id: CD-UT-075
+    title: 整形されていない新しいファイルを止める
+    after: {src/app/new.py: "def f( x: int ) -> int:\n    return( x )\n"}
+    code: 1
+    stop: [[CS-301, src/app/new.py]]
+  - id: CD-UT-076
+    title: 推奨の違反は件数だけ
+    after: {src/web/shared/Mark.tsx: "export default function Mark() {\n  return null;\n}\n"}
+    code: 0
+    seen: [CS-509]
+  - id: CD-UT-077
+    title: 画面の違反を止める
+    after: {src/web/internal/src/screens/orderData.ts: "export const read = (no: string) => fetch(no);\n"}
+    code: 1
+    stop: [[CS-503, src/web/internal/src/screens/orderData.ts]]
+  - id: CD-UT-078
+    title: 共通の場所の fetch は止めない
+    after: {src/web/shared/api.ts: "export const read = (no: string) => fetch(no);\n"}
+    code: 0
+  - id: CD-UT-079
+    title: 色の直書きを止め、トークンを決める行は止めない
+    after: {src/web/shared/tokens.css: ":root {\n  --color-error: #9e2f1f;\n  --space-m: 8px;\n}\n", src/web/shared/mark.css: "@media (width >= 900px) {\n  .a {\n    color: #fff; /* 12px */\n  }\n}\n"}
+    code: 1
+    stop: [[CS-504, src/web/shared/mark.css]]
+  - id: CD-UT-080
+    title: 読めないプログラムを止める
+    after: {src/app/new.py: "def f(:\n"}
+    code: 1
+    stop: [[読めない, src/app/new.py]]
+  - id: CD-UT-081
+    title: 道具だけが変わった同期の変更は止めない
+    before: {src/app/old.py: "def f(x):\n    return x\n"}
+    after: {tools/new_tool.py: "def f( x ):\n    return x\n", .claude/rules/new.md: "x\n"}
+    code: 0
+    seen: [CS-401]
+  - id: CD-UT-082
+    title: 試験では、試験に要らない検査を見ない
+    after: {tests/unit/test_price.py: "def test_UT_101_版が違えば更新しない(x):\n    assert x == 60\n"}
+    code: 0
+  - id: CD-UT-083
+    title: 1 行の外しは、番号を書けば通る
+    after: {src/app/new.py: "def f(x) -> int:  # noqa: ANN001  外の部品が決めた形\n    return x\n"}
+    code: 0
+  - id: CD-UT-084
+    title: 消したファイルは見ない
+    before: {src/app/old.py: "def f(x):\n    return x\n"}
+    after: {src/app/old.py: null}
+    code: 0
+layers:      # 層の向き。modules は設計のモジュール構成、files は置いてあるプログラム。stop は出る番号
+  modules: |
+    items:
+      - {id: MD-01, name: order, layer: domain, depends_on: []}
+      - {id: MD-02, name: price, layer: domain, depends_on: []}
+      - {id: MD-03, name: order_app, layer: application, depends_on: [MD-01]}
+      - {id: MD-04, name: price_app, layer: application, depends_on: [MD-02]}
+      - {id: MD-05, name: web_api, layer: adapter, depends_on: [MD-03, MD-04]}
+  files:
+    src/app/__init__.py: ""
+    src/app/domain/__init__.py: ""
+    src/app/domain/order/__init__.py: ""
+    src/app/domain/price/__init__.py: ""
+    src/app/application/__init__.py: ""
+    src/app/application/order_app/__init__.py: "from app.domain import order as order\n"
+    src/app/application/price_app/__init__.py: ""
+    src/app/adapter/__init__.py: ""
+    src/app/adapter/web_api/__init__.py: "from app.application import order_app as order_app\n"
+  cases:
+    - {id: CD-UT-090, title: 設計どおり, stop: []}
+    - {id: CD-UT-091, title: 業務の決まりから処理の流れを読む, put: {src/app/domain/order/rule.py: "from app.application import price_app as price_app\n"}, stop: [[CS-101, src/app/domain/order/rule.py]]}
+    - {id: CD-UT-092, title: 処理の流れどうしの読み込み, put: {src/app/application/order_app/run.py: "from app.application import price_app as price_app\n"}, stop: [[CS-102, src/app/application/order_app/run.py]]}
+    - {id: CD-UT-093, title: 設計に依存を書けば通る, put: {src/app/application/order_app/run.py: "from app.application import price_app as price_app\n"}, modules: {MD-03: [MD-01, MD-04]}, stop: []}
+    - {id: CD-UT-094, title: 業務の決まりから外の部品を読む, put: {src/app/domain/order/rule.py: "import sqlalchemy as sqlalchemy\n"}, stop: [[CS-101, src/app/domain/order/rule.py]]}
+    - {id: CD-UT-095, title: いちばん外の層は外の部品を読める, put: {src/app/adapter/web_api/db.py: "import sqlalchemy as sqlalchemy\n"}, stop: []}
+    - {id: CD-UT-096, title: 前からある逆向きは件数だけ, put: {docs/memo.md: "x\n"}, before: {src/app/domain/order/rule.py: "from app.application import price_app as price_app\n"}, stop: [], seen: [CS-101]}
+    - {id: CD-UT-097, title: 設計の依存が輪になっている, put: {src/app/domain/order/rule.py: "X = 1\n"}, modules: {MD-01: [MD-03]}, stop: [], say: 輪}

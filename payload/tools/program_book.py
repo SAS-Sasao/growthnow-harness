@@ -567,6 +567,10 @@ class Book:
         self.history()
         self.wb.properties.title, self.wb.properties.creator, self.wb.properties.keywords = "プログラム一覧", "", MARK + mark
         out.parent.mkdir(parents=True, exist_ok=True)
+        heights = {(s.title, r): d.height for s in self.wb for r, d in s.row_dimensions.items()}
+        render_forms.finish_book(self.wb, {})                                       # 改頁を番号順にする
+        for (title, r), pt in heights.items():                                      # 行の高さは戻す。改頁とリンクの位置は、この高さで決めてある
+            self.wb[title].row_dimensions[r].height = pt
         self.wb.save(out)
         cover(out, self.wb.sheetnames.index("関連図") + 1, hot)
         render_forms.fix_zip(out, render_forms.stamp(self.m["date"]))

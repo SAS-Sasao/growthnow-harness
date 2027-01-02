@@ -503,6 +503,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<ul>
+<li>後の機能で表が増えるときは、その機能を始める前に <code class="cc nw">/env-setup</code> を打ち、表の作成の文を環境の PR で承認する</li>
+<li>画面を自分で定義した案件では、共有の画面の部品にも、設計の段で UT を書く。無いと、最初の周（共通部品）で試験を確定できない</li>
+</ul>
 <p>骨組みには、業務の処理と値を書かない。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
 <p>次は機械が見ない。PR で人が見る。</p>
 <ul>
@@ -551,6 +555,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>赤の確かめで「未確認」と出る</td>
 <td><div class="cw">未実装の印まで届かずに落ちている。試験の書き間違いか、骨組みが印を返していないかを見る</div></td>
+</tr>
+<tr>
+<td>「UT の番号が読めないので確定しない」と出る</td>
+<td><div class="cw">試験の名前に番号が無い。共有の画面の部品で出たら、単体テスト仕様に UT が無いので、設計に戻して足す</div></td>
 </tr>
 <tr>
 <td>試験が 1 件も走っていないと出る</td>

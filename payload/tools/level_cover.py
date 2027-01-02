@@ -564,12 +564,19 @@ def run_state(p: dict) -> str:
 def env_problems(t: dict, doc) -> list[str]:
     """本物の記録の裏付け: シナリオの通す外部 IF の環境（partners の environment）が、全部本物の環境と書いてあるか。
     模擬・未定・ほかの語の外部 IF が 1 本でもあれば、その記録は本物で済んだことにしない。"""
-    partners = {_s(x.get("interface")): x for x in _list(doc.get("partners") if isinstance(doc, dict) else None) if isinstance(x, dict)}
+    rows = [x for x in _list(doc.get("partners") if isinstance(doc, dict) else None) if isinstance(x, dict)]
+    partners, twice = {_s(x.get("interface")): x for x in rows}, twice_partners(doc)
     iids = [_s(x) for x in _filled(t.get("interfaces"))]
     if not iids:
         return ["通す外部 IF（interfaces）が無い"]
     envs = {i: _s((partners.get(i) or {}).get("environment")) for i in iids}
-    return [f"{i} の環境が「{e or '未定'}」" for i, e in envs.items() if e not in REAL_ENVS]
+    return [f"{i} の環境の行が {twice[i]} 行" if i in twice else f"{i} の環境が「{e or '未定'}」" for i, e in envs.items() if i in twice or e not in REAL_ENVS]
+
+
+def twice_partners(doc) -> dict[str, int]:
+    """環境の行（partners）が 2 行以上ある外部 IF と、その行の数。どちらが正か決まらない。"""
+    ids = [_s(x.get("interface")) for x in _list(doc.get("partners") if isinstance(doc, dict) else None) if isinstance(x, dict)]
+    return {i: ids.count(i) for i in dict.fromkeys(ids) if i and ids.count(i) > 1}
 
 
 def _has_real(p: dict) -> bool:
@@ -780,6 +787,8 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
         return []
     where, out = repo.dp(SOURCE["外部結合"]), []
     ifs = {_s(i.get("id")): i for i in _items(repo.d("interfaces.yaml"))}
+    for iid, n in twice_partners(doc).items():
+        out.append(("error", "LV2", where, f"外部結合: {iid} の相手と環境（partners）が {n} 行ある。どちらが正か決まらないので、1 行にする（直すまで、本物で回した記録も済みに数えない）"))
     for t in _items(doc):
         tid = _s(t.get("id"))
         for i in [_s(x) for x in _list(t.get("interfaces"))]:

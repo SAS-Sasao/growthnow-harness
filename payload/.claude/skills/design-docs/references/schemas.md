@@ -228,7 +228,7 @@ JSTQB の呼び名では、内部結合がコンポーネント統合テスト�
 | 内部結合 | （上の 2 つで、IT が両方の ID を持つが `links` に無いもの） | — | 「両方を含むが、通るかは未確認」。設計の承認でエラー | LV1.未確認 |
 | 外部結合 | 外部 IF（`interfaces.yaml`）1 本 | 1 本以上 | その IF を `interfaces` に持つ XT | LV2 |
 | 外部結合 | 外部 IF の観点（下の表）1 つ | パターン 1 つ以上 | その XT のパターンの `aspect` | LV2 |
-| 外部結合 | 外部 IF の相手 1 つ | 相手と環境の行 1 つ | `partners` の `environment`・`window`・`schedule`・`data`・`ready` | LV2 |
+| 外部結合 | 外部 IF の相手 1 つ | 相手と環境の行 1 つ（2 行以上はエラー） | `partners` の `environment`・`window`・`schedule`・`data`・`ready` | LV2 |
 | 総合 | 業務フロー（`processes`。機能を使う手順のあるもの）1 本 | 1 本以上 | その業務を `processes` に持ち、パターンの `steps` の `flow` でその業務の手順を通す ST | LV3 |
 | 総合 | 業務フローの終わり（`outcomes`）1 つ | パターン 1 つ以上 | パターンの `outcomes` に `BP-NN#OC-N`（1 つのパターンに同じ業務の終わりは 1 つまで。2 つ並べるとエラー）と、その業務の手順の `steps` | LV3 |
 | 総合 | 業務フローの分岐（判断の手順の `branch`）1 本 | 求めない（中間の判断） | 通っていない分岐を `--counts` と検査の情報で数える | LV3（情報） |
@@ -267,9 +267,15 @@ CRUD（`crud.yaml`）のある案件では、機能の受け渡しのうち、�
 ```bash
 uv run python tools/partner_mock.py plan     # IF ごとの模擬の種類と、観点ごとの起こし方（書かない）
 uv run python tools/partner_mock.py write    # tests/external/mocks/ に見本・WireMock の対応・README、docker/partner-mock/ に compose.yaml を書く
+uv run python tools/partner_mock.py check    # 作ってある模擬が、今の原本から作り直した物と同じか
 docker compose -f docker/partner-mock/compose.yaml up -d
 EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す（本物の相手は EXTERNAL_IF_MODE=partner）
+curl -X POST http://127.0.0.1:8080/__admin/scenarios/reset   # 再送の見本を、もう 1 度最初から失敗させる（回すごとに戻す）
 ```
+
+テストの確定との関係: 道具が作った物は、確定（`test_lock.py`）の指紋を取らない。仮の値を決めて作り直しても、アプリが見本を取り込んで消しても、確定の検査は通る。そのかわり `partner_mock.py check` と案件の検査（LV2）が、原本から作り直した物と違う模擬をエラーにする（手で期待に合わせて書き換えた模擬を通さない）。`tests/external/` の試験と期待の値、人が足した見本は、今までどおり指紋を取る。
+
+同じ PC のほかの案件: compose の組の名前は、案件（`project.yaml` の repo と name）ごとに違う。口の番号は環境変数（`MOCK_PORT_API`・`MOCK_PORT_SFTP`・`MOCK_PORT_PROXY`・IF ごとの `MOCK_PORT_IF_NN`）で変える。つながるのはいつもこの PC からだけ（127.0.0.1）。
 
 | 外部 IF の方式 | 模擬（Docker。版は固定） | 観点の起こし方 |
 |---|---|---|
@@ -292,7 +298,23 @@ EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す�
 
 選んだ理由（出典は台帳 MT-TS-16）: WireMock は遅延と接続の異常を JSON で決められ、Docker で動く。Toxiproxy は相手の種類（SFTP・HTTP）によらず遅延と切断を足せる。atmoz/sftp は 1 行で置き場を立てられる。Prism（OpenAPI の定義から模擬を作る）は、相手が OpenAPI を出すときの API の模擬の代わりにする（遅延と接続断の機能は未確認）。Pact（契約のテスト）は、相手のチームも Pact を使うときに限る（公式の文書は、相手が使わない API・公開の API には向かないとする）。外部結合の相手は別の会社のシステムなので既定にしない。
 
-原本に無い値: 文字コード・件数の上限・見出しの行・改行・項目の型・API のパス（IF に `path` を足せば使う）・メソッド・エラーの番号などが原本で 1 つに決まっていなければ、道具は仮の値を置き、`plan`・`write` の出力と README に「仮に置いた値 N 件（外部 IF M 本のうち K 本）」と、外部 IF ごとの中身・理由を出す。「未定」「仮」「候補」と書いた欄と、候補が 2 つある欄は、決まっていないと読む。相手と決めて原本に書き、作り直す。
+原本に無い値: 文字コード・件数の上限・見出しの行・改行・項目の型・API のパス（IF に `path` を足せば使う）・メソッド・エラーの番号などが原本で 1 つに決まっていなければ、道具は仮の値を置き、`plan`・`write` の出力と README に「仮に置いた値 N 件（外部 IF M 本のうち K 本）」と、外部 IF ごとの中身・理由を出す。「未定」「仮」「候補」と書いた欄、候補が 2 つある欄、道具の知らない語が混ざった句は、決まっていないと読む。読んだ値も、元の文と並べて `plan` と README の IF ごとの節に出す。相手と決めて原本に書き、作り直す。
+
+決まっていると読む書き方:
+
+| 項目 | 読む欄 | 読む書き方 | 読めないとき（仮） |
+|---|---|---|---|
+| 受け渡しの手段 | `method` | ファイル（SFTP） | SFTP の置き場を作る |
+| 文字コード | `method`・`format`・`note` | Shift_JIS・CP932・EUC-JP・UTF-8（BOM なし）・UTF-8（BOM あり） | 書いてある物か UTF-8。UTF-8 は BOM の有無まで要る |
+| ファイルの形 | 同じ | CSV・TSV・CSV（区切りはタブ） | CSV |
+| 見出しの行 | 同じ | 見出しの行あり・見出しの行なし | あり |
+| 改行コード | 同じ | 改行は CRLF（CR+LF）・LF・CR | CRLF |
+| 件数の上限 | `format`・`frequency`・`note` | 1 回の上限 500 件・500 件まで（1 日の件数と平均は読まない） | 10,000 件。見本は 100,000 行まで |
+| 項目の型 | `fields` の `type` | string(20)・int・int(5)・decimal(9,2)・enum(登録,確定) | 文字か YYYY-MM-DD の日付 |
+| API をどちらが呼ぶか | `method`・`format`・`note` | こちらから呼ぶ・相手から呼ばれる（送る IF は、書かなければこちら） | 受ける IF は相手（GET だけ書いてあればこちら） |
+| 本文の形・メソッド | 同じ | JSON・GET などの 1 つ | JSON・どれでも受ける |
+| パス | `path` | `/orders`・`/orders/{id}`（`{…}` は区切り 1 つ分の何の値でも）・`/orders?kind=1` | `/IF-NN`（`:id`・`<id>`・`*` は読めない） |
+| 再送の回数 | `retry.times` | 1〜20 の数 1 つ | 1 回 |
 
 模擬で回した記録は、パターンの `ran` に `{with: 模擬, date: 回した日, result: 合格}` で足す（書き方と数え方は下の external-tests.yaml）。pytest の終わりの要約と CI の要約にも「外部結合 模擬の相手で回した N 本…本物の相手では未実施のまま」が出る。
 

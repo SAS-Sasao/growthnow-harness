@@ -69,7 +69,7 @@ form:
   - {id: MV-UT-71, what: 理由が、決めていない印だけ, set: {受注明細.商品: {live: true, reason: TODO}}, say: reason}
   - {id: MV-UT-72, what: 2 つの値を同じ残す先に書いた, set: {受注明細.商品: {keep: [商品名, 規格], into: [商品名, 商品名], when: w, reason: r}}, say: 同じ項目}
   - {id: MV-UT-73, what: 別の決めの残す先と重なる, set: {出荷指示.受注: [*dest, {master: 医療機関, keep: [医療機関名], into: [納品先名], when: w, reason: r}]}, say: 同じ項目}
-  - {id: MV-UT-74, what: 残す先が伝票の番号, set: {受注明細.商品: {keep: [商品名], into: [行番号], when: w, reason: r}}, say: 主キー}
+  - {id: MV-UT-74, what: 残す先は主キーでもよい（税率ごとに 1 行の税額は、税率が番号の一部）, set: {受注明細.商品: {keep: [商品名], into: [行番号], when: w, reason: r}}, say: null}
 current:
   - {id: MV-UT-31, what: 決めが無ければ何も言わない, set: {}, screen: [受注番号 受注ヘッダ.受注番号, 医療機関名 医療機関.医療機関名], expect: []}
   - {id: MV-UT-32, what: 残すと決めた値を今のマスタから出す画面は止める, set: {受注ヘッダ.医療機関: *name}, screen: [受注番号 受注ヘッダ.受注番号, 医療機関名 医療機関.医療機関名], expect: [D34], say: 受注ヘッダ.確定時の医療機関名}

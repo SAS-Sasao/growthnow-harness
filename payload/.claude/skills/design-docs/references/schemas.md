@@ -639,6 +639,15 @@ items:
   - {id: TS-07, layer: 帳票, choice: TBD, status: 確定, inquiry: [INQ-031]}   # 新しく決めたもの（新しい ID）
 ```
 
+`tools/tech_fit.py` が、技術が置き場所で動くかを対応の表と照らす。ふだんは `choice` と `version` の名前を読むので、何も足さなくてよい。読み違いを直すとき・部品ごとに置き場所が違うとき・使えない組を決定で通すときだけ、行に任意の欄 `fit` を書く（要件の案にも書ける）。書いた行は、名前を読まずに `fit` の値だけを使う。値は `templates/standards/tech-fit.yaml` の `techs`・`places` の名前。
+
+| 欄 | 意味 | 例 |
+|---|---|---|
+| `fit.tech` | この行の技術 | `fit: {tech: [java]}` |
+| `fit.on` | この行の技術を置く場所。書かなければ、原本に出る置き場所の全部と照らす | `fit: {tech: [java], on: [aws-ecs]}` |
+| `fit.place` | この行が表す置き場所 | `fit: {place: [aws-ecs, aws-rds]}` |
+| `fit.accept` | 使えない組を、決定の記録で通す | `fit: {tech: [sqlite], accept: [{tech: sqlite, on: vercel, decision: DC-012}]}` |
+
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
 
 ```yaml

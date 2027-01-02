@@ -289,6 +289,8 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
             _c, s_ = _copy_listed(src, dst, private)
             bad, old = gate_files(dst, src.resolve().parent)
             got = drop_unlisted(dst, src.resolve().parent)
+        except MemoryError:
+            raise
         except Exception as e:   # 壊れたリンクなど。1 本の確認依頼の誤りで、公開の全部を止めない
             shutil.rmtree(dst, ignore_errors=True)
             print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: 文書を組み立てられない（{_broken(e, src)}）。deliverables/ の壊れたリンクなどを直す")

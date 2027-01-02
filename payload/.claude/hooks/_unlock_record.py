@@ -44,7 +44,8 @@ def writes(words: list[str], stdin: bool) -> bool:
     if head == "sed":
         return any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in words[1:]) or bool(re.search(r"(^|[;\d/$ ])w\s", text))
     if head in ("cp", "rsync", "install"):
-        return not words[-1].startswith("/tmp/")                 # 写して読む形だけを通す
+        to = words[-1].split("/")
+        return to[:2] != ["", "tmp"] or ".." in to                # 一時の置き場へ写して読む形だけを通す
     return head not in READS
 
 

@@ -273,6 +273,8 @@ EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す�
 curl -X POST http://127.0.0.1:8080/__admin/scenarios/reset   # 再送の見本を、もう 1 度最初から失敗させる（回すごとに戻す）
 ```
 
+模擬が原本のとおりに動くかは、`uv run python tools/partner_mock_try.py` で確かめる（Docker と sftp の命令が要る）。一時フォルダに 2 組を作って別の名前・空いている口で起こし、ファイルの受け渡し・パスの一致・遅延と切断・再送を 1 回ずつ見て、必ず止める。案件のファイルと、ふだん起こしている組には触らない。
+
 テストの確定との関係: 道具が作った物は、確定（`test_lock.py`）の指紋を取らない。仮の値を決めて作り直しても、アプリが見本を取り込んで消しても、確定の検査は通る。そのかわり `partner_mock.py check` と案件の検査（LV2）が、原本から作り直した物と違う模擬をエラーにする（手で期待に合わせて書き換えた模擬を通さない）。`tests/external/` の試験と期待の値、人が足した見本は、今までどおり指紋を取る。
 
 同じ PC のほかの案件: compose の組の名前は、案件（`project.yaml` の repo と name）ごとに違う。口の番号は環境変数（`MOCK_PORT_API`・`MOCK_PORT_SFTP`・`MOCK_PORT_PROXY`・IF ごとの `MOCK_PORT_IF_NN`）で変える。つながるのはいつもこの PC からだけ（127.0.0.1）。

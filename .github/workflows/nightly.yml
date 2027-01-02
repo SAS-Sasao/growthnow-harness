@@ -77,9 +77,38 @@ jobs:
           CHANGE_REPLAY: ${{ matrix.part }}/8
         run: uv run pytest -q -s tests/tools/test_change_replay.py
 
+  partner-mock:       # 外部結合の相手の模擬を Docker で本当に起こす。案件でも同じ台本（payload/tools/partner_mock_try.py）を打てる
+    name: 外部結合の相手の模擬
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 材料の案件から模擬を作る
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          uv sync
+          cp -r ../tests/harness/partner-mock-case "$RUNNER_TEMP/case"
+          uv run python tools/partner_mock.py --root "$RUNNER_TEMP/case" write
+          uv run python tools/partner_mock.py --root "$RUNNER_TEMP/case" check
+      - name: 2 組を起こして 1 回ずつ確かめ、止める
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          docker compose version
+          uv run python tools/partner_mock_try.py --root "$RUNNER_TEMP/case" | tee "$RUNNER_TEMP/try.log"
+          tail -n 1 "$RUNNER_TEMP/try.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: 起こした物が残っていないこと
+        if: always()
+        run: |
+          set -euo pipefail
+          left=$(docker ps -aq --filter name=partner-mock)
+          if [ -n "$left" ]; then docker rm -f $left; echo "::error::模擬が止まらずに残っていた"; exit 1; fi
+
   report:
-    needs: [full, change-replay]
-    if: ${{ !cancelled() && (needs.full.result != 'success' || needs.change-replay.result != 'success') }}   # 時間の上限で止まった場合も含める
+    needs: [full, change-replay, partner-mock]
+    if: ${{ !cancelled() && (needs.full.result != 'success' || needs.change-replay.result != 'success' || needs.partner-mock.result != 'success') }}   # 時間の上限で止まった場合も含める
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

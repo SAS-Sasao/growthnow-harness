@@ -132,6 +132,7 @@ evidence:
 
 記録のファイル（`run.json`・`results.jsonl`・`*.log`・`*.db.json`）と成績書の Excel に書く値は、どれも同じ 1 つの関数（`evidence_capture.scrub`）を通り、次の値を `＊伏せ＊` にする。生の値はどこにも残さない。ファイルに書く口は `put_json`・`put_log`、Excel に書く口は `evidence_book._cell` だけで、ほかから書くと試験が落ちる。
 行の中の JSON（空白の有無・字下げ・入れ子）と Python の値は、読んで名前と値の組として伏せる。伏せ漏れを見つける側（`tools/evidence_leaks.py`）は、伏せる側とは別の作りにしてある。伏せた後も見つける側が鳴る行は、行ごと伏せる。
+伏せるかは、名前と値の組で決める。ログインの名前（`login_id`・`loginId`・ログイン ID）は伏せる。利用者 ID（`user_id`）は、値が数か UUID なら残す（行をたどれるように）。伏せる語を含む名前でも、値が件数・真偽・日時・区分・住所などの番号なら残す（`token_count: 120`・`email_sent: true`・`shipping_address_id: 12`）。商品・施設・画面の名前と読みがなも残す。残したくない列は、エンティティ定義に `personal: true` を書けば値によらず伏せる。
 
 | 見方 | 伏せる物 | 例 |
 |---|---|---|

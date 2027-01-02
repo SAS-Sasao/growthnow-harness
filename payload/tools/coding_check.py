@@ -218,7 +218,7 @@ def _css(root, files, out: Scan) -> None:
             out.findings.append(Finding(COLOR, COLOR, f, text[:m.start(1)].count("\n") + 1, f"{m[1]} を意味の名前（トークン）にする"))
 
 
-WORD = r"(?:password|passwd|pwd|secret|token)"
+WORD = r"(?:(?P<word>password|passwd|pwd)|secret|token)"
 KEYS = r"(?:api|access|secret|private|auth|signing|encryption)[_-]?key"
 SECRETS = (     # (見る場所, 形, 何か)。値の形まで見て、名前が似ているだけの物は見ない
     ((*PY, *WEB), re.compile(r"\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})|-----BEGIN [A-Z ]*PRIVATE KEY-----"), "鍵の形の文字"),
@@ -228,16 +228,16 @@ SECRETS = (     # (見る場所, 形, 何か)。値の形まで見て、名前�
 )
 
 
-def _secret(value: str | None, named: bool) -> bool:
-    """名前で見つけた値は、英数の入った 8 字以上だけを秘密と読む（場所・画面の文・項目の名前は読まない）。"""
-    return not named or bool(len(value) >= 8 and value.isascii() and re.search(r"\d", value) and re.search(r"[A-Za-z]", value) and not re.search(r"^/|://|[{}$<>]", value))
+def _secret(value: str | None, named: bool, word: str | None) -> bool:
+    """名前で見つけた値は、英数の入った 8 字以上（パスワードの名前なら 6 字以上）だけを秘密と読む（場所・画面の文・項目の名前は読まない）。"""
+    return not named or bool(len(value) >= (6 if word else 8) and value.isascii() and re.search(r"\d", value) and re.search(r"[A-Za-z]", value) and not re.search(r"^/|://|[{}$<>]", value))
 
 
 def _secrets(root, files, out: Scan) -> None:
     for f in files:
         for n, line in enumerate((root / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             for ends, form, what in SECRETS:
-                if f.lower().endswith(ends) and any(_secret(m.groupdict().get("value"), what.endswith("変数")) for m in form.finditer(line)):
+                if f.lower().endswith(ends) and any(_secret(m.groupdict().get("value"), what.endswith("変数"), m.groupdict().get("word")) for m in form.finditer(line)):
                     out.findings.append(Finding(SECRET, SECRET, f, n, f"{what}。環境の変数から受け取る"))
                     break
 

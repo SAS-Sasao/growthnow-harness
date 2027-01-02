@@ -425,7 +425,7 @@ def biome_data(s: Standard) -> dict:
         over.append({"includes": [f"{s.screens[me]}/**"], "linter": {"rules": mine}})
     if "style/noDefaultExport" in use:
         over.append({"includes": [f"**/*.config.{k}" for k in kinds], "linter": {"rules": {"style": {"noDefaultExport": "off"}}}})      # 道具の設定は、既定の公開で読まれる
-    return {"files": {"includes": [f"**/*.{k}" for k in kinds]}, "formatter": {"lineWidth": s.values["line_length"], "indentStyle": "space"},
+    return {"files": {"includes": [f"**/*.{k}" for k in kinds], "maxSize": 50_000_000}, "formatter": {"lineWidth": s.values["line_length"], "indentStyle": "space"},
             "linter": {"rules": {"preset": "none", **rules}}, "assist": {"enabled": False}, "overrides": over}
 
 

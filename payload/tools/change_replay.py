@@ -467,7 +467,7 @@ class View:
 
     def _gap(self, key: tuple[str, str], it: Item) -> Gap | None:
         st = self.states[it]
-        live = self.replay.live - (self.waits if st.now != LOST else set())      # 待つ件の前の文も、承認なしに変えない
+        live = self.replay.live
         text = lambda i: None if i == LOST else it.layers[i].text   # noqa: E731
         alive = [i for i, x in enumerate(it.layers) if x.cid in live]
         have = [_flat(x) for x in self.now.at(*key)]

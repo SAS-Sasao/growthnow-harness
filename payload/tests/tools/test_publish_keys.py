@@ -11,6 +11,7 @@ import yaml
 
 import deploy_gate as dg
 import publish_keys as pk
+from own_tools import plain
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SECRET = "s3cr3t-value"
@@ -268,7 +269,7 @@ def test_足りない名前があれば終了コード_1(tmp_path, monkeypatch, 
 
 
 def test_SessionStart_が手元の鍵を知らせる(tmp_path):
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT), HOME=str(tmp_path), VERCEL_TOKEN=SECRET)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(plain()), HOME=str(tmp_path), VERCEL_TOKEN=SECRET)
     for k in ("GROWTHNOW_LOOP", "GITHUB_ACTIONS"):
         env.pop(k, None)
     p = subprocess.run([sys.executable, str(ROOT / ".claude/hooks/session_start.py"), "--facts"], input="{}",

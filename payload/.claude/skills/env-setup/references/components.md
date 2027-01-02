@@ -149,3 +149,142 @@ set -euo pipefail
 { echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'; cat db/schema.sql db/seed.sql; } |
   docker compose exec -T db psql -X -q -v ON_ERROR_STOP=1 -1 -U "$PGUSER" -d "$PGDATABASE" -f -
 ```
+
+### 例: TypeScript と Node
+
+DB の無い HTTP の部品。Node 24 は TypeScript の型を外してそのまま走らせるので、組み立て（`build`）は無い。
+
+- **lock**: `apps/api/package-lock.json` は、下の `package.json` を置いてから `cd apps/api && npm install --package-lock-only` で作り、一緒に残す。無いと `npm ci` が落ちる
+- **試験が 0 個の間**: `test` は、試験のファイルを自分で数えてから渡す。0 個のまま `node --test` を打つと、Node がリポジトリの全部から試験を探し、関係の無いファイルを走らせる
+- **骨組み**: `apps/api/src/` に初めに置くコードの例は、`.claude/skills/build-loop/references/skeleton.md` にある
+
+#### `docs/02-design/00-architecture/build-definition.yaml`
+
+```yaml
+schema: 1
+components:
+  - id: api
+    stack: [TS-01]
+    roots: [apps/api]
+    files:
+      source:   ["apps/api/src/**/*.ts"]
+      test:     ["apps/api/test/**/*.test.ts"]
+      internal: ["apps/api/detail/**/*.test.ts"]
+      depends:  ["apps/api/package.json", "apps/api/package-lock.json"]
+      other:    [{glob: apps/api/tsconfig.json, reason: 型の確かめの設定}]
+    entry:
+      setup: script/gn/api/setup
+      lint: script/gn/api/lint
+      test: script/gn/api/test
+      start: script/gn/api/start
+    results: {unit: junit-xml}
+    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED}
+    alive: {url: "http://127.0.0.1:18080/health", expect: 200}
+    env: {tools: [{name: node, version: "24.16.0"}]}
+    dependency_commands: [npm install, npm ci, npm update]
+    absent:
+      build: Node が型を外して直に走らせるので、組み立てが無い
+      screens: 画面が無い
+      layers: レビューで見る
+```
+
+#### `script/gn/api/env.sh`
+
+```bash
+# どの入口も始めに読む。手元の Node でなく、setup が置いた版を使う
+NODE_VERSION=24.16.0
+case "$(uname -s)-$(uname -m)" in                                            # この機械用の物の名前と、nodejs.org/dist にある指紋（SHASUMS256.txt の .tar.gz の行）
+  Linux-x86_64)               NODE_FOR=linux-x64    NODE_SHA256=2faf6a387e9b62b888e21c54f01249fb27537ffecf1842f29f4c919d0a59a0ff ;;
+  Linux-aarch64|Linux-arm64)  NODE_FOR=linux-arm64  NODE_SHA256=589f5b6dd4fcfee4dfda73013903c966abaa8abd93dbc9d436544e472b4f0e74 ;;
+  Darwin-x86_64)              NODE_FOR=darwin-x64   NODE_SHA256=298b4c7b3cb80765c8703e42b90324a4ece3b6634947b89e769c3c980ab55185 ;;
+  Darwin-arm64)               NODE_FOR=darwin-arm64 NODE_SHA256=39189dab4eeb15706c424af0ac08a3044c9e48f7db12a7d77f6b7aafc7dd5df6 ;;
+  *) echo "Node $NODE_VERSION: この機械（$(uname -s) $(uname -m)）用の物を決めていない。公式に有れば script/gn/api/env.sh に 1 行足す" >&2; exit 1 ;;
+esac
+NODE_HOME="$HOME/.cache/project-tools/node-$NODE_VERSION-$NODE_FOR"          # 機械の種類ごとに分け、別の種類の物を使い回さない
+export PATH="$NODE_HOME/bin:$PATH"
+```
+
+#### `script/gn/api/setup`
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+works() { [ "$("$1/bin/node" --version 2>/dev/null)" = "v$NODE_VERSION" ]; }   # 起こして聞く。動かない物・違う版は偽になる
+if ! works "$NODE_HOME"; then
+  work=$(mktemp -d) name=node-v$NODE_VERSION-$NODE_FOR
+  curl -fsSL --retry 3 -o "$work/node.tar.gz" "https://nodejs.org/dist/v$NODE_VERSION/$name.tar.gz"
+  echo "$NODE_SHA256  $work/node.tar.gz" | shasum -a 256 -c - > /dev/null      # shasum は Linux と Mac の両方にある
+  tar -C "$work" -xzf "$work/node.tar.gz"
+  works "$work/$name" || { echo "取り寄せた Node が $NODE_VERSION（$NODE_FOR）として動かないので、置かない" >&2; exit 1; }
+  mkdir -p "$(dirname "$NODE_HOME")"
+  if [ -e "$NODE_HOME" ]; then mv "$NODE_HOME" "$work/old"; fi               # 前に置いた、動かない物
+  mv "$work/$name" "$NODE_HOME"
+fi
+(cd apps/api && npm ci --no-audit --no-fund)
+printf 'node\t%s\n' "$(node --version | tr -d v)" > "$1/versions.txt"
+```
+
+#### `script/gn/api/lint`
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+cd apps/api
+if [ -z "$(find src test detail -name '*.ts' 2>/dev/null)" ]; then echo "TypeScript のファイルがまだ無い"; exit 0; fi
+node node_modules/typescript/bin/tsc --project tsconfig.json
+```
+
+#### `script/gn/api/test`
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+out=$1; shift
+only=$(echo "$*" | tr ' ' '|')
+files=$(find apps/api/test apps/api/detail -name '*.test.ts' 2>/dev/null | sort || true)
+if [ -z "$files" ]; then echo "試験のファイルがまだ無い"; exit 0; fi          # 0 個のまま渡すと、Node がリポジトリ全部から試験を探す
+exec node --test --test-reporter=junit --test-reporter-destination="$out/unit.xml" ${only:+--test-name-pattern="$only"} $files
+```
+
+#### `script/gn/api/start`
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+exec node apps/api/src/main.ts
+```
+
+#### `apps/api/package.json`
+
+```json
+{
+  "name": "api",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}
+```
+
+#### `apps/api/tsconfig.json`
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test", "detail"]
+}
+```

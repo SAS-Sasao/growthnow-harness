@@ -200,3 +200,59 @@ def test_試験のファイルが無い間は_Node_に試験を探させない(n
     assert node.enter("test", str(node.tmp / "out"), "UT-001", "UT-003").returncode == 0
     (said,) = node.read("log.node")
     assert "--test-name-pattern=UT-001|UT-003" in said and said.endswith(" apps/api/test/fee.test.ts") and f"{node.tmp}/out/unit.xml" in said
+
+
+# ---------------------------------------------------------------- 取り寄せる例の全部に当てる、止まり方の決まり
+FETCHING = {"Go と MySQL": (Machine, "https://go.dev/dl/go1.27.5", "go.tar.gz"), "TypeScript と Node": (NodeMachine, "https://nodejs.org/dist/v24.16.0/node-v24.16.0", "node.tar.gz")}
+
+
+@pytest.fixture(params=FETCHING)
+def fetch(request, tmp_path):
+    make, url, name = FETCHING[request.param]
+    return make(tmp_path), url, name
+
+
+@pytest.mark.listing
+def test_取り寄せる例は_全部が止まり方の試験に当たる():
+    assert {k for k, v in examples().items() if "curl " in v.get("script/gn/api/setup", "")} == set(FETCHING)
+
+
+def test_取り寄せる例は_取れない時に訳と見る所を出す(fetch):
+    box, url, _ = fetch
+    good = (box.tmp / "bin/curl").read_text(encoding="utf-8")
+    p = box.setup("Linux", "x86_64", curl='#!/bin/sh\necho "curl: (7) Failed to connect" >&2\nexit 7\n')
+    assert p.returncode == 1 and [w for w in ("curl: (7)", url, "HTTPS_PROXY", "CURL_CA_BUNDLE", "社内の置き場", "打ち直す") if w not in p.stderr] == [], p.stderr
+    assert box.placed() == [] and box.setup("Linux", "x86_64", curl=good).returncode == 0
+
+
+def test_取り寄せる例は_指紋違いで訳を出し_書き換えさせない(fetch):
+    box, url, _ = fetch
+    p = box.setup("Linux", "x86_64", shasum="#!/bin/sh\ncat > /dev/null\nexit 1\n")
+    assert p.returncode == 1 and box.placed() == [] and [w for w in ("指紋が合わない", url, "書き換えない", "打ち直す") if w not in p.stderr] == [], p.stderr
+
+
+def test_取り寄せる例は_空きが足りなければ取る前に止まる(fetch):
+    box, *_ = fetch
+    p = box.setup("Linux", "x86_64", df='#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "tmpfs 102400 0 102400 0% /x"\n')
+    assert p.returncode == 1 and "MB 要る（今 100 MB）" in p.stderr and box.read("log.get") == [], p.stderr
+
+
+def test_取り寄せる例は_動かない訳を出し_取った物を片付くフォルダにだけ置く(fetch):
+    box, _, name = fetch
+    good = (box.tmp / "bin/curl").read_text(encoding="utf-8")
+    broken = good.replace("'#!/bin/sh\\n", "'#!/bin/sh\\necho libfoo.so is missing >&2; exit 1\\n")
+    assert broken != good
+    p = box.setup("Linux", "x86_64", curl=broken)
+    assert p.returncode == 1 and "libfoo.so is missing" in p.stderr and "OS の部品" in p.stderr and box.placed() == [], p.stderr
+    assert {str(x.relative_to(box.tmp)).split("/")[0] for x in box.tmp.rglob(name)} == {"out"}
+
+
+def test_取り寄せる例は_依存が取れない時も見る所を出す(fetch):
+    box, _, name = fetch
+    curl = (box.tmp / "bin/curl").read_text(encoding="utf-8")
+    if name.startswith("go"):                                                 # 依存を取るのは、取り寄せた go そのもの
+        p = box.setup("Linux", "x86_64", curl=curl.replace("'#!/bin/sh\\n", "'#!/bin/sh\\n[ \"$1\" = mod ] && { echo no such host >&2; exit 1; }\\n"))
+    else:
+        p = box.setup("Linux", "x86_64", npm='#!/bin/sh\necho "no such host" >&2\nexit 1\n')
+    assert p.returncode == 1 and [w for w in ("no such host", "依存を入れられない", "社内の置き場", "打ち直す") if w not in p.stderr] == [], p.stderr
+    assert box.read("out/versions.txt") == []

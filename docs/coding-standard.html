@@ -374,7 +374,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>「自動検査とレビュー」の決まりは、人が見る所を 1 行で書き、レビューの点検表に必ず載せる。検査が通っても、その決まりが守れたとは限らない。道具の検査が無い言語（Java など）が案件にあると、その決まりは自動で「自動検査とレビュー」になる。</p>
+<p>「自動検査とレビュー」の決まりは、人が見る所を「道具が見る形のほかの全部。とくに、…」の形で書き、レビューの点検表に必ず載せる。検査が通っても、その決まりが守れたとは限らない。道具の検査が無い言語（Java など）が案件にあると、その決まりは自動で「自動検査とレビュー」になる。</p>
 <h2 id="s-検査が止める物と-止めない物">検査が止める物と、止めない物</h2>
 <div class="tbl stack">
 <table>
@@ -402,8 +402,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">新しいファイルとして止める</div></td>
 </tr>
 <tr>
-<td><div class="cw">番号か理由の無い外しの印、ファイルの全部を外す印</div></td>
-<td><div class="cw">止める</div></td>
+<td><div class="cw">番号か理由の無い外しの印、ファイルの全部や範囲を外す印</div></td>
+<td><div class="cw">止める。印を無い物として見た結果と比べ、番号と理由のある外しに無い差があれば、どのファイルの何件かを出す。印の書き方にはよらない</div></td>
+</tr>
+<tr>
+<td><div class="cw">読めないファイル（文法の誤り・UTF-8 でない文字コード）</div></td>
+<td><div class="cw">そのファイルを足したか変えていれば止める。前からあるだけなら件数だけで、ほかのファイルは見る</div></td>
 </tr>
 <tr>
 <td><div class="cw">作った規約を消す変更</div></td>
@@ -422,8 +426,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">知らせるだけ。作り直すと入る。案件の決めか技術も変えていれば、作り直すまで止める</div></td>
 </tr>
 <tr>
-<td><div class="cw">設計の層の上下が 1 つに決まらない</div></td>
-<td><div class="cw">層の向きは「見ていない」と出す。<code class="nw">modules.yaml</code> の <code class="nw">depends_on</code> を書くと見る</div></td>
+<td><div class="cw">設計から、2 つの層の上下が決まらない</div></td>
+<td><div class="cw">その 2 つの間だけを「見ていない」と出す。依存のつながる層の間は見る。片方がもう片方を使うなら、<code class="nw">modules.yaml</code> の <code class="nw">depends_on</code> に書く</div></td>
+</tr>
+<tr>
+<td><div class="cw">外の部品（FastAPI・SQLAlchemy など）の読み込み</div></td>
+<td><div class="cw">ほかの層から使われている層では止める。どの層からも使われていない層は読み込んでよい</div></td>
 </tr>
 <tr>
 <td><div class="cw">型だけのファイル（<code class="nw">.d.ts</code>）</div></td>

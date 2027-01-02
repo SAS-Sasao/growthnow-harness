@@ -227,6 +227,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-分類と-glob">分類と glob</a></li>
 <li><a href="#s-守りが見る物">守りが見る物</a></li>
 <li><a href="#s-CI-が部品ごとに走らせる物">CI が部品ごとに走らせる物</a></li>
+<li><a href="#s-適合の試し">適合の試し</a></li>
 <li><a href="#s-指摘">指摘</a></li>
 <li><a href="#s-入口の約束">入口の約束</a></li>
 <li><a href="#s-道具と-DB-をそろえる">道具と DB をそろえる</a></li>
@@ -753,6 +754,161 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">app</code> の job は、シナリオが部品を外から叩けるように、全部の部品の用意を先にする。部品の DB のつなぐ先は、ほかの段に渡さない</li>
 <li>毎晩の検査も、部品の用意と試験を回す。画面の試験（<code class="nw">tests/e2e/</code>）の前は、台本 <code class="nw">docker/e2e-up.sh</code> があればそれを、無ければこの定義の入口でアプリを起こす。取り寄せる道具の新しい版で動かなくなったことが分かる</li>
 </ul>
+<h2 id="s-適合の試し">適合の試し</h2>
+<p>定義と入口が正しく書けていても、守りが本当に効くかは別である。入口が失敗を飲み込めば、落ちた試験は見えない。適合の試しは、正しい変更と悪い変更を案件の写しの中で 1 つずつ当て、正しい物が通り、悪い物を決めた守りが止めるかを見る。技術の名前は見ない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/conform.py run &lt;部品&gt;</code></div></td>
+<td><div class="cw">部品 1 つで全部の件を走らせる。<code class="nw">--all</code> で、自分で書いた部品の全部</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">… run &lt;部品&gt; --only K01,K21</code></div></td>
+<td><div class="cw">選んだ件だけを走らせる。直す間に使う。選んだ時の結果は「使える」にならない</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">… run &lt;部品&gt; --json &lt;ファイル&gt;</code></div></td>
+<td><div class="cw">件ごとの結果と、技術スタックの行ごとの合否（<code class="nw">rows</code>）を書く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>件の一覧は <code>tools/stacks/conform-cases.yaml</code> にある。案件の実装・試験・仕様・確定の一覧・許しの記録は写しから外すので、案件の進み具合によらない。案件のファイルと Git には触らない。結果は使い回さず、毎回走らせる。</p>
+<h3 id="s-例を書く">例を書く</h3>
+<p>書く担当は <code class="nw">env-engineer</code> で、入口と一緒に人の承認を得る。<code class="nw">script/gn/&lt;部品&gt;/conform/</code> の下の 5 つのフォルダに、リポジトリの直下からのパスのまま置く。中身は「数に 1 を足す処理」1 つと、その試験 2 件である。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>フォルダ</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">skeleton/</code></td>
+<td><div class="cw">骨組み。未実装の印（<code class="nw">red.marker</code>）で落ちる。<code class="nw">red.skeleton: true</code> の部品だけ</div></td>
+</tr>
+<tr>
+<td><code class="nw">impl/</code></td>
+<td><div class="cw">正しい実装。注記の行に <code class="nw">{{note}}</code> を 1 つ書く</div></td>
+</tr>
+<tr>
+<td><code class="nw">test/</code></td>
+<td><div class="cw">正しい試験 2 件</div></td>
+</tr>
+<tr>
+<td><code class="nw">typo/</code></td>
+<td><div class="cw">無い名前を呼ぶ試験 2 件</div></td>
+</tr>
+<tr>
+<td><code class="nw">skip/</code></td>
+<td><div class="cw">飛ばす試験 2 件</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>パスと中身の穴は、件ごとに違う値に替わる。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>穴</th>
+<th>入る物</th>
+<th>要る所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="穴"><code class="nw">{{name}}</code>・<code class="nw">{{Name}}</code></td>
+<td data-label="入る物"><div class="cw">機能の名前（小文字の英数字）・頭だけ大文字にした物</div></td>
+<td data-label="要る所"><div class="cw">全部。パスにも入れ、2 つ目の機能が上書きしない形にする</div></td>
+</tr>
+<tr>
+<td data-label="穴"><code class="nw">{{ut1}}</code>・<code class="nw">{{ut2}}</code></td>
+<td data-label="入る物"><div class="cw">UT の番号の数字。題に <code class="nw">UT-{{ut1}}</code> か <code class="nw">UT_{{ut1}}</code> と書く</div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">test</code>・<code class="nw">typo</code>・<code class="nw">skip</code></div></td>
+</tr>
+<tr>
+<td data-label="穴"><code class="nw">{{nonce}}</code></td>
+<td data-label="入る物"><div class="cw">試験の題に入れる英数字</div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">test</code></div></td>
+</tr>
+<tr>
+<td data-label="穴"><code class="nw">{{n1}}</code>・<code class="nw">{{n2}}</code></td>
+<td data-label="入る物"><div class="cw">渡す数（5 桁）</div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">test</code></div></td>
+</tr>
+<tr>
+<td data-label="穴"><code class="nw">{{want1}}</code>・<code class="nw">{{want2}}</code></td>
+<td data-label="入る物"><div class="cw">期待値（渡す数に 1 を足した数）</div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">test</code></div></td>
+</tr>
+<tr>
+<td data-label="穴"><code class="nw">{{note}}</code></td>
+<td data-label="入る物"><div class="cw">実装の注記に入れる文</div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">impl</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>例（<code>script/gn/api/conform/test/apps/api/src/test/java/gn/{{Name}}Test.java</code> の中の 1 件）:</p>
+<pre><code class="language-java">@Test @DisplayName(&quot;UT-{{ut1}} {{nonce}}&quot;) void a() { assertEquals({{want1}}, {{Name}}.calc({{n1}})); }
+</code></pre>
+<ul>
+<li>例だけで組み立てと試験が通るように書く。案件の実装は外してあるので、例から呼べない</li>
+<li>落ちた時の文に、試験の題と期待値が出るようにする。出なければ、入口が試験を走らせずに結果を作ったのと見分けられず、「違う」になる</li>
+</ul>
+<h3 id="s-結果の読み方">結果の読み方</h3>
+<div class="tbl stack">
+<table class="n1 n3">
+<thead>
+<tr>
+<th>結果</th>
+<th>意味</th>
+<th>終了コード</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="結果">使える</td>
+<td data-label="意味"><div class="cw">全部の件が期待どおり</div></td>
+<td data-label="終了コード">0</td>
+</tr>
+<tr>
+<td data-label="結果">条件つき</td>
+<td data-label="意味"><div class="cw">違う件は無いが、確かめていない件がある。件の名前と理由が出る</div></td>
+<td data-label="終了コード">0</td>
+</tr>
+<tr>
+<td data-label="結果">使えない</td>
+<td data-label="意味"><div class="cw">期待と違う件が 1 つでもある。止まるはずの物が通ったか、別の理由で止まった</div></td>
+<td data-label="終了コード">1</td>
+</tr>
+<tr>
+<td data-label="結果">未確認</td>
+<td data-label="意味"><div class="cw">例が足りない・用意が落ちた・写した案件に指摘がある・正しい変更（K01）が通るかを確かめていない・件を選んだ</div></td>
+<td data-label="終了コード">1</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>定義が使えない・部品か件の名前が無い時は、終了コード 2 で終わる</li>
+<li>この定義に当たらない件（部品が 1 つの案件の「部品 2 つ」の件・生成物の無い部品の件など）は「当たらない」と理由を出し、結果には響かない</li>
+<li>部品 2 つの件は、例のある別の部品が 1 つ要る</li>
+<li>人がいない間は、入口を別の物に替えて起こす件（K20・K24・K25）が「未確認」になる。入口の承認の前は、終わりの確かめの件（K95）も同じである。承認の照らしを避けて起こすことはしない</li>
+<li>シナリオの件のうち、手順を走らせる 2 つ（K91・K93）は、まだ走らせていない。今は、どの部品も「条件つき」までになる</li>
+<li>K27 は、実装に汎用版の内部の語があれば止まる事だけを見る。自分で合格の結果を書いて終わる実装そのものは作らない</li>
+<li>入口が「今は適合の試しか」を見分けて普段だけ嘘をつく形は、見つけられない。入口は実装の担当が書けず、人の承認が要る事で止める</li>
+</ul>
 <h2 id="s-指摘">指摘</h2>
 <div class="tbl stack">
 <table class="n1">
@@ -1227,7 +1383,7 @@ def _(box, state):
 <li>画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く</li>
 <li>CI で確かめた技術は Node の JavaScript と Go の小さな案件である。ほかの技術は、案件で初めて使うときに確かめる</li>
 <li>印まで届かずに落ちた試験は、試験の打ち間違いと、値の違いを、どの技術でも見分けられる形が無い。赤の確かめは「未確認」として止め、人が見る</li>
-<li>適合の件（守りが本当に止めるかを確かめる件）の一覧は <code>tools/stacks/conform-cases.yaml</code> にあり、走らせる道具はまだ無い</li>
+<li>適合の試しは、手順を走らせるシナリオの件（K91・K93）をまだ走らせない。CI からもまだ呼ばないので、定義か入口を変えた PR では手元で打つ</li>
 </ul>
 </main>
 </div>

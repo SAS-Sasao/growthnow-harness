@@ -161,6 +161,6 @@ bash:
   - {tech: go, agent: env-engineer, want: allow, cmds: ["echo x > apps/api/go.mod", "go get x", "echo x > script/gn/api/build", "cp a docker/b", "echo x > apps/api/.gotestsum.yaml"]}
   - {tech: go, agent: env-engineer, want: deny, cmds: ["echo x > apps/api/order/price.go", "mv apps/api/order/price.go docker/a", "mv apps/api/order/price_test.go docker/a", "echo x > apps/api/order/a_test.go"]}
   - {tech: elixir, agent: implementer, want: allow, cmds: ["echo x > lib/a.ex", "rm lib/shop/*", "mix test", "sed -i 's/a/b/' test/detail/order_test.exs"]}
-  - {tech: elixir, agent: implementer, want: deny, cmds: ["echo x > test/order_test.exs", "rm -r test", "rm *", "find . -name '*.exs' -delete", "echo x > mix.exs", "mix deps.get", "echo x > README.md", "echo x > /tmp/lib/a.ex", "echo x > ../lib/a.ex", "echo x > .husky/pre-commit"]}
+  - {tech: elixir, agent: implementer, want: deny, cmds: ["echo x > test/order_test.exs", "rm -r test", "rm *", "find . -name '*.exs' -delete", "echo x > mix.exs", "mix deps.get", "echo x > README.md", "echo x > /opt/lib/a.ex", "echo x > ../lib/a.ex", "echo x > .husky/pre-commit"]}
   - {tech: two, agent: implementer, want: allow, cmds: ["echo x > src/web/shared/money.ts", "echo x > apps/api/order/a.go", "npm ci"]}
   - {tech: two, agent: implementer, want: deny, cmds: ["echo x > src/web/shared/money.test.ts", "rm src/web/shared/*", "npm install left-pad", "go get x", "echo x > src/app/a.py"]}

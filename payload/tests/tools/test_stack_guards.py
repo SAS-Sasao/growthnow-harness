@@ -546,7 +546,7 @@ def test_人がいない間に打てる入口は_mainに入った物だけ(tmp_p
     for mode in ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP"):
         assert H.bash(root, "implementer", run, mode) is None, mode
         assert H.bash(root, "implementer", "./" + run, mode) is None
-        assert H.bash(root, "implementer", "cd apps/api && ../../script/gn/api/test /tmp/r", mode) is None
+        assert H.bash(root, "implementer", "cd apps/api && ../../script/gn/api/test /opt/r", mode) is None
         assert H.bash(root, "implementer", "LD_PRELOAD=a " + run, mode) and H.bash(root, "implementer", "apps/api/run", mode) and H.bash(root, "implementer", "go test ./...", mode)
     put(root, {"script/gn/api/part": "x"})                           # 入口が読む、承認の無いファイル
     assert H.bash(root, "implementer", run, "GROWTHNOW_LOOP")

@@ -517,6 +517,7 @@ def graded(root: pathlib.Path, gate: str) -> list[tuple[str, str]]:
     return [(i["level"], i["code"]) for i in CL.grade(items, gate, root)]
 
 
+@pytest.mark.listing
 def test_写しの検査の番号は_どれも重さの表にある():
     used = set(re.findall(r'say\("(OM\d+)"', (ROOT / "tools/manual_shots.py").read_text(encoding="utf-8")))
     used |= set(re.findall(r'\("warn", "(OM\d+)"', (ROOT / "tools/ops_docs.py").read_text(encoding="utf-8")))   # 誤りでしか出さない番号は、重さを当てない

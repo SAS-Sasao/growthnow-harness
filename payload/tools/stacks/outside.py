@@ -14,6 +14,7 @@ import argparse
 import ast
 import contextlib
 import dataclasses
+import errno
 import fcntl
 import functools
 import hashlib
@@ -37,15 +38,18 @@ from stacks import definition as D, launch  # noqa: E402
 ROOT = HERE.parents[2]
 SELF = f"{D.COMPILE.rpartition('/')[0]}/{HERE.name}"     # 知らせに書く命令の頭
 WAIT = 120           # 秒。起こしてから alive の応答を待つ上限
+GRACE = 20           # 秒。常駐する部品に止める合図を送ってから、止め切るまで。入れ物（コンテナ）を前に出たまま動かす入口は、片付けに 10 秒ほどかかる
 LIMIT = 600          # 秒。入口 1 回の上限（定義の timeout が無いとき）
-STOP = 60            # 秒。up の見張りが、部品を全部止め終わるのを待つ上限
+STOP = GRACE * 3     # 秒。up の見張りが、部品を全部止め終わるのを待つ上限。部品には一度に合図を送るので、数によらない
 BODY = 50 << 20      # 応答の本文の上限
 LOGS = "out/nightly/app"                                 # up が起こした部品の記録。毎晩の実行が、落ちたときに out/nightly を残す
 RECORD = "up.json"
+KEEPER = "up の見張り"                                   # 鍵に書く持ち主の名前
 KEEP = "up.log"                                          # up の見張りが出した文
 # 鍵の置き場所。作業場所が違っても同じ所を見るように、変えられる TMPDIR は使わない
 LOCKS = pathlib.Path("/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir()) / f"growthnow-stack-{os.getuid()}"
-RELAYS = ("docker-proxy", "rootlesskit", "rootlessport", "slirp4netns", "pasta", "conmon", "gvproxy", "com.docker.backe")     # 入れ物の番号を中継するプロセス
+RELAYS = ("docker-proxy", "rootlesskit", "rootlessport", "slirp4netns", "pasta", "conmon", "gvproxy", "com.docker.backend")
+# 入れ物の番号を中継するプロセスの名前の頭（pasta.avx2 の形もある）。機械は 15 文字で切る
 
 
 class StackError(Exception):
@@ -58,10 +62,10 @@ class Unimplemented(AssertionError):
 
 # ---------------------------------------------------------------- 番号（ポート）と鍵
 def taken(port: int) -> bool:
-    """番号に、答える相手がいるか。"""
+    """番号を握っている相手がいるか。断られた時だけ、空いていると読む（固まったアプリは、接続に応えないまま握っている）。"""
     with socket.socket() as s:
         s.settimeout(1)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+        return s.connect_ex(("127.0.0.1", port)) != errno.ECONNREFUSED
 
 
 def _look(port: int) -> str:
@@ -71,8 +75,8 @@ def _look(port: int) -> str:
 class Locks:
     """案件の根と番号の鍵。取れなければ待たずに止まる。持つプロセスが落ちれば OS が外す。"""
 
-    def __init__(self, root: pathlib.Path, ports: list[int]):
-        self.root, self.held = root, []
+    def __init__(self, root: pathlib.Path, ports: list[int], who: str = "試験"):
+        self.root, self.held, self.who, self.holder = root, [], who, ""
         self.names = {f"root-{hashlib.sha256(str(root).encode()).hexdigest()[:16]}": "この案件", **{f"port-{p}": f"番号 {p}" for p in sorted(ports)}}
 
     def take(self) -> None:
@@ -84,13 +88,13 @@ class Locks:
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                who = os.read(fd, 1000).decode("utf-8", errors="replace").strip()
+                self.holder = os.read(fd, 1000).decode("utf-8", errors="replace").strip()
                 os.close(fd)
                 self.release()
-                raise StackError(f"{what} は、ほかの実行が使っている（{who}）。終わるのを待つ。up で起こした物なら、そこで {SELF} down を打つ") from None
+                raise StackError(f"{what} は、ほかの実行が使っている（{self.holder}）。終わるのを待つ。up で起こした物なら、そこで {SELF} down を打つ") from None
             self.held.append(fd)
             os.ftruncate(fd, 0)
-            os.write(fd, f"プロセス {os.getpid()}・{self.root}".encode())
+            os.write(fd, f"{self.who}・プロセス {os.getpid()}・{self.root}".encode())
 
     def release(self) -> None:
         while self.held:
@@ -248,7 +252,7 @@ class Part:
         self.given = self.values()
         with open(self.log, "wb") as log:
             try:
-                self.proc = launch.start(self.root, self.data, "start", values=self.given, stdout=log, stderr=log, hold=True)
+                self.proc = launch.start(self.root, self.data, "start", values=self.given, stdout=log, stderr=log, hold=True, grace=GRACE)
             except launch.CannotStart as e:
                 raise StackError(str(e)) from None
 
@@ -260,7 +264,7 @@ class Part:
         found = listeners(self.port)
         others = [pid for pid in found or () if not _under(pid, self.proc.pid)]
         names = [pathlib.Path(f"/proc/{pid}/comm").read_text().strip() for pid in others if _stat(pid)]
-        if found is None or others and all(n in RELAYS for n in names):
+        if found is None or others and all(n.startswith(tuple(r[:15] for r in RELAYS)) for n in names):
             print(f"部品 {self.id}: 番号 {self.port} を開いたプロセスを見分けられない（入れ物の中か、調べられない OS）。鍵だけで守る")
         elif others:
             what = " ".join(pathlib.Path(f"/proc/{others[0]}/cmdline").read_bytes().decode("utf-8", errors="replace").split("\0")).strip()
@@ -310,7 +314,7 @@ class Part:
         while (held := taken(self.port)) and time.monotonic() < limit:
             time.sleep(0.1)
         if held:
-            raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）。"
+            raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）か、片付けに {GRACE} 秒より長くかかっている。"
                              f"{_look(self.port)}。止めてから、start を前に出たまま動く形にする")
 
 
@@ -325,7 +329,7 @@ class Apps:
         self.all = {c.id: Part(self.root, c, self.logs, self.values) for c in self.definition.components}
         self.parts = {k: p for k, p in self.all.items() if p.entry.get("start")}
         self.residents = [p for p in self.parts.values() if p.url]
-        self.locks = Locks(self.root, [p.port for p in self.residents])
+        self.locks = Locks(self.root, [p.port for p in self.residents], *([KEEPER] if logs else []))
         self.built, self.broken, self.unimplemented, self._peeked = False, None, None, {}
         if not self.parts:
             raise StackError(f"起動の入口（entry.start）を持つ部品が無い。{D.DEFINITION} に書く")
@@ -386,6 +390,10 @@ class Apps:
     def stop(self) -> None:
         """全部を止める。止めきれない物があっても、ほかを止めてから言う。"""
         left = []
+        for p in self.residents:                           # 先に全部へ合図を送る。部品の数だけ待たない
+            if p.proc and p.proc.stdin:
+                with contextlib.suppress(OSError):
+                    p.proc.stdin.close()
         for p in self.residents:
             try:
                 p.stop()
@@ -414,7 +422,10 @@ class Apps:
             self.open()
             self.build()
             self.reset()
-            if not all(p.proc for p in self.residents):
+            now = self.values()
+            if not all(p.proc and p.given == now for p in self.residents):      # DB が起こし直されると、動いている部品は前の番号につながったまま
+                for p in self.residents:
+                    p.stop()
                 self.start()
         except StackError as e:
             self.broken = e
@@ -469,6 +480,8 @@ class Apps:
             elif isinstance(x, ast.Call) and getattr(x.func, "attr", getattr(x.func, "id", "")) in ("import_module", "__import__") and x.args \
                     and isinstance(x.args[0], ast.Constant) and isinstance(x.args[0].value, str):
                 names.append(x.args[0].value)
+            elif isinstance(x, ast.Assign) and any(getattr(t, "id", "").endswith("_plugins") for t in x.targets):      # 読み込む部品を、名前の並びで書く形
+                names += [v.value for v in ast.walk(x.value) if isinstance(v, ast.Constant) and isinstance(v.value, str)]
         for name in names:
             top, *rest = name.split(".")
             try:
@@ -537,18 +550,29 @@ class Apps:
 
 
 # ---------------------------------------------------------------- 画面の試験の前に起こす
+def _boot() -> str:
+    """機械の今の起動の印。調べられない OS では空。"""
+    try:
+        return pathlib.Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        return ""
+
+
 def _born(pid: int) -> str:
-    """プロセスの始まった時刻。同じ番号を後で取った、別のプロセスと見分ける。無ければ空。"""
+    """プロセスの始まった時刻（機械の起動の印:時刻）。同じ番号を後で取った、別のプロセスと見分ける。無ければ空。"""
     if pathlib.Path("/proc/self/stat").exists():           # 0.01 秒の刻み。ps は 1 秒の刻みなので、/proc の無い OS でだけ使う
         row = _stat(pid)
-        return row[19] if row and row[0] != "Z" else ""
-    return subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout.strip()
+        return f"{_boot()}:{row[19]}" if row and row[0] != "Z" else ""
+    at = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout.strip()
+    return at and f":{at}"
 
 
 def _record(root: pathlib.Path) -> dict:
     """up の見張りの記録。"""
-    path = root / LOGS / RECORD
-    return _json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"running": []}
+    try:
+        return _json.loads((root / LOGS / RECORD).read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        return {"running": []}
 
 
 def _runs(row: dict) -> bool:
@@ -559,23 +583,25 @@ def up(root: pathlib.Path) -> int:
     """見張り（keep）を別のプロセスで起こし、起き終わるのを待つ。部品・鍵・接続の値は、見張りが持ち続ける。"""
     if rows := [r for r in _record(root)["running"] if _runs(r)]:
         raise StackError(f"もう起きている（{'・'.join(r['id'] for r in rows)}）。止める: {SELF} down")
-    log = root / LOGS / KEEP
-    log.parent.mkdir(parents=True, exist_ok=True)
-    log.unlink(missing_ok=True)                            # 同時に打たれた up と、同じファイルに書かない
-    with open(log, "wb") as f:                             # 見張りは部品でなく道具なので、環境変数を全部渡す。部品には、見張りが選んで渡す
-        p = launch.start(root, {"id": "up"}, sys.executable, [str(HERE), "--root", str(root), "keep"], values=dict(os.environ), stdout=f, stderr=f)
-    try:
-        while p.poll() is None and not ((now := _record(root)).get("ready") and now["running"][0]["pid"] == p.pid):
-            time.sleep(0.1)
-    except BaseException:                                  # 途中でやめた。見張りが、起こした物を止めてから終わる
-        launch.end(p.pid, p.poll, STOP)
-        raise
-    print(_tail(log).strip(), file=sys.stderr if p.returncode else sys.stdout)
+    logs = root / LOGS
+    logs.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=logs, prefix="up-", suffix=".log", delete=False) as f:      # 同時に打たれた up と、同じファイルに書かない
+        os.replace(f.name, logs / KEEP)
+        # 見張りには手元の環境変数が全部渡り、部品には、見張りが選んで渡す。見張りが入口を起こすのは、ここで待っている間だけ（この後は、人がいない処理と見られる）
+        p = launch.start(root, {"id": "up"}, "@outside", ["--root", root, "keep"], stdout=f, stderr=f)
+        try:
+            while p.poll() is None and not ((now := _record(root)).get("ready") and now["running"][0]["pid"] == p.pid):
+                time.sleep(0.1)
+        except BaseException:                              # 途中でやめた。見張りが、起こした物を止めてから終わる
+            launch.end(p.pid, p.poll, STOP)
+            raise
+        said = os.pread(f.fileno(), BODY, 0).decode("utf-8", errors="replace")      # 読む位置は見張りと分け合っているので、動かさない
+    print(said.strip(), file=sys.stderr if p.returncode else sys.stdout)
     return 1 if p.returncode else 0
 
 
 def keep(root: pathlib.Path) -> None:
-    """build → db_reset → start → seed の順に打ち、止める合図が来るか、部品が全部終わるまで待つ。"""
+    """build → db_reset → start → seed の順に打ち、止める合図が来るか、部品が全部終わるか、自分の記録が消えるまで待つ。"""
     def stop(*_):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)      # 片付けの間に、もう 1 度は止まらない
         raise KeyboardInterrupt
@@ -611,7 +637,14 @@ def keep(root: pathlib.Path) -> None:
         ready = bool(apps.residents)
         note(ready)
         while not all(p.fallen() for p in apps.residents):
+            if [r["pid"] for r in _record(root)["running"][:1]] != [os.getpid()]:
+                print(f"記録（{LOGS}/{RECORD}）が消えた。down では止められないので、部品を止めて終わる")
+                break
             time.sleep(0.2)
+    except FileNotFoundError as e:
+        if record.parent.exists():
+            raise
+        raise StackError(f"{LOGS} が途中で消えた（{e.filename}）") from None
     finally:
         try:
             apps.stop()
@@ -622,8 +655,32 @@ def keep(root: pathlib.Path) -> None:
                 record.unlink(missing_ok=True)
 
 
+def _unrecorded(root: pathlib.Path) -> None:
+    """記録の無い down。見張りは記録が消えたのに気づいて終わるので、それを待つ。"""
+    mark, limit = Locks(root, []), time.monotonic() + STOP
+    while True:
+        try:
+            mark.take()
+            break
+        except StackError:
+            if not mark.holder:
+                raise
+            if KEEPER not in mark.holder or time.monotonic() > limit:
+                raise StackError(f"up の記録が無い。この案件は、ほかの実行が使っている（{mark.holder}）。試験なら、終わるのを待つ") from None
+            time.sleep(0.1)
+    mark.release()
+    print("up の記録が無い。止める物は無い")
+
+
 def down(root: pathlib.Path) -> None:
     rows, held = _record(root)["running"], []
+    if not rows:
+        return _unrecorded(root)
+    if rows[0]["born"].partition(":")[0] != _boot():
+        print("up の後に機械が入れ直されている。起こした物は残っていない")
+        (root / LOGS / RECORD).unlink(missing_ok=True)
+        return
+    ended = not any(map(_runs, rows))
     for r in rows:
         if not _runs(r):
             print(f"もう終わっていた: {r['id']}")
@@ -638,7 +695,7 @@ def down(root: pathlib.Path) -> None:
                 break
         print("止めた: " + "・".join(x["id"] for x in rows))
         break
-    limit = time.monotonic() + launch.GRACE + 3            # 見張りが先に止め切られていれば、部品はまだ終わりかけている
+    limit = time.monotonic() + GRACE + 3                   # 見張りが先に止め切られていれば、部品はまだ終わりかけている
     for r in rows:
         mark = Locks(root, [r["port"]])
         try:
@@ -648,7 +705,8 @@ def down(root: pathlib.Path) -> None:
         while (still := taken(r["port"])) and time.monotonic() < limit:
             time.sleep(0.1)
         if still:
-            held.append(f"部品 {r['id']} の番号 {r['port']} が、まだ使われている。止める合図の届かない子が残っている。{_look(r['port'])}")
+            held.append(f"見張りは先に終わっていた。部品 {r['id']} の番号 {r['port']} を使っている物が、起こした物かは分からない。{_look(r['port'])}（この案件の部品でなければ、止めない）"
+                        if ended else f"部品 {r['id']} の番号 {r['port']} が、まだ使われている。止める合図の届かない子が残っている。{_look(r['port'])}")
         mark.release()
     if held:
         raise StackError("\n".join(held))

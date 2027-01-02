@@ -512,6 +512,9 @@ def test_SD_UT_183_どの欄の差も出す(tmp_path):
     assert silent == []
     ends = change(base, {"components.0.alive": {"exit": 0}})
     assert ["（定義）api の alive.exit", "-", "0"] in moves(root, ends)
+    seed = change(base, {"components.0.entry.seed": "script/gn/api/seed", "components.0.env.services": "docker/a.yaml", "components.0.absent.db_reset": "x"})
+    put(root, {"script/gn/api/seed": "#!/bin/sh"})
+    assert ["（定義）api の entry.seed", "-", "script/gn/api/seed"] in moves(root, seed)
     outside = moves(root, change(base, {"outside": [{"glob": "seeds/**", "reason": "見本"}], "own_ddl": {"glob": "apps/api/src/gen/a", "reason": "別の DB"}}))
     assert [r[0] for r in outside] == ["（定義）outside", "（定義）own_ddl"] and "seeds/**" in outside[0][2] and outside[0][1] == "-"
     more = change(base, {"components.1": {**copy.deepcopy(base["components"][0]), "id": "b", "roots": ["apps/api/src/test/next"], "entry": {"test": "script/gn/b/test"},

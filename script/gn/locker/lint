@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/locker/env.sh
+cd apps/locker
+if [ -z "$(find src test detail -name '*.ts' 2>/dev/null)" ]; then echo "TypeScript のファイルがまだ無い"; exit 0; fi
+node node_modules/typescript/bin/tsc --project tsconfig.json

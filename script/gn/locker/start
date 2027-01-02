@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/locker/env.sh
+exec node apps/locker/src/main.ts

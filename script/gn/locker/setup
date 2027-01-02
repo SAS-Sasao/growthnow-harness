@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/locker/env.sh
+if [ "$(node --version 2>/dev/null || true)" != "v$NODE_VERSION" ]; then
+  work=$(mktemp -d)
+  curl -fsSL --retry 3 -o "$work/node.tar.xz" "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-$NODE_FOR.tar.xz"
+  echo "$NODE_SHA256  $work/node.tar.xz" | shasum -a 256 -c - > /dev/null
+  mkdir -p "$NODE_HOME"
+  tar -C "$NODE_HOME" --strip-components=1 -xJf "$work/node.tar.xz"
+  . script/gn/locker/env.sh
+fi
+(cd apps/locker && npm ci --no-audit --no-fund --prefer-offline)
+printf 'node\t%s\n' "$(node --version | tr -d v)" > "$1/versions.txt"

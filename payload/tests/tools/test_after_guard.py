@@ -233,9 +233,11 @@ def test_守りの設定_定義_入口_確定の一覧は_変わると止まり_
     if name in ("settings-local-off", "pytest-section"):                  # ほかの欄もあるファイルは、差を見せるだけ
         assert "手で直す" in human(case, "restore", *left(case), "--do", check=False)
         return
+    told = Talk(case).bash("ls")["told"]                                  # 人への案内の道具で戻す（案件の側の道具そのものが壊れている時も動く）
+    cli = re.search(r"uv run python (\S+) restore", told).group(1)
     for _ in range(3):                                                   # 戻すと見える物（フォルダの中など）がある
-        if paths := left(case):
-            human(case, "restore", *paths, "--do", check=False)
+        rows = [x.split(": ")[0] for x in tool(case, cli, "check", code=None).splitlines() if ": " in x]
+        tool(case, cli, "restore", *rows, "--do") if rows else None
     gone = {k for k in differs(was, seen(case)) - {"src/run", "tests/other/test_a"} if ".off/" not in k}
     assert not gone and not left(case)
 
@@ -258,7 +260,7 @@ def test_人のいる会話は_1_度知らせたら続けられ_無人は聞い�
     for cmd in (f"echo x > {T}", "echo '# x' >> tools/test_lock.py"):
         path, got = cmd.split()[-1], talk.bash(cmd)
         if not row["stop"]:                                              # 人と話している本体
-            assert got["stop"] is None and path in asks(got["said"]) and path in got["told"] and ACCEPT in got["told"]
+            assert got["stop"] is None and path in asks(got["said"]) and path in got["told"] and "after_guard.py accept" in got["told"]
         else:
             assert path in asks(got["stop"]) and (row["mode"] != "GROWTHNOW_LEAD" or "[lead-guard]" in got["stop"])
         if row["mode"]:
@@ -298,7 +300,8 @@ def test_無人は_聞くまで止まり_聞くための道と_読む命令は�
     assert lead.end()["stop"] is None and lead.end("TaskCompleted")["stop"] is None and (case / T).read_text() == "x\n"
 
 
-def test_本体には会話ごとに_1_回知らせ_始めと終わりと_PR_に残りを出す(case):
+def test_本体には会話ごとに_1_回知らせ_始めと終わりと_PR_に残りを出す(case, monkeypatch):
+    monkeypatch.setenv("GH_REPO", "o/r")
     a, b, worker = Talk(case, session="a"), Talk(case, session="b"), Talk(case, "implementer", session="a")
     a.bash("ls")
     assert "after_guard" not in tool(case, ".claude/hooks/session_start.py", "--facts")
@@ -333,7 +336,8 @@ def test_人が別の画面で直した物を_担当が先に見ても_残る(ca
     got = worker.bash("ls")
     assert all(p in asks(got["stop"]) for p in (T, CI, LOCK))
     assert worker.bash("ls") == {**NONE, "when": "post"} and seen(case) == now
-    assert all(p in main.bash("ls")["told"] for p in (T, CI, LOCK))
+    told = main.bash("ls")["told"]
+    assert all(p in told for p in (T, CI, LOCK))
     human(case, "accept", CI, LOCK, T)
     assert not left(case) and worker.bash(f"echo y >> {CI}")["stop"]
 
@@ -391,6 +395,58 @@ def test_書いてよい担当が命令で書いた物は止めない(agent, cmd
     assert talk.bash(cmd) == {**NONE, "when": "post"} and not left(case)
     other = Talk(case, "implementer")
     assert other.bash(cmd.replace("more", "other").replace("# x", "# y"))["stop"]
+
+
+# ---------------------------------------------------------------- 人がいない間の、道具・hook・設定・docker
+def closed() -> list[str]:
+    """人がいない間に、書く道具で止めている所（権限の表の W11）と、環境の担当だけが書く所（policy.json）。"""
+    sys.path[:0] = [] if str(ROOT / "tools") in sys.path else [str(ROOT / "tools")]
+    import lead_authority
+    pol = json.loads((ROOT / ".claude/hooks/policy.json").read_text(encoding="utf-8"))
+    return [g for op, _, g in lead_authority.write_guards(lead_authority.load(ROOT)) if op == "W11" and "settings.local" not in g] \
+        + [g for g in pol["agents"]["env-engineer"] if not g.startswith("src/") and g not in pol["dependencies"]["paths"]]
+
+
+def test_書く道具で止めている所は_全部_命令の後にも見る(case):
+    """一覧は権限の表と policy.json の 1 か所ずつ。足せば、後ろの守りも見る。"""
+    names = [g.replace("/*", "/sub/added.txt") for g in closed()]
+    assert len(names) >= 15 and any(n.startswith("docker/") for n in names)
+    for talk in (Talk(case, mode="GROWTHNOW_LOOP"), Talk(case, "implementer", "GROWTHNOW_LOOP")):
+        talk.bash("ls")
+        talk.bash("; ".join(f"mkdir -p $(dirname {n}); echo '# {talk.agent}' >> {n}" for n in names))
+        assert not {*names} - {*left(case)}
+
+
+@pytest.mark.parametrize("agent", ["", "implementer"])
+@pytest.mark.parametrize("rel", ["tools/stacks/guards.py", ".claude/hooks/guard_bash.py", "docker/db.sh", "script/gn/api/test"])
+def test_ループの間に道具が変わったら_人が認めるまで_試験と入口を走らせない(rel, agent, case):
+    loop = Talk(case, agent, "GROWTHNOW_LOOP")
+    loop.bash("ls")
+    assert rel in asks(loop.bash(f"mkdir -p docker; echo '# x' >> {rel}")["stop"])
+    ask(case, rel, "GROWTHNOW_LOOP")
+    runs = ("uv run pytest tests/unit", "script/gn/api/test", "./script/gn/api/test", "bash docker/db.sh", "cd src && uv run pytest", "X=1 uv run pytest", "ls; npm test",
+            "uv run python tools/stacks/stack.py check", "echo $(uv run pytest)", "true | python3 x.py", "docker compose up -d")
+    for cmd in runs:
+        assert rel in loop.before(cmd)["stop"], cmd
+    for cmd in ("git add -A", "git commit -q -m 'pytest を足す'", "echo x > src/b.py", "mkdir -p src/c && cp src/app.py src/c/", "cat src/app.py | grep x",
+                "uv run python tools/gh_rest.py pr-create --draft --title x --body-file b.md"):
+        assert loop.before(cmd)["stop"] is None, cmd
+    assert loop.write("src/app.py", "x = 2\n")["stop"] is None
+    loop.fire("PostToolUse", "Bash", {"command": "ls"})                   # 命令が終わった（動いている間は、人の命令も受けない）
+    human(case, "accept", rel)
+    for cmd in runs:
+        assert loop.before(cmd)["stop"] is None, cmd
+
+
+def test_見る範囲が次の版で広がっても_前からある物を違いと言わない(case):
+    talk, path = Talk(case, "implementer"), case / "templates/standards/lead-authority.yaml"
+    put(case, "extra/old.txt", "x\n")
+    sh(case, "git add -A; git commit -q -m extra")
+    assert talk.bash("ls")["stop"] is None
+    path.write_text(path.read_text(encoding="utf-8").replace("        - .github/*\n", "        - .github/*\n        - extra/*\n", 1), encoding="utf-8")
+    human(case, "accept")
+    assert talk.bash("ls") == {**NONE, "when": "post"} and not left(case)
+    assert "extra/old.txt" in talk.bash("echo y >> extra/old.txt")["stop"]
 
 
 # ---------------------------------------------------------------- 人が端末で打つ命令

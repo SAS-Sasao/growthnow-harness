@@ -18,7 +18,7 @@ topic: test-project
 payloads:
   app:
     dir: payload
-    sync: [.claude/hooks/**, .claude/settings.json, tools/**, tests/conftest.py, .github/workflows/**]
+    sync: [.claude/hooks/**, .claude/settings.json, tools/**, tests/conftest.py, .github/workflows/**, templates/**]
     template: [CLAUDE.md]
 """
 
@@ -42,6 +42,8 @@ def made(tmp_path):
     skip = shutil.ignore_patterns("__pycache__")
     shutil.copytree(ROOT / "payload/.claude/hooks", h / "payload/.claude/hooks", ignore=skip)
     shutil.copy(ROOT / "payload/.claude/settings.json", h / "payload/.claude/settings.json")
+    rights = "payload/templates/standards/lead-authority.yaml"
+    write(h, rights, (ROOT / rights).read_text(encoding="utf-8"))
     for path in (ROOT / "payload/tools").glob("*.py"):
         shutil.copy(path, h / "payload/tools" / path.name)
     shutil.copytree(ROOT / "payload/tools/stacks", h / "payload/tools/stacks", ignore=skip)

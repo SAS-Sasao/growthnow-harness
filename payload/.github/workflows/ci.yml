@@ -115,32 +115,38 @@ jobs:
       - run: node --version
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
+        id: ready   # ここまでの用意が成功したら、後の検査は前が落ちても全部回し、1 回で全部の違反を知らせる（落ちた段があれば job は赤のまま）
       - name: 作り方の定義と実物の照らし   # 定義の無い案件では知らせるだけ
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: uv run python tools/stacks/stack.py check
       - name: 部品の用意   # シナリオは、案件が自分で書いた部品を外から叩く。無ければ何もしない
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: GITHUB_ENV= uv run python tools/stacks/parts.py prepare --all   # 空にするのは、部品の DB のつなぐ先を、この job の DB を使う後の段に渡さないため
       - name: DB に表を作る
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           set -euo pipefail
           if [ -n "${PGHOST:-}" ] && [ -f db/schema.sql ]; then
             psql -X -q -v ON_ERROR_STOP=1 -f db/schema.sql
           fi
       - name: 案件のテスト
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           set -euo pipefail
           uv run pytest -q -rs --durations=0 --durations-min=1 --ignore=tests/tools || [ $? -eq 5 ]   # 5 は案件のテストが無いとき
       - name: 単体テストと単体テスト仕様の対応
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、event に repository が無いとき gh で公開・非公開を確かめる
         run: uv run python tools/spec_check.py --build
       - name: 確定したテストの一覧と指紋が変わっていないこと
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin "$GITHUB_BASE_REF"   # 浅く取らない（履歴が切れ、次の検査が過去のコミットまで PR の物と数える）
           uv run python tools/test_lock.py check --base FETCH_HEAD
       - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
         run: uv run python tools/loop_check.py --base FETCH_HEAD   # FETCH_HEAD は上の step で取った base の先端
 
   web:
@@ -162,6 +168,7 @@ jobs:
           npm run typecheck
           npm run build
       - name: 画面の単体の試験
+        if: ${{ !cancelled() }}   # 型の確かめが落ちても回す
         run: python3 tools/web_tests.py   # 通った後に、道具の結果の記録で、全部のファイルが走って通ったかも見る
 
   parts:
@@ -197,7 +204,7 @@ jobs:
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: uv run python tools/stacks/parts.py generate "$PART"
       - name: 赤の見直し（試験を確定したコミットの上で、足した試験が未実装の印で落ちるか）
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin "$GITHUB_BASE_REF"

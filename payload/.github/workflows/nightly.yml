@@ -90,6 +90,9 @@ jobs:
     name: nightly (画面)
     runs-on: ubuntu-latest
     timeout-minutes: 60   # 試しの案件の 382 件で約 21 分（手元。1 回）
+    env:   # 利用者の PC と同じ前提。日付の欄の並びはブラウザを起こした環境の言語で、試験の側の「今日」は TZ で決まる。違う案件はリポジトリの変数で替える
+      LANGUAGE: ${{ vars.SCREEN_LANGUAGE || 'ja_JP:ja' }}
+      TZ: ${{ vars.SCREEN_TZ || 'Asia/Tokyo' }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -110,7 +113,7 @@ jobs:
         if: steps.plan.outputs.count != '0'
         run: |
           set -euo pipefail
-          bash tools/ci_apt.sh fonts
+          bash tools/ci_apt.sh screen
           uv run playwright install --with-deps chromium
       - name: 部品の用意
         if: steps.plan.outputs.count != '0'

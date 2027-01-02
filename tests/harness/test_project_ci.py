@@ -99,7 +99,9 @@ def test_案件のテストの前に_定義の照らしと部品の用意をす�
     """シナリオは部品を外から叩くので、案件のテストの実行環境にも部品の道具が要る。"""
     steps = load("ci.yml")["jobs"]["app"]["steps"]
     at = lambda word: next(i for i, s in enumerate(steps) if word in s.get("run", ""))  # noqa: E731
-    assert at("tools/stacks/parts.py prepare --all --no-db") < at("uv run pytest")       # この job の DB と、部品の DB の番号がぶつかる
+    assert at("tools/stacks/parts.py prepare --all") < at("uv run pytest")
+    # 部品の DB のつなぐ先を、後の段（db/schema.sql の流し込みと、同梱の部品の試験）に渡さない。シナリオの部品は、自分で道具に聞く
+    assert steps[at("tools/stacks/parts.py prepare --all")]["run"].startswith("GITHUB_ENV= ")
     assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "if" not in steps[at("tools/stacks/stack.py check")]
 
 
@@ -342,6 +344,34 @@ def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が
     assert "CI_SKIP_E2E" not in json.dumps(job, ensure_ascii=False)
     assert "docker/e2e-up.sh" in run and "tests/e2e" in run and "exit 1" in run and "playwright install" in run
     assert "-rs" in run
+
+
+@pytest.mark.parametrize("files, up, prepared", [
+    ({"docker/e2e-up.sh": "echo 案件の台本 >> log"}, "案件の台本", False),
+    ({"docker/e2e-up.sh": "echo 案件の台本 >> log", "tools/stacks/e2e-up.sh": "echo 定義 $* >> log"}, "案件の台本", False),      # 台本を持つ案件は今までどおり
+    ({"tools/stacks/e2e-up.sh": "echo 定義 $* >> log"}, "定義", True),
+    ({"tools/stacks/e2e-up.sh": "echo 定義 $* >> log; exit 1"}, None, False),                                                # 定義にも起こし方が無い
+    ({}, None, False)], ids=["台本", "台本と定義", "定義", "定義に無い", "どちらも無い"])
+def test_毎晩の画面の試験の前に_台本か作り方の定義でアプリを起こす(tmp_path, files, up, prepared):
+    for name, text in {**files, "tests/e2e/a/test_a.py": "", "bin/uv": '#!/bin/sh\necho "uv $* [$GITHUB_ENV]" >> log\n'}.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    (tmp_path / "bin/uv").chmod(0o755)
+    names = [s.get("name") for s in load("nightly.yml")["jobs"]["screen"]["steps"]]
+    todo = ["画面を通す試験があるか", "部品の用意", "アプリを立ち上げる"]
+    assert [n for n in names if n in todo] == todo
+    env = {"PATH": f"{tmp_path}/bin:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md"), "GITHUB_OUTPUT": str(tmp_path / "o"), "GITHUB_ENV": str(tmp_path / "env")}
+    codes = []
+    for name in todo:
+        codes.append(subprocess.run(["bash", "-e", "-c", screen_step(name)], cwd=tmp_path, capture_output=True, text=True, env=env, check=False).returncode)
+        if codes[-1]:
+            break
+    log = (tmp_path / "log").read_text().splitlines() if (tmp_path / "log").exists() else []
+    if up is None:
+        assert codes == [1] and not (tmp_path / "o").exists()
+        return
+    assert codes == [0, 0, 0] and log[-1].strip() == up
+    assert ("uv run python tools/stacks/parts.py prepare --all []" in log) == prepared      # つなぐ先を後の段に渡さない
 
 
 def test_毎晩_道具の全件は_判定が_skip_と言ったときだけ飛ばす():

@@ -256,11 +256,19 @@ def test_DB_のある部品は_そろえる道具で戻し_接続の値を試験
     at = f"--root {root} --component api"
     assert lines() == [f"道具 reset {at}", "試験 db-1"] and capfd.readouterr().out == ""
     assert parts.main(["--root", str(root), "prepare", "api"]) == 0 and lines() == [f"道具 prepare {at}"]
-    assert parts.main(["--root", str(root), "prepare", "--all", "--no-db"]) == 0 and lines() == []      # setup と build だけ
     monkeypatch.setenv("TOOL_CODE", "2")
     (found,) = results.check(root, guards.load(root), "api")[0]
     assert found.code == "R0" and "DB が無い" in found.message and len(lines()) == 1
     assert parts.main(["--root", str(root), "prepare", "api"]) == 1
+
+
+def test_DB_の無い部品の用意も_道具の版を照らす物に任せる(tmp_path, monkeypatch):
+    from stacks import parts
+    with_database(tmp_path / "x", monkeypatch)
+    root = project(tmp_path / "y", {"made/log": ""})
+    monkeypatch.setenv("LOG", str(root / "made/log"))
+    assert parts.main(["--root", str(root), "prepare", "--all"]) == 0
+    assert (root / "made/log").read_text(encoding="utf-8").splitlines() == [f"道具 prepare --root {root} --component api"]
 
 
 def test_赤の見直しは_起こしてある_DB_を確かめてから_確定の時点の入口で戻す(tmp_path, monkeypatch):
@@ -773,7 +781,7 @@ def test_生成物は_作り直して差があれば止める(tmp_path):
     for change in ({"apps/api/gen/a.zz": "x=2\n"}, {"apps/api/gen/b.zz": "手で足した\n", "script/gn/api/generate": "#!/bin/sh\nrm -r apps/api/gen\nmkdir -p apps/api/gen\necho x=1 > apps/api/gen/a.zz\n"}):
         put(root, change)
         p = tool(root, "generate", "api")
-        assert p.returncode == 1 and "apps/api/gen/" in p.stdout, p.stdout + p.stderr
+        assert p.returncode == 1 and "作り直した物と違う: apps/api/gen/" in p.stdout, p.stdout + p.stderr
     put(root, {"script/gn/api/generate": "#!/bin/sh\nexit 2\n"})
     assert tool(root, "generate", "api").returncode == 1
 

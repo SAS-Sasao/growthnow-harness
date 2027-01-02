@@ -43,9 +43,6 @@ MAP_KEYS = {"schema": None, "roots": None, "trim": None, "skip": (("glob", "reas
             "figures": (("id", "area", "name", "glob", "fn"), ("id", "area", "name", "glob"))}
 TEST_KEYS = {"kinds": (("glob", "kind"), ("glob", "kind")), "areas": (("glob", "area", "first"), ("glob", "area"))}
 NAMED = ("FN", "SC", "API", "BT", "RP", "IF", "RL", "EN", "PA", "PT", "MD")   # 対応する設計書に出す番号の順
-_ONE = rf"{id_shapes.NOT_IN_METHOD}({'|'.join(NAMED)})-(\d+)"
-ID_RUN = re.compile(rf"(?<![A-Za-z0-9]){_ONE}((?:\s*[〜・、]\s*(?:(?:{'|'.join(NAMED)})-)?\d+(?![\d.]))*)")
-ID_NEXT = re.compile(rf"([〜・、])\s*(?:({'|'.join(NAMED)})-)?(\d+)")
 
 
 class CannotMeasure(Exception):
@@ -72,6 +69,7 @@ class Plan:
         self.columns = list(dict.fromkeys(x.get("column") or x["name"] for x in data["layers"]))
         column = {x["name"]: x.get("column") or x["name"] for x in data["layers"]}
         self.modules = [{"md": None, "role": None, **m, "column": m.get("column") or column[m["layer"]]} for m in data["modules"] if m.get("key")]
+        self.modules.sort(key=lambda m: self.layers.index(m["layer"]))        # 並びは層の順。層の中は書いた順（前から後ろへ呼ぶ）
         self.figures = data.get("figures") or []
 
     def _form(self) -> None:
@@ -181,22 +179,6 @@ class Design:
     def name(self, ref: str) -> str:
         x = self.names.get(ref.split("-")[0], {}).get(ref) or {}
         return str(x.get("label") or x.get("name") or "")
-
-
-def ids_in(text: str) -> list[str]:
-    """文にある設計の番号。「API-086〜093」「PA-02〜06・13」も 1 つずつに開く。"""
-    out = []
-    for m in ID_RUN.finditer(text):
-        kind, number, last = m[1], m[2], m[2]
-        out.append(f"{kind}-{number}")
-        for mark, other, n in ID_NEXT.findall(m[3]):
-            kind = other or kind
-            if mark == "〜" and int(n) - int(last) < 200:
-                out += [f"{kind}-{x:0{len(last)}d}" for x in range(int(last) + 1, int(n) + 1)]
-            else:
-                out.append(f"{kind}-{n}")
-            last = n
-    return list(dict.fromkeys(out))
 
 
 def first_sentence(head: list[str]) -> str:
@@ -471,10 +453,11 @@ def measure(root: pathlib.Path) -> dict:
         a = answers.get(r["path"])
         r["lines"], r["code"], r["why"] = lines_in(root / r["path"]), a["code"] if a else None, unread.get(r["path"])
         a = a or {k: [] for k in ANSWER}
-        r["head"], r["desc"], r["ids"] = bool(a["head"]), first_sentence(a["head"]), ids_in(" ".join(a["head"]))
+        r["head"], r["desc"], r["ids"] = bool(a["head"]), first_sentence(a["head"]), id_shapes.opened(" ".join(a["head"]), NAMED)
         r["uses"], r["calls"] = [x for x in a["uses"] if x in here], calls[r["path"]]
         r["reads"], r["writes"], r["any_table"], r["part"] = a["reads"], a["writes"], bool(a["any_table"]), a["part"] or None
         r["unresolved"] = [*a["unresolved"], *lost.get(r["path"], [])]
+        r["route"] = bool(a["routes"])
         stem = pathlib.PurePosixPath(r["path"]).stem
         if not r["counted"] and stem in tables and not r["writes"]:
             r["writes"] = [stem]                                          # テーブルの名前を付けたデータ
@@ -496,7 +479,7 @@ def measure(root: pathlib.Path) -> dict:
     have = {m["md"] for m in plan.modules if m["md"] and any(r["module"] == m["key"] for r in rows)}
     return {"commit": _git(root, "log", "-1", "--format=%h").strip(), "date": _git(root, "log", "-1", "--format=%cs").strip(), "plan": plan, "design": design,
             "areas": plan.areas, "modules": [m for m in plan.modules if any(r["module"] == m["key"] for r in rows)], "rows": rows, "skipped": skipped, "stale": stale(plan, every), "unread_tests": unread_tests, "tests": sorted_tests,
-            "missing_modules": [k for k in design.modules if k not in have], **_relations(rows, plan, design)}
+            "missing_modules": [k for k in design.modules if k not in have], **relations(rows, plan, design)}
 
 
 def stale(plan: Plan, every: list[str]) -> list[str]:
@@ -516,7 +499,7 @@ def sources_without_plan(root: pathlib.Path) -> list[str]:
     return [p for p in files_of(root) if p not in given and d.place(p).kind == "source"]
 
 
-def _relations(rows: list[dict], plan: Plan, design: Design) -> dict:
+def relations(rows: list[dict], plan: Plan, design: Design) -> dict:
     """モジュールの組ごとの読み込みと API の呼び出し、循環。"""
     by = {r["path"]: r for r in rows}
     order, info = {m["key"]: i for i, m in enumerate(plan.modules)}, {m["key"]: m for m in plan.modules}

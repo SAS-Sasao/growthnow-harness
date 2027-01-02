@@ -29,6 +29,7 @@ DEFAULT = 3
 DRIFT_RATIO, DRIFT_SECONDS = 2, 60   # 目安の見直しを知らせるずれ（2 倍以上で、差が 60 秒以上）
 DURATION = re.compile(r"^\s*([\d.]+)s (?:call|setup|teardown)\s+(\S+?\.py)::", re.M)
 SECONDS = {   # 目安（10 秒以上のファイル。2027-01-02 の汎用版の CI の成功した 7 回の、--durations の合計の中央値）
+    "test_after_guard.py": 400,      # 手元の 1 回から見た目安
     "test_internal_pages.py": 491, "test_doc_import.py": 410, "test_render.py": 356, "test_doc_map_fit.py": 328,
     "test_test_lock.py": 294, "test_change_matrix.py": 292, "test_function_anchor.py": 269, "test_data_std.py": 261,
     "test_design_books.py": 261, "test_system_flow.py": 230, "test_roundtrip.py": 218, "test_keep_human_files.py": 201,

@@ -74,7 +74,7 @@ def _split(cases: list, want: list[str], label) -> tuple[str, str]:
     return MISSING, f"未実装の印で落ちた（{label}）"
 
 
-def check_part(root: pathlib.Path, g, c, files: list[str], only: set[int] | None = None, limit: float | None = None) -> list[dict]:
+def check_part(root: pathlib.Path, g, c, files: list[str], only: set[int] | None = None, limit: float | None = None, env: dict | None = None) -> list[dict]:
     """部品 c の試験を全部走らせ、files で足した UT が赤か、前からある UT が壊れていないかを見る。only があれば、その番号だけ。"""
     numbers, want, out, new, inner = Numbers(c), g.marks(c.id), [], set(), False
     for f in files:
@@ -84,7 +84,7 @@ def check_part(root: pathlib.Path, g, c, files: list[str], only: set[int] | None
     if files and not new and not inner:
         return [_row(c.id, files[0], BROKEN, "試験の名前から UT の番号が読めない（UT-001 の形で書く。違う形なら定義の unit_id に書く）")]
     new = (new if only is None else new & only) if files else set(only or ())
-    r = results.run(root, c, limit=limit)
+    r = results.run(root, c, limit=limit, env=env)
     if r.bad:
         raise Unchecked(f"確かめていない（部品 {c.id}）: {'・'.join(r.bad)[:500]}。入口の出力: {results._short(r.tail)}")
     if r.code == 0 and any(x.state == results.FAIL for x in r.cases):
@@ -97,7 +97,7 @@ def check_part(root: pathlib.Path, g, c, files: list[str], only: set[int] | None
         name = f"UT-{n:03}"
         mine = [x for x in r.cases if n in x.uts]
         if alone and (not mine or _split(mine, want, name)[0] == UNSURE):      # 1 件の中断が残りを止める・理由が混ざる技術は、1 件ずつ走らせ直す
-            again = results.run(root, c, [name], limit)
+            again = results.run(root, c, [name], limit, env)
             mine = [x for x in again.cases if n in x.uts] or mine
         if not mine:
             how = f"走っていない（組み立ての失敗か、ほかの試験の中断。入口の終了コード {r.code}）: {results._short(r.tail)}"
@@ -131,6 +131,10 @@ def _git(root: pathlib.Path, *args: str) -> None:
 
 def at_commit(root: pathlib.Path, sha: str, part: str, uts: set[int], limit: float | None = None) -> list[dict]:
     """sha の時点の案件を別の場所に取り出し、部品の道具を入れて、uts が赤かを見る。"""
+    now = own_parts(guards.load(root)).get(part)                   # DB は今の案件で起こした物を使い、表は sha の時点の入口で作る
+    env, why = results.database(root, now, limit or results.limit_of(now)) if now else ({}, "")
+    if why:
+        raise Unchecked(f"確かめていない（部品 {part}）: {why}")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         there = pathlib.Path(tmp).resolve() / "at"
         _git(root, "clone", "-q", "--shared", "--no-checkout", str(root), str(there))
@@ -142,10 +146,10 @@ def at_commit(root: pathlib.Path, sha: str, part: str, uts: set[int], limit: flo
         if setup := c.data["entry"].get("setup"):
             place = pathlib.Path(tmp) / "setup"
             place.mkdir()
-            code, tail = results.launch(there, setup, [str(place)], limit or results.limit_of(c))
+            code, tail = results.launch(there, setup, [str(place)], limit or results.limit_of(c), env)
             if code != 0:
                 raise Unchecked(f"確かめていない（部品 {part}）: 入口 setup が落ちた: {results._short(tail)}")
-        return check_part(there, g, c, [], uts, limit)
+        return check_part(there, g, c, [], uts, limit, env)
 
 
 def replay(root: pathlib.Path, base: str, part: str, limit: float | None = None) -> list[tuple[str, dict | str]]:

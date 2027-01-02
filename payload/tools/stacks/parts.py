@@ -3,7 +3,7 @@
   list [--base <ref>]        部品の一覧を「parts=[…]」で出す（CI の組を作る。無ければ ["-"] の 1 組で、部品が無いことを確かめて通る）。
                              確定の一覧と base の定義にあるのに、今の定義に無い部品も入れる（消した部品の試験を、黙って落とさない）
   owner <パス>               パスが自分で書いた部品の物なら、その名前（違えば何も出さない）
-  prepare <部品 | - | --all>  道具と依存を入れ（setup）、組み立てる（build）。build だけも打てる
+  prepare <部品 | - | --all>  道具と依存を入れ（setup）、DB を起こし（env.services があれば）、組み立てる（build）。build だけも打てる
   lint    <部品 | - | --all>  点検する
   test    <部品 | - | --all>  試験を全部走らせ、結果を確定した UT と照らす（results の R0〜R8）
   generate <部品 | - | --all> 生成物を作り直し、差が無いことを見る
@@ -27,6 +27,7 @@ import test_lock  # noqa: E402
 from stacks import definition as D  # noqa: E402
 from stacks import guards, results  # noqa: E402
 
+WAIT = 1200                                   # 秒。道具の導入・DB の起動・初めの戻しの合わせた上限
 NONE = "-"                                    # 部品の無い案件の組の名前
 
 
@@ -82,6 +83,17 @@ def build(root, g, c) -> bool:
 
 
 def prepare(root, g, c) -> bool:
+    """道具・DB（env.services のある部品）をそろえ、組み立てる。"""
+    if results.environment_of(c):
+        code, tail = results.environment_run(root, c, "prepare", WAIT)
+        say(f"部品 {c.id} の道具と DB: " + ("そろった" if code == 0 else f"そろわない（終了コード {'無し' if code is None else code}）"))
+        print(tail, flush=True)
+        return code == 0 and build(root, g, c)
+    return install(root, g, c)
+
+
+def install(root, g, c) -> bool:
+    """道具と組み立てだけ。DB は起こさない。"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         return entry(root, c, "setup", str(pathlib.Path(tmp).resolve())) and build(root, g, c)
 
@@ -147,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("part", nargs="?")
     ap.add_argument("--all", action="store_true", help="自分で書いた部品の全部。1 つが落ちても残りを回す")
     ap.add_argument("--base", help="比べる元（PR の CI では base の先端）。replay には要る")
+    ap.add_argument("--no-db", action="store_true", help="prepare で DB を起こさない（ほかの DB が動く job で）")
     a = ap.parse_args(argv)
     root = a.root.resolve()
     for stream in (sys.stdout, sys.stderr):
@@ -177,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if fine else 1
         else:
             fine = True
+        if not mine and gone:
+            raise RuntimeError(f"部品が無いと言えない。定義に無い部品 {'・'.join(gone)} が、確定の一覧に残る")
         if not mine and (a.all or a.part == NONE):
             print("案件が自分で書いた部品は無い（作り方の定義が無いか、同梱の部品だけ）")
             return 0
@@ -185,7 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         picked = mine if a.all else [g.parts[a.part]]
         if a.command == "replay":
             return 0 if replay(root, g, picked[0], a.base) else 1
-        done = [STEPS[a.command](root, g, c) for c in picked]
+        step = install if a.command == "prepare" and a.no_db else STEPS[a.command]
+        done = [step(root, g, c) for c in picked]
         if a.command == "test" and (shut := [c.id for c in picked if old.get(c.id) and c.id in held and not (c.data.get("entry") or {}).get("test")]):
             say(f"部品 {'・'.join(shut)} は、{a.base} では走っていた確定した試験を、この変更で走らせなくした。試験の入口を戻す")
             fine = False

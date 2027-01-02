@@ -118,7 +118,7 @@ jobs:
       - name: 作り方の定義と実物の照らし   # 定義の無い案件では知らせるだけ
         run: uv run python tools/stacks/stack.py check
       - name: 部品の用意   # シナリオは、案件が自分で書いた部品を外から叩く。無ければ何もしない
-        run: uv run python tools/stacks/parts.py prepare --all
+        run: uv run python tools/stacks/parts.py prepare --all --no-db   # DB は上の services と番号がぶつかるので起こさない
       - name: DB に表を作る
         run: |
           set -euo pipefail

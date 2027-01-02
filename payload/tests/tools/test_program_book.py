@@ -159,3 +159,20 @@ def test_サマリの_10_本の表は_説明を省かず_見出しの行が上�
     heads = [r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "業務機能"]
     assert len(heads) == 2 and ws.row_dimensions[heads[1]].height <= ws.row_dimensions[heads[0]].height
     assert ws.cell(heads[1] + 1, 6).value == "受注の大きな部品（MD-01）。"
+
+
+@pytest.mark.parametrize("part, after", [
+    ("説明", {"src/app/domain/order.py": '"""受注(MD-01)。別の決まり。"""\nLIMIT = 1\n'}),
+    ("書くテーブル", {"src/app/adapter/persistence.py": '"""受注の保存。"""\nfrom app.application.order_app import run\n\nSAVE = "DELETE FROM orders"\n'}),
+    ("呼び合い", {"src/app/adapter/persistence.py": '"""受注の保存。"""\nfrom app.domain.order import LIMIT\n\nSAVE = "INSERT INTO orders SELECT id FROM items"\n'}),
+    ("分け方の業務機能の説明", {"docs/02-design/05-modules/program-map.yaml": yaml.safe_dump({**MAP, "areas": [{**a, "about": "別の説明"} for a in MAP["areas"]]}, allow_unicode=True)}),
+])
+def test_行数が同じでも_本に出る中身が変われば_古いと知らせる(tmp_path, part, after):
+    """一覧（TSV）には説明と呼び合いが無いので、一覧だけを比べると、古い本を見逃す。"""
+    root = project(tmp_path)
+    assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    put(root, after)
+    code, out = tool(root, "check")
+    assert code == 0 and "古い" in out, (part, out)
+    assert tool(root, "check", "--book")[0] == 1
+    assert tool(root, "book")[0] == 0 and tool(root, "check", "--book")[0] == 0

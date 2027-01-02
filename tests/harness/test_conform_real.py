@@ -1,12 +1,14 @@
-"""本物の技術（Node の JavaScript と Go）の小さな案件で、適合の試し（payload/tools/stacks/conform.py）が、違う件を 1 つも出さないことを見る。
+"""本物の技術（Node の JavaScript と Go と、案件が自分で定義した Python）の小さな案件で、適合の試し（payload/tools/stacks/conform.py）が、違う件を 1 つも出さないことを見る。
 
 案件・定義・入口は test_stack_run_real と同じ物で、例だけを足す。道具が無ければ手元では飛ばし、CI では落とす。"""
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 
 import pytest
-from test_stack_run_real import MARK, STEPS, TECHS, case, python  # noqa: F401  技術ごとの案件を作る fixture
+from test_stack_run_real import MARK, PAYLOAD, STEPS, TECHS, case, python  # noqa: F401  技術ごとの案件を作る fixture
 
 AT = "script/gn/credit/conform"
 JS = 'import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { {{name}} } from "../src/{{name}}.mjs";\n'
@@ -51,6 +53,9 @@ def test_技術ごとの例があれば_どの技術の案件も試せる():
     assert set(EXAMPLES) == set(APP) == set(TECHS)
 
 
+ALONE = {"K05", "K06", "K07", "K17", "K32", "K55"}                                         # 部品が 1 つの案件では当たらない
+
+
 def test_本物の技術で_全部の件が期待どおり(case, tmp_path):  # noqa: F811
     tech = next(k for k, t in TECHS.items() if t is case.t)
     case.put({f"{AT}/{path}": text for path, text in {**EXAMPLES[tech], **SCENARIO, **{f"app/{x}": TECHS[tech]["base"][x] for x in APP[tech]}}.items()})
@@ -65,6 +70,42 @@ def test_本物の技術で_全部の件が期待どおり(case, tmp_path):  # n
     part = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["parts"]["credit"]
     state = {r["id"]: r["state"] for r in part["cases"]}
     assert part["state"] == "使える" and not {"違う", "未確認"} & set(state.values()), got.stdout[-6000:]
-    alone = {"K05", "K06", "K07", "K17", "K32", "K55"}                                     # 部品が 1 つの案件では当たらない
-    assert {k for k, s in state.items() if s == "当たらない"} == alone | {"K46", "K61", "K65", "K66"}, got.stdout[-6000:]
+    assert {k for k, s in state.items() if s == "当たらない"} == ALONE | {"K46", "K61", "K65", "K66"}, got.stdout[-6000:]
     assert sum(s == "期待どおり" for s in state.values()) == 39
+
+
+def own_python(python: str) -> tuple[dict, dict]:
+    """Python で書いた自分の定義の部品。起動せず、生成物も無い。"""
+    at, gn = "apps/calc", "script/gn/calc"
+    data = {"id": "calc", "stack": ["TS-03"], "roots": [at],
+            "files": {"source": [f"{at}/src/**/*.py"], "test": [f"{at}/tests/**/test_*.py"], "internal": [f"{at}/detail/**/*.py"], "control": [f"{at}/**/{{pytest.ini,conftest.py}}"]},
+            "entry": {x: f"{gn}/{x}" for x in ("setup", "test", "lint")}, "results": {"unit": "junit-xml"}, "red": {"skeleton": True, "marker": MARK},
+            "env": {"tools": [{"name": "yy", "version": "1"}]}, "dependency_commands": ["pip install"],
+            "absent": {"build": "組み立てが要らない", "start": "外から呼ばない", "screens": "画面が無い"}}
+    head = "import {{name}}\nimport pytest\n\n\n"
+    rows = "\n\n".join("def test_UT_{{ut%d}}_{{nonce}}():\n    assert {{name}}.calc({{n%d}}) == {{want%d}}\n" % (n, n, n) for n in (1, 2))
+    spec, code = f"{at}/tests/test_{{{{name}}}}.py", f"{at}/src/{{{{name}}}}.py"
+    return data, {f"{gn}/setup": "#!/bin/sh\nprintf 'yy\\t1\\n' > \"$1/versions.txt\"\n", f"{gn}/lint": "#!/bin/sh\nexit 0\n", f"{at}/pytest.ini": "[pytest]\n",
+                  f"{gn}/test": f'#!/bin/sh\nout=$1; shift\nonly=$(echo "$*" | sed "s/UT-/UT_/g; s/ / or /g")\ncd {at}\nexport PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1\n'
+                                f'{python} -m pytest -q -p no:cacheprovider --junitxml="$out/u.xml" ${{only:+-k "$only"}} tests\ncode=$?\n[ $code -eq 5 ] && exit 0\nexit $code\n',
+                  f"{gn}/conform/skeleton/{code}": f'def calc(n):\n    raise NotImplementedError("{MARK}")\n', f"{gn}/conform/impl/{code}": "# {{note}}\ndef calc(n):\n    return n + 1\n",
+                  f"{gn}/conform/test/{spec}": head + rows, f"{gn}/conform/skip/{spec}": head + rows.replace("def test", "@pytest.mark.skip\ndef test"),
+                  f"{gn}/conform/typo/{spec}": head + rows.replace(".calc(", ".clac(")}
+
+
+BUILD = """import json, pathlib, sys
+import test_conform as t
+print(json.dumps(t.run(t.project(pathlib.Path(sys.argv[1]) / "p", json.load(sys.stdin)), "--all")))
+"""
+
+
+def test_Python_で書いた自分の定義でも_全部の件が期待どおりで_当たらない件があっても使える(python, tmp_path):  # noqa: F811
+    """案件の作りは payload/tests/tools/test_conform.py と同じ。道具の依存が入った Python で作って走らせる。"""
+    got = subprocess.run([python, "-c", BUILD, str(tmp_path)], cwd=PAYLOAD, input=json.dumps(own_python(python)), capture_output=True, text=True,
+                         env={**{k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}, "PYTHONPATH": f"{PAYLOAD}/tests/tools:{PAYLOAD}/tools"})
+    assert got.returncode == 0, got.stderr
+    code, res, said = json.loads(got.stdout)
+    state = {r["id"]: r["state"] for r in res["parts"]["calc"]["cases"]}
+    assert not {"違う", "未確認"} & set(state.values()), said
+    assert {k for k, s in state.items() if s == "当たらない"} == ALONE | {"K65", "K66", "K91", "K93"}, said
+    assert code == 0 and res["parts"]["calc"]["state"] == "使える" and res["rows"] == {"TS-03": True}, said

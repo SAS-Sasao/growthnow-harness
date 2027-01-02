@@ -1,0 +1,45 @@
+# 追加開発の始まり（台帳に起こす・雛形・影響の一覧）の小さい直しの仕様。試験は tests/tools/test_change_start.py が、この表から 1 行 1 件で作る。
+#   add    … change_log.py add（依頼を台帳に起こす）。args は渡す値、tags はある凍結の版、expect は台帳の行の値、say は断る文にある語（断ったら台帳は変えない）
+#   base   … draft --cr の雛形の「基準にした版」。tags はある凍結の版。commit は、版が 1 つも無いときの今の commit の番号
+#   reach  … 残す先（at）が、そのマスタ（fk）を指しているか。ok が false なら CH10.残す先 で知らせる（止めない）
+#   cut    … 変更の中身の「残す値」の 1 行（書いたとおりの字）。引用符の無い値が読点で切れたら、check と承認が止める。say は文にある語、空なら何も言わない
+#   values … 影響の一覧に「残した値から出す」と出る画面・帳票。field は、受注一覧の帳票に足す 1 項目
+target: tools/change_log.py
+add:
+  - {id: CS-UT-01, what: 台帳の無い案件で 1 件目を起こす, tags: [spec/v1], args: {title: 定期の注文を足す, by: 営業事務, content: 毎月の注文を自動で作る, reason: 手で入れる手間を減らす, kind: 追加, "on": "2027-01-05"}, expect: {id: CR-001, title: 定期の注文を足す, requested_by: 営業事務, raised_on: "2027-01-05", kind: 追加, baseline: 設計の第 1 版, decision: ""}}
+  - {id: CS-UT-02, what: 台帳があれば次の番号で足し、前の行は変えない, tags: [spec/v1], have: true, args: {title: x, by: 営業事務, content: c, reason: r, kind: 変更}, expect: {id: CR-002}}
+  - {id: CS-UT-03, what: 基準の版は一番新しい凍結の版, tags: [spec/v1, spec/v2, spec/v10], args: {title: x, by: a, content: c, reason: r, kind: 変更}, expect: {baseline: 設計の第 10 版}}
+  - {id: CS-UT-04, what: 設計の凍結の前なら要件の版, tags: [req/v3], args: {title: x, by: a, content: c, reason: r, kind: 変更}, expect: {baseline: 要件の第 3 版}}
+  - {id: CS-UT-05, what: 凍結の版が無ければ空のまま（人が書く）, tags: [], args: {title: x, by: a, content: c, reason: r, kind: 変更}, expect: {baseline: ""}}
+  - {id: CS-UT-06, what: 件名が無ければ断る, tags: [], args: {by: a, content: c, kind: 変更}, say: 件名}
+  - {id: CS-UT-07, what: 依頼元が無ければ断る, tags: [], args: {title: x, content: c, kind: 変更}, say: 依頼元}
+  - {id: CS-UT-08, what: 選べない種類は断る, tags: [], args: {title: x, by: a, content: c, kind: 改造}, say: 種類}
+  - {id: CS-UT-10, what: 中身が無ければ断る, tags: [], args: {title: x, by: a, kind: 変更}, say: 中身}
+  - {id: CS-UT-09, what: 日付でない起票日は断る, tags: [], args: {title: x, by: a, content: c, kind: 変更, "on": きのう}, say: 起票日}
+base:
+  - {id: CS-UT-11, what: 設計の凍結の版があればそのタグ, tags: [spec/v1, req/v4], expect: spec/v1}
+  - {id: CS-UT-12, what: 番号の大きい版を採る, tags: [spec/v2, spec/v10], expect: spec/v10}
+  - {id: CS-UT-13, what: 設計の凍結の前なら要件の版, tags: [req/v1, req/v2], expect: req/v2}
+  - {id: CS-UT-14, what: 版が 1 つも無ければ commit, tags: [], expect: commit}
+reach:
+  - {id: CS-UT-21, what: 外部キーで指している, at: EN-001, ok: true}
+  - {id: CS-UT-22, what: 伝票を通して指している（出荷指示 → 受注明細 → 商品）, entity: {name: 出荷指示, attributes: [{name: 番号, column: no, pk: true}, {name: 受注, column: order_no, fk: EN-001.order_no}]}, ok: true}
+  - {id: CS-UT-23, what: 外部キーは無いが、マスタの番号を持つ, entity: {name: 保管出荷実績, attributes: [{name: 番号, column: no, pk: true}, {name: 商品コード, column: product_code}]}, ok: true}
+  - {id: CS-UT-24, what: どこからも指していない, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, ok: false}
+  - {id: CS-UT-26, what: 番号は持たず、残した名前だけを移した保管用のデータ, entity: {name: 保管出荷実績, attributes: [{name: 番号, column: no, pk: true}, {name: 商品名, column: product_name}]}, ok: true}
+  - {id: CS-UT-25, what: 指す項目もこの変更で足す, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, adds: true, ok: true}
+  - {id: CS-UT-27, what: 指す項目を、先に承認した別の変更で足す（まだ反映していない）, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 承認, ok: true}
+  - {id: CS-UT-28, what: 指す項目を、同じ枝の別の変更（承認の前）で足す, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 起票, ok: true}
+  - {id: CS-UT-29, what: マスタに主キーが書かれていなければ、判定できないので言わない, entity: {name: 営業日カレンダー, attributes: [{name: 日付}]}, bare: true, ok: true}
+  - {id: CS-UT-30, what: 別の変更が足すのが、そのマスタと関わりの無い項目（備考）, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 起票, text: 備考, ok: false}
+cut:
+  - {id: CS-UT-41, what: 理由が読点で切れた, row: "{at: EN-001, fk: 商品, keep: [商品名], into: [確定時の商品名], when: w, reason: 過去の受注を, 当時の名前で確かめるため}", say: 切れている}
+  - {id: CS-UT-42, what: 時点が読点で切れた, row: "{at: EN-001, fk: 商品, keep: [商品名], into: [確定時の商品名], when: 受注が確定, または出荷した時, reason: r}", say: 切れている}
+  - {id: CS-UT-43, what: 省いた印が項目になった, row: "{at: EN-001, fk: 商品, …, keep: [商品名], into: [確定時の商品名], when: w, reason: r}", say: 切れている}
+  - {id: CS-UT-44, what: 残す先の項目の名前が読点で 2 つに分かれ、数が合わない, row: "{at: EN-001, fk: 商品, keep: [商品名], into: [確定時の商品名, 略称], when: w, reason: r}", say: 2 個}
+  - {id: CS-UT-45, what: 引用符で囲めば、読点のある文を書ける, row: "{at: EN-001, fk: 商品, keep: [商品名], into: [確定時の商品名], when: w, reason: '過去の受注を, 当時の名前で確かめるため'}", say: ""}
+values:
+  - {id: CS-UT-31, what: 残す先の伝票の数量に付ける単位は、残した値から出す, field: {name: 数量, maps_to: 受注明細.数量, format: 最小単位をつけて出す}, hit: true}
+  - {id: CS-UT-32, what: 残す先とつながらない在庫の数量の単位は、今の値でよい, field: {name: 預託数量, maps_to: 預託在庫.預託数量, format: 最小単位。預託在庫の残りの行だけ}, hit: false}
+  - {id: CS-UT-33, what: マスタの項目をそのまま出す, field: {name: 単位, maps_to: 商品.最小単位}, hit: true}
+  - {id: CS-UT-34, what: 残す先でない伝票でも、マスタを指す項目に付ける名前は、確かめる所として出す, field: {name: 預けた商品, maps_to: 預託在庫.商品, format: コードと最小単位を並べて出す}, hit: true}

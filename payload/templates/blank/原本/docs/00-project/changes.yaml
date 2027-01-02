@@ -13,7 +13,7 @@ items:
   reason: ''   # 変える理由
   kind: 追加   # 追加 / 変更 / 削除
   priority: ''   # 高 / 中 / 低
-  baseline: ''   # 基準にした版（例: 要件定義書 1.0）。影響はこの版との差で調べる
+  baseline: ''   # 基準にした版（例: 設計の第 7 版）。影響はこの版との差で調べる。`add` は凍結の版から入れる
   impact:
     requirements:
     - FN-001

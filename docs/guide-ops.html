@@ -938,7 +938,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-hooks-の一覧">hooks の一覧</h2>
 <p>hooks は、Claude Code が決まった時に自動で動かす小さな確かめである。どのチームで回しても同じ物が動く。止めたときは、理由がメッセージに出る。</p>
 <div class="tbl">
-<table class="n1 n2 n4 n5">
+<table class="n1 n4 n5">
 <thead>
 <tr>
 <th>名前</th>
@@ -951,84 +951,91 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">session_start</code></td>
-<td><code class="nw">SessionStart</code></td>
+<td><div class="cw"><code class="nw">SessionStart</code></div></td>
 <td><div class="cw xl">案件の状態（枝・凍結の版・未回答の問合せなど）を読んで渡す</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">check_fresh</code></td>
-<td><code class="nw">SessionStart</code></td>
+<td><div class="cw"><code class="nw">SessionStart</code></div></td>
 <td><div class="cw xl">手元の main が遅れていたら知らせる</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">prompt_guard</code></td>
-<td><code class="nw">UserPromptSubmit</code></td>
+<td><div class="cw"><code class="nw">UserPromptSubmit</code></div></td>
 <td><div class="cw xl">貼り付けた文に、メールアドレス・電話番号らしい文字があれば知らせる</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">guard_write</code></td>
-<td><code class="nw">PreToolUse</code></td>
+<td><div class="cw"><code class="nw">PreToolUse</code></div></td>
 <td><div class="cw xl"><strong>止める</strong>: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">guard_bash</code></td>
-<td><code class="nw">PreToolUse</code></td>
+<td><div class="cw"><code class="nw">PreToolUse</code></div></td>
 <td><div class="cw xl"><strong>止める</strong>: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除。人がいない間は、走らせてよい物の表に無いコマンドも</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">guard_mcp</code></td>
-<td><code class="nw">PreToolUse</code></td>
+<td><div class="cw"><code class="nw">PreToolUse</code></div></td>
 <td><div class="cw xl"><strong>止める</strong>: 人がいない間に、外のサービスへ送る MCP の道具</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
+<td><code class="nw">after_bash</code></td>
+<td><div class="cw"><code class="nw">PreToolUse</code>・<code class="nw">PostToolUse</code>・<code class="nw">PostToolUseFailure</code>・<code class="nw">Stop</code>・<code class="nw">SubagentStop</code>・<code class="nw">TaskCompleted</code>・<code class="nw">ConfigChange</code></div></td>
+<td><div class="cw xl"><strong>止める</strong>: 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わったままになっている。戻るまで、次の命令・書き込み・終わりを止める</div></td>
+<td>○</td>
+<td>—</td>
+</tr>
+<tr>
 <td><code class="nw">post_edit</code></td>
-<td><code class="nw">PostToolUse</code></td>
+<td><div class="cw"><code class="nw">PostToolUse</code></div></td>
 <td><div class="cw xl">書いた YAML・Gherkin が読めるかを確かめて知らせる</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">mask_mcp</code></td>
-<td><code class="nw">PostToolUse</code></td>
+<td><div class="cw"><code class="nw">PostToolUse</code></div></td>
 <td><div class="cw xl">MCP で読んだ文の個人の情報を、AI に渡す前に伏せる</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">stop_check</code></td>
-<td><code class="nw">Stop</code></td>
+<td><div class="cw"><code class="nw">Stop</code></div></td>
 <td><div class="cw xl"><strong>終わらせない</strong>: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">reviewer_stop</code></td>
-<td><code class="nw">SubagentStop</code></td>
+<td><div class="cw"><code class="nw">SubagentStop</code></div></td>
 <td><div class="cw xl"><strong>終わらせない</strong>: レビュアーの出力が、決めた JSON の形でない</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">task_completed</code></td>
-<td><code class="nw">TaskCompleted</code></td>
+<td><div class="cw"><code class="nw">TaskCompleted</code></div></td>
 <td><div class="cw xl"><strong>完了にしない</strong>: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">session_end</code></td>
-<td><code class="nw">SessionEnd</code></td>
+<td><div class="cw"><code class="nw">SessionEnd</code></div></td>
 <td><div class="cw xl">実行の記録を手元に残す（Git には入れない）</div></td>
 <td>○</td>
 <td>○</td>
@@ -1036,7 +1043,38 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>書いてよい場所は <code class="nw">.claude/hooks/policy.json</code> が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（<a href="./stack-definition.html">作り方の定義</a>）。守りはコマンドの文字列を見るので、見分けられない形が残る。最後の守りは main の枝の保護である（<a href="./guide-lead.html#s-守りの限界">守りの限界</a>）。</p>
+<p>書いてよい場所は <code class="nw">.claude/hooks/policy.json</code> が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（<a href="./stack-definition.html">作り方の定義</a>）。<code class="nw">guard_bash</code> はコマンドの文字列を見るので、見分けられない形が残る。<code class="nw">after_bash</code> は、書き方に関わらず、変わった結果を見て止める。最後の守りは main の枝の保護である（<a href="./guide-lead.html#s-守りの限界">守りの限界</a>）。</p>
+<h3 id="s-守る物が変わったまま-と止められたとき">「守る物が変わったまま」と止められたとき</h3>
+<p><code class="nw">after_bash</code> は、確定したテスト・確定の一覧・<code class="nw">.claude/</code> の守りと担当と Skill・<code class="nw">tools/</code>・<code class="nw">.github/</code>・作り方の定義・部品の入口（<code class="nw">script/gn/</code>）を見る。勝手には戻さない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>場面</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">担当・実装のループ・案件リードが止まった</div></td>
+<td><div class="cw">止めた文に出る <code>uv run python tools/after_guard.py restore</code> を担当が打つ。変えた中身は <code>.claude/state/tmp/after-guard/</code> に残る</div></td>
+</tr>
+<tr>
+<td><div class="cw">人が頼んで変えた（会話に「守る物が変わった」と出た）</div></td>
+<td><div class="cw">人が、会話の外の端末で <code>uv run python tools/after_guard.py accept</code> を打つ。それまで、担当の命令は止まる</div></td>
+</tr>
+<tr>
+<td><div class="cw">何が違うかを見たい</div></td>
+<td><div class="cw"><code>uv run python tools/after_guard.py check</code>。違いが無ければ終了コード 0</div></td>
+</tr>
+<tr>
+<td><div class="cw">会話の始めに「登録されていない」と出た</div></td>
+<td><div class="cw">案件が <code class="nw">.claude/settings.json</code> を変えていて、同期が前の物を残した。<code class="nw">.harness/conflicts/</code> の同じファイルから、<code class="nw">after_bash</code> の行を写す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>確定の道具（<code class="nw">tools/test_lock.py</code>）・汎用版の同期・<code class="nw">stack.py compile</code>・Git の取り込みと枝の切り替え・<code class="nw">git stash</code> による変化は、正しい変更として通る。</p>
 <h2 id="s-AI-の利用量と費用-usage-report">AI の利用量と費用（<code class="cc nw">/usage-report</code>）</h2>
 <p class="scene">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
 <p class="step"><span class="no">1</span><strong>チームを回した PC で、案件のリポジトリを開く</strong></p>

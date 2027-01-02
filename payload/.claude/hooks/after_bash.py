@@ -92,7 +92,7 @@ def main() -> int:
     print(json.dumps(out))
     if event == "TaskCompleted" and out.get("reason"):            # この時だけは、終了コード 2 と標準エラーで止める（公式の決まり）
         print(out["reason"], file=sys.stderr)
-        return 2
+        sys.exit(2)
     return 0
 
 

@@ -356,6 +356,7 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `guard_write` | `PreToolUse` | **止める**: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え | ○ | ○ |
 | `guard_bash` | `PreToolUse` | **止める**: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除。人がいない間は、走らせてよい物の表に無いコマンドも | ○ | ○ |
 | `guard_mcp` | `PreToolUse` | **止める**: 人がいない間に、外のサービスへ送る MCP の道具 | ○ | — |
+| `after_bash` | `PreToolUse`・`PostToolUse`・`PostToolUseFailure`・`Stop`・`SubagentStop`・`TaskCompleted`・`ConfigChange` | **止める**: 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わったままになっている。戻るまで、次の命令・書き込み・終わりを止める | ○ | — |
 | `post_edit` | `PostToolUse` | 書いた YAML・Gherkin が読めるかを確かめて知らせる | ○ | — |
 | `mask_mcp` | `PostToolUse` | MCP で読んだ文の個人の情報を、AI に渡す前に伏せる | ○ | ○ |
 | `stop_check` | `Stop` | **終わらせない**: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま | ○ | — |
@@ -363,7 +364,20 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `task_completed` | `TaskCompleted` | **完了にしない**: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている | ○ | — |
 | `session_end` | `SessionEnd` | 実行の記録を手元に残す（Git には入れない） | ○ | ○ |
 
-書いてよい場所は `.claude/hooks/policy.json` が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（[作り方の定義](./stack-definition.md)）。守りはコマンドの文字列を見るので、見分けられない形が残る。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
+書いてよい場所は `.claude/hooks/policy.json` が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（[作り方の定義](./stack-definition.md)）。`guard_bash` はコマンドの文字列を見るので、見分けられない形が残る。`after_bash` は、書き方に関わらず、変わった結果を見て止める。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
+
+### 「守る物が変わったまま」と止められたとき
+
+`after_bash` は、確定したテスト・確定の一覧・`.claude/` の守りと担当と Skill・`tools/`・`.github/`・作り方の定義・部品の入口（`script/gn/`）を見る。勝手には戻さない。
+
+| 場面 | すること |
+|---|---|
+| 担当・実装のループ・案件リードが止まった | 止めた文に出る `uv run python tools/after_guard.py restore` を担当が打つ。変えた中身は `.claude/state/tmp/after-guard/` に残る |
+| 人が頼んで変えた（会話に「守る物が変わった」と出た） | 人が、会話の外の端末で `uv run python tools/after_guard.py accept` を打つ。それまで、担当の命令は止まる |
+| 何が違うかを見たい | `uv run python tools/after_guard.py check`。違いが無ければ終了コード 0 |
+| 会話の始めに「登録されていない」と出た | 案件が `.claude/settings.json` を変えていて、同期が前の物を残した。`.harness/conflicts/` の同じファイルから、`after_bash` の行を写す |
+
+確定の道具（`tools/test_lock.py`）・汎用版の同期・`stack.py compile`・Git の取り込みと枝の切り替え・`git stash` による変化は、正しい変更として通る。
 
 ## AI の利用量と費用（`/usage-report`）
 

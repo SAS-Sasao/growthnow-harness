@@ -632,7 +632,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h2 id="s-守りの限界">守りの限界</h2>
-<p>守りは、コマンドの文字列を見る。見分けられない形が残る。担当が <code class="nw">tests/</code> に書いた物は、案件リードが動かすことがある。</p>
+<p>守りは 2 段ある。1 段目は、打つ前にコマンドの文字列を見る。見分けられない形が残る。2 段目は、打った後に、確定したテスト・確定の一覧・守りの設定の中身が変わっていないかを見る。変わっていれば、戻るまで次の命令を止める（<a href="./guide-ops.html#s-守る物が変わったまま-と止められたとき">止められたとき</a>）。</p>
+<p>2 段目でも見ない物がある。守る物の外に書いた物、<code class="nw">.venv</code> の中身、利用者の設定（<code class="nw">~/.claude</code>）、2 段目の控えと控えの印をそろえて作り替える動きである。担当が <code class="nw">tests/</code> に書いた物は、案件リードが動かすことがある。</p>
 <p>最後の守りは、GitHub の <code class="nw">main</code> の枝の保護である。次のように設定する。</p>
 <div class="tbl stack">
 <table class="n1">

@@ -625,7 +625,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">poc</code> では、Node.js 22 以上と npx を見る。Vercel CLI は決まった版（69.5.1）を使う。トークンは環境変数 <code class="nw">VERCEL_TOKEN</code> で渡す</li>
 <li><code class="nw">aws</code> では、AWS CLI v2 を見る</li>
 </ul>
-<p>出した後の疎通は、手元でも確かめられる。応答の番号（既定 200）と、本文の手がかりの両方を見る。手がかりは、出したコミット（凍結の版は、前の版の本文にも同じ値で出るので数えない）。本文のコミットが違えば「落ちた」になる。本文にコミットが出ないとき、異常でも 200 を返す作りのときは、正しく動いているときだけ出る語を、環境の記録の <code class="nw">health_text</code> に書く。別の URL へ転送されたら不合格になる。「確かめていない」は合格ではない。</p>
+<p>出した後の疎通は、手元でも確かめられる。応答の番号（既定 200）と、本文の手がかりの両方を見る。手がかりは、出したコミット（凍結の版は、前の版の本文にも同じ値で出るので数えない）。本文のコミットが違えば「落ちた」になる。本文にコミットが出ないとき、異常でも 200 を返す作りのときは、正しく動いているときだけ出る語を、環境の記録の <code class="nw">health_text</code> に書く。語だけが合ったときは「通った（版は未確認）」で、終了コードは 3 になる。前の版が動いたままかは見ていない。<code class="nw">aws</code> では、語だけでは合格にしない。別の URL へ転送されたら不合格になる。「確かめていない」は合格ではない。</p>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
 <pre><code><span class="ln cmd" data-text="uv run python tools/deploy_gate.py smoke --target poc --md">uv run python tools/deploy_gate.py smoke --target poc --md</span></code></pre>

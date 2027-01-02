@@ -43,6 +43,7 @@ components:
       test:     ["apps/api/contract/**/*_test.go"]
       internal: ["apps/api/detail/**/*_test.go"]
       depends:  ["apps/api/go.{mod,sum}"]
+      other:    [{glob: "apps/api/ddl/**", reason: MySQL の表の作成の文}]
     entry:
       setup: script/gn/api/setup
       build: script/gn/api/build
@@ -58,7 +59,7 @@ components:
     absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}
   - id: web
     bundle: react-web
-own_ddl: {glob: "db/mysql/**", reason: MySQL の表の作成の文は案件が持つ}
+own_ddl: {glob: "apps/api/ddl/**", reason: MySQL の表の作成の文は案件が持つ}
 ```
 
 この例では、次のように分かれる。
@@ -69,6 +70,7 @@ own_ddl: {glob: "db/mysql/**", reason: MySQL の表の作成の文は案件が�
 | 仕様の番号（UT）のある試験 | `apps/api/contract/credit_test.go` | `test` |
 | 細部の試験 | `apps/api/detail/round_test.go` | `internal` |
 | 依存の定義 | `apps/api/go.mod` | `depends` |
+| 表の作成の文 | `apps/api/ddl/tables.sql` | `other` |
 | 画面の実装 | `src/web/order/Entry.tsx` | `source` |
 
 書いたら、担当が 2 つを打つ。
@@ -78,7 +80,7 @@ uv run python tools/stacks/stack.py compile
 uv run python tools/stacks/stack.py check
 ```
 
-`compile` は、守りが読む `build-definition.json` を隣に作る。両方を残す。`check` の誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけになればよい。
+`compile` は、守りが読む `build-definition.json` を隣に作る。両方を残す。表の作成の文は、部品の中に置いて `other` と書く。`db/` の下に置くと、担当が書けない。`check` の誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけになればよい。
 
 ## 3. 入口を書く
 

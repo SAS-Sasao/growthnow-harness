@@ -190,7 +190,7 @@ def _cover(b: Book, root: pathlib.Path, sheets: list[tuple[str, str]]) -> None:
 
 def figure(s, root: pathlib.Path) -> bytes | None:
     """置き場所と読み込みの向きの図（PNG）。字は PyMuPDF が持つ日本語の字体で描くので、どの環境で作っても同じになる。"""
-    import fitz
+    import pymupdf as fitz
     web = all(k in s.screens for k in ("internal", "external", "shared")) and "TypeScript" in s.techs
     server = any(r.id == "CS-101" for r in s.rules)
     if not web and not server:

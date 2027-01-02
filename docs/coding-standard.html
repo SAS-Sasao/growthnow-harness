@@ -381,6 +381,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>中身を変えたファイルは、変えた行だけでなくファイルの全体を見る。前からある違反が多いファイルを直すときは、先に整形と違反の直しを別の commit にすると、変更の中身が読みやすい。</p>
+<p>検査の見誤り（名前に「password」が入るだけの定数を秘密の値と読むなど）は、その行に <code class="nw"># noqa: S105  理由</code> の形で番号と理由を書いて外す。画面は <code class="nw">// biome-ignore lint/…: 理由</code> と書く。</p>
 <p><code class="nw">format</code> は実装のファイルだけに当たる。試験・道具が作る物・確定の一覧にあるファイルは、名指ししても触らない。</p>
 <h2 id="s-使う道具">使う道具</h2>
 <p>Ruff（Python の書式と書き方）・Biome（画面の書式と書き方）・import-linter（層の向き）を、版を固定して検査のときに取ってくる。案件の依存には足さない。案件が自分の <code class="nw">biome.json</code> や <code class="nw">[tool.ruff]</code> を持っていても、この検査は規約の設定だけで見る。層の向きは、設計のモジュール構成（<code class="nw">modules.yaml</code>）から検査のたびに作る。</p>

@@ -225,22 +225,16 @@ def test_入口に渡す物は_結果の空のフォルダの絶対パスと番�
     assert pathlib.Path(lines[3].split()[0]).is_absolute() and not pathlib.Path(lines[3].split()[0]).exists()
 
 
-FAKE = """import os, sys
-def log(x): open(os.environ['LOG'], 'a').write(x + chr(10))
-class Failed(Exception): pass
-class CannotRun(Exception): pass
-class Environment:
-    def __init__(self, root, names=None, past=False): self.at, self.values = f"{root} {' '.join(names)}{' 前の版も' * past}", {}
-    def reset(self):
-        log(f"戻す {self.at}")
-        print("道具の出力", flush=True)
-        if os.environ.get("TOOL_CODE"): raise CannotRun("DB が動いていない")
-        self.values = {"DB_URL": "db-1"}
-if __name__ == "__main__":
-    log("道具 " + " ".join(sys.argv[1:]))
-    print("DB が動いていない")
-    if sys.argv[1] == "prepare" and os.environ.get("GITHUB_ENV"): open(os.environ["GITHUB_ENV"], "a").write("DB_URL=db-1")
-    sys.exit(int(os.environ.get("TOOL_CODE", 0)))
+FAKE = """import json, os, pathlib, sys
+a = sys.argv[1:]
+open(os.environ['LOG'], 'a').write("道具 " + " ".join(a) + chr(10))
+print("DB が動いていない")
+if code := int(os.environ.get("TOOL_CODE", 0)): sys.exit(code)
+if a[0] == "prepare" and os.environ.get("GITHUB_ENV"): open(os.environ["GITHUB_ENV"], "a").write("DB_URL=db-1")
+if "--values" in a:
+    out = pathlib.Path(a[a.index("--values") + 1])
+    assert not out.exists()                                        # 既にあるファイルには書かない約束
+    out.write_text(json.dumps({"DB_URL": "db-1"}))
 """
 
 
@@ -254,12 +248,22 @@ def with_database(tmp_path, monkeypatch):
     put(root, {"script/gn/api/test": "#!/bin/sh\necho \"試験 $DB_URL\" >> '" + str(root / "made/log") + "'\n" + "exec " + sys.executable + " script/gn/api/real.py \"$@\"\n", "script/gn/api/real.py": entries("api")["script/gn/api/test"]})
     tool = tmp_path / "environment.py"
     tool.write_text(FAKE, encoding="utf-8")
-    monkeypatch.setattr(results, "TOOL", tool)
+    whole = results.launch.run
+
+    def run(root, data, entry, args=(), **more):
+        """名前で呼ぶ道具（@environment）だけを身代わりに替える。入口は本物の launch が起こす。"""
+        if not entry.startswith("@"):
+            return whole(root, data, entry, args, **more)
+        assert entry == "@environment"
+        p = subprocess.run([sys.executable, str(tool), *map(str, args)], capture_output=True, text=True, env={**os.environ, **(more.get("values") or {})})
+        return results.launch.Done(p.returncode, p.stdout, "", "")
+
+    monkeypatch.setattr(results.launch, "run", run)
     log = root / "made/log"
     monkeypatch.setenv("LOG", str(log))
 
     def lines():
-        out = log.read_text(encoding="utf-8").splitlines()
+        out = [re.sub(r" --values \S+", " --values 値", x) for x in log.read_text(encoding="utf-8").splitlines()]
         log.write_text("", encoding="utf-8")
         return out
 
@@ -273,11 +277,12 @@ def test_DB_のある部品は_そろえる道具で戻し_接続の値を試験
     monkeypatch.setenv("DB_URL", "開発用")
     lock(root, "f1")
     assert results.check(root, guards.load(root), "api")[0] == []
-    assert lines() == [f"戻す {root} api", "試験 db-1"] and capfd.readouterr().out == ""
+    back = f"道具 reset --root {root} --component api --values 値"
+    assert lines() == [back, "試験 db-1"] and capfd.readouterr().out == ""
     assert parts.main(["--root", str(root), "prepare", "api"]) == 0 and lines() == [f"道具 prepare --root {root} --component api"]
     monkeypatch.setenv("TOOL_CODE", "2")
     (found,) = results.check(root, guards.load(root), "api")[0]
-    assert found.code == "R0" and "DB が動いていない" in found.message and lines() == [f"戻す {root} api"]
+    assert found.code == "R0" and "DB が動いていない" in found.message and lines() == [back]
     assert parts.main(["--root", str(root), "prepare", "api"]) == 1
 
 
@@ -306,9 +311,9 @@ def test_赤の見直しは_取り出した写しの側で_DB_を起こして片
         assert {r["kind"] for r in red.at_commit(root, sha, "api", {1, 2})} == {"未実装"}
     got = lines()
     assert not (tmp_path / "later").exists()                       # 片付けた DB のつなぐ先を、後の段に渡さない
-    (there,) = {re.search(r"(?:戻す|--root) (\S+)", x)[1] for x in got if "試験" not in x}
+    (there,) = {re.search(r"--root (\S+)", x)[1] for x in got if "試験" not in x}
     assert there != str(root) and not pathlib.Path(there).exists()
-    assert [x.replace(there, "写し") for x in got] == ["道具 prepare --root 写し --component api --past", *([] if fail else ["戻す 写し api 前の版も", "試験 db-1"]), "道具 down --root 写し --component api --past"]
+    assert [x.replace(there, "写し") for x in got] == ["道具 prepare --root 写し --component api --past", *([] if fail else ["道具 reset --root 写し --component api --past --values 値", "試験 db-1"]), "道具 down --root 写し --component api --past"]
 
 
 def test_赤の見直しは_試験の前に組み立てる(tmp_path):

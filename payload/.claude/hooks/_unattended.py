@@ -34,7 +34,8 @@ RUN_ENV = re.compile(r"NODE_(?!ENV$)\w+|(npm|NPM)_\w+|BASH_ENV|BASH_FUNC_.*|SHEL
                      r"|GIT_(?!(AUTHOR|COMMITTER)_|CEILING_DIRECTORIES$|TERMINAL_PROMPT$|OPTIONAL_LOCKS$)\w+|\w*(PAGER|EDITOR|BROWSER|ASKPASS)"
                      r"|VISUAL|HOME|XDG_\w+|ZDOTDIR|ENV|CDPATH|LESS(OPEN|CLOSE)|COMPOSE_(?!PROJECT_NAME$|PROFILES$)\w+|DOCKER_(?!BUILDKIT$)\w+")
 SAFE_VALUES = ("", "cat", "true", ":")
-ASSIGNED = re.compile(RUN_ENV.pattern + "|PATH")        # 代入のほかの形（for・read・printf -v など）で入れると、止める名前
+MARK = re.compile(r"GROWTHNOW_\w+")                      # 人がいない間の目印。外す・書き換える形は、値によらず止める
+ASSIGNED = re.compile(RUN_ENV.pattern + "|PATH|" + MARK.pattern)        # 代入のほかの形（for・read・printf -v など）で入れると、止める名前
 # 名前[式] の式を数として読む（その中の $( ) が走る）組み込みのコマンド
 COUNTS = ("let", "test", "[", "[[", "printf", "read", "unset", "wait", "mapfile", "readarray", "getopts")
 DECLARES = ("export", "declare", "typeset", "readonly", "local")
@@ -600,11 +601,18 @@ ONE_WORD = (awk_reason, sed_reason)                              # 式は、値�
 
 
 # ---------------------------------------------------------------- 本体
+def unmarks(name: str) -> bool:
+    """その名前を外すと、人がいない間の目印が外れるか（後から決まる名前と、全部を外す * も）。"""
+    return name == "*" or bool(MARK.match(name) or re.search(r"[$`]", name))
+
+
 def env_reason(env: list[str]) -> str | None:
     for e in env:
         name, _, value = e.partition("=")
         if name == "@apart":
             return f"{value} は、人がいない間は使わない（処理の一覧や根を分けると、ほかの守りから見えなくなる）"
+        if MARK.fullmatch(name.rstrip("+")) or name == "@unset" and unmarks(value):
+            return "人がいない間の目印（GROWTHNOW_ の環境変数）を、外したり書き換えたりしない"
         if RUN_ENV.fullmatch(name.rstrip("+")) and value not in SAFE_VALUES:
             return f"{name} を付けて走らせない（後ろで走る物や読む設定が変わる）"
     return None
@@ -624,9 +632,10 @@ def later_reason(words: list[str]) -> str | None:
     return None
 
 
-# 部品の入口を中で走らせる道具 → 入口を走らせない副命令。ほかの副命令は、入口を直に打つのと同じ承認の照らしを通す（知らない副命令も）。
-# 入口を走らせる道具を足したら、ここに足す（tests/tools/test_entry_tools.py が、載っていない道具を見つけて赤になる）
+# 早めの止め: 部品の入口を中で走らせる道具 → 入口を走らせない副命令。打つ前に、直し方の分かる知らせを出すためにある。
+# 止める壁は tools/stacks/launch.py（起こす直前に同じ照らしをする）なので、道具を足しても、ここに足さなくてよい
 ENTRY_TOOLS = {"tools/stacks/environment.py": ("check", "down")}
+LAUNCH = "tools/stacks/launch.py"
 
 
 def approved(root: pathlib.Path, head: str, runs) -> str | None:
@@ -651,12 +660,16 @@ def entry_reason(head: str, where: pathlib.Path, root: pathlib.Path) -> str | No
 
 def tool_reason(words: list[str], at: At) -> str | None:
     """入口を走らせる道具（ENTRY_TOOLS）で、承認の前の入口を走らせる形なら、その理由。道具のファイルがあるかは見ず、書いた名前だけで決める。"""
-    names = {pathlib.PurePosixPath(t).stem: t for t in ENTRY_TOOLS}
+    names = {pathlib.PurePosixPath(t).stem: t for t in (*ENTRY_TOOLS, LAUNCH)}
     runner = re.fullmatch(r"python[\d.]*", words[0].rpartition("/")[2])
     i = next((i for i, w in enumerate(words) if (i == 0 or runner) and (w.endswith(".py") or i and words[i - 1] == "-m")), None)
     tool = None if i is None else names.get(re.split(r"[/.]", words[i].removesuffix(".py"))[-1])
     if tool is None:
         return None
+    if tool == LAUNCH:
+        return f"{tool} は道具が中で使う物なので、直に打たない"
+    if any(len(a) > 2 and "--past".startswith(a) for a in words[i + 1:]):
+        return f"{tool} の --past は、赤の見直しの道具が中で付ける指定なので、直に打たない"
     args, given, roots = words[i + 1:], [], []
     while args:
         a = args.pop(0)
@@ -695,6 +708,8 @@ def head_reason(env: list[str], words: list[str], at: At) -> str | None:
     python = re.fullmatch(r"python[\d.]*", name)
     if any(e.startswith("@args=") for e in env) and (name in RUNNERS or name in CHECKS or name == "find" or python):
         return f"{name} に渡す物が後から決まる形（xargs など）は読めない。対象を書いて打つ"
+    if name == "unset" and any(map(unmarks, args)):
+        return "人がいない間の目印（GROWTHNOW_ の環境変数）を、外したり書き換えたりしない"
     if name in KNOWN or name in RUNNERS and name != "uv" or python:      # python・pytest が走らせる物は run_targets が見る
         return None
     if "/" not in head and (name in at.functions and shutil.which(name) is None or len(args) == 1 and args[0] in VERSION_ONLY):
@@ -717,7 +732,7 @@ def unknown_reason(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | Non
 
 def value_reason(plain: str, values: dict, other: set) -> str | None:
     """変数の入れ方・使い方で、PATH・読む設定・走る物が変わる形。"""
-    if name := next((n for n in sorted(other) if ASSIGNED.fullmatch(n)), None):
+    if name := next((n for n in sorted({*other, *filter(MARK.fullmatch, values)}) if ASSIGNED.fullmatch(n)), None):
         return f"{name} を差し替えない（後ろで走る物や読む設定が変わる）"
     told = [w for part in segments(plain) if (words := unwrap(part)[1]) and words[0] in COUNTS + DECLARES for w in words[1:]]
     if re.search(r"\$\{[^}]*@P\}", plain) or any(re.search(r"\w\[.*(\ue000\(|`)", v, re.S) for vs in (told, *values.values()) for v in vs or ()):

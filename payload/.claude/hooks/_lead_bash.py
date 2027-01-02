@@ -84,7 +84,7 @@ FIND_PRINTS = ("-fprint", "-fprint0", "-fprintf", "-fls")     # 次の語のフ�
 SCRIPT_WRITES = ("--log-in", "--log-out", "--log-io", "--log-timing")          # script の、ファイルに書く長い指定
 SCRIPT_TAKES = ("--command", "--echo", "--logging-format", "--output-limit")   # 値を取るだけの指定
 KEYWORDS = ("then", "do", "else", "elif", "if", "while", "until", "coproc", "{", "!")   # 後ろにコマンドが来る語
-# 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）。印は環境の指定の並びに混ぜて返す
+# 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）・外す環境変数（@unset=）。印は環境の指定の並びに混ぜて返す
 PREFIX_CHDIR = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir")}
 APART = ("unshare", "chroot")                          # 別の名前空間・別の根を作る前置き（@apart=）。nsenter・bwrap・systemd-run などは、表に無い名前として止まる
 PREFIX_OUTPUT = {"time": ("-o", "--output"), "strace": ("-o", "--output"), "ltrace": ("-o", "--output")}
@@ -241,6 +241,8 @@ def strip_prefix(name: str, w: list[str], marks: list[str]) -> list[str]:
         if a == "--":
             break
         key = value = None
+        if name == "env" and (a == "-" or len(a) > 3 and "--ignore-environment".startswith(a)) or re.match({"env": r"-[^-auCS]*i", "exec": r"-[^-a]*c"}.get(name, r"(?!)"), a):
+            marks.append("@unset=*")                            # 環境変数を全部外す
         if a.startswith("--"):
             key, eq, value = a.partition("=")
             full = key if key in long else None if key in FLAGS else next((o for o in long if o.startswith(key)), None)
@@ -260,6 +262,8 @@ def strip_prefix(name: str, w: list[str], marks: list[str]) -> list[str]:
             marks.append("@cd=" + value)
         elif key in PREFIX_OUTPUT.get(name, ()):
             marks.append("@out=" + value)
+        elif name == "env" and key in ("-u", "--unset"):
+            marks.append("@unset=" + value)
         elif name == "env" and key in ("-S", "--split-string"):
             w[:0] = split_words(value)
     return w[positionals:]

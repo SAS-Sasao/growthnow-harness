@@ -8,9 +8,16 @@ services:
       POSTGRES_DB: growthnow
       TZ: Asia/Tokyo
       PGTZ: Asia/Tokyo
-    ports: ["5432:5432"]
+    ports: ["5432"]      # DB の中の番号。外の番号は、起こす道具が空いている物から取る
     healthcheck:
       test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U app -d growthnow]
       interval: 3s
       timeout: 3s
       retries: 30
+# 接続の値。穴（${db.host} など）には、tools/stacks/environment.py が今動いている DB の住所と番号を入れ、入口と後の段に環境変数で渡す
+x-env:
+  PGHOST: ${db.host}
+  PGPORT: ${db.port}
+  PGUSER: app
+  PGPASSWORD: ci-only-password
+  PGDATABASE: growthnow

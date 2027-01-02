@@ -38,6 +38,9 @@ def fig_design_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, de
     layer = RM.screen_layers(scs, edges)
     blocks = RM.flow_pages(ids, {i: RM.stype(by[i]) for i in ids}, edges, layer, max_rows=10 ** 6)
     GX, GY = 64.0, 26.0
+    subs = {i: "［" + (DG.SCREEN_TYPE_MARK.get(RM.stype(by[i]), RM.stype(by[i])) or "種類 未定") + "］" for i in ids}
+    # 長い名前の箱が下の箱に重ならない高さ
+    bh = max([BH + 8, *(DG.box_need(by[i]["name"] or i, BW, size=11, sub=subs[i]) for i in ids)])
     f = DG.Fig("dsflow", doc_id)
     f.text(0, 4, f"画面遷移図（画面 {len(scs)}・遷移 {len(edges)}）", size=14, weight=700)
     y, W, n_back = 28.0, 640.0, 0
@@ -50,7 +53,7 @@ def fig_design_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, de
             head = "・".join(DG.norm(x.get("name")) for x in menus) or "その他の画面"
             f.text(0, y + 12, f"{k + 1}. {head}から", size=12, weight=700)
             y += 18
-        box, routes = RM.flow_routes(grid, es, bw=BW, bh=BH + 8, gx=GX, gy=GY, x0=0, y0=y)
+        box, routes = RM.flow_routes(grid, es, bw=BW, bh=bh, gx=GX, gy=GY, x0=0, y0=y)
         for r in routes:
             if r["back"] or not r["pts"]:
                 n_back += r["back"]
@@ -58,13 +61,13 @@ def fig_design_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, de
             f.arrow(r["pts"], color=DG.AC, sw=1.2)
         for i, (x, yy) in box.items():
             ty = RM.stype(by[i])
-            f.box(x, yy, BW, BH + 8, by[i]["name"] or i, sub="［" + (DG.SCREEN_TYPE_MARK.get(ty, ty) or "種類 未定") + "］", size=11,
+            f.box(x, yy, BW, bh, by[i]["name"] or i, sub=subs[i], size=11,
                   fill=DG.SYSF if ty in RM.HUB_TYPES else DG.BG2, stroke=DG.AC, href=f"#id-{i}", ref=i,
                   sw=1.6 if ty in RM.HUB_TYPES else 1.3)
         ncol = max(c for c, _ in grid.values()) + 1
         nrow = max(r_ for _, r_ in grid.values()) + 1
         W = max(W, ncol * (BW + GX) - GX)
-        y += GY + nrow * (BH + 8 + GY) + 10
+        y += GY + nrow * (bh + GY) + 10
     H = y + 4
     H += f.legend(0, H, [("box", "画面"), ("sys", "ログイン・メニュー"), ("line", "遷移（画面一覧の次の画面）")], width=W)
     notes = ["列は左から遷移の順（ログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 など）。［ ］は画面の種類"]

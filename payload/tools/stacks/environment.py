@@ -85,6 +85,22 @@ def _inner(row) -> str | None:
     return m[1] if m else None
 
 
+def _lent(value, at: str) -> list[str]:
+    """手元の環境変数を読む所。$$ は入れ物の中で読む変数なので、数えない。"""
+    if isinstance(value, dict):
+        return [x for k, v in value.items() for x in _lent(v, f"{at}.{k}")]
+    if isinstance(value, list):
+        return [x for v in value for x in _lent(v, at)]
+    return [at] if isinstance(value, str) and "$" in value.replace("$$", "") else []
+
+
+def _unset(have) -> list[str]:
+    """値の無い環境変数。compose は、手元の同じ名前の値を入れる。"""
+    if isinstance(have, dict):
+        return [str(k) for k, v in have.items() if v is None]
+    return [str(x) for x in have if "=" not in str(x)] if isinstance(have, list) else []
+
+
 def _borrowed(row) -> bool:
     """手元のフォルダを、書ける形で付けているか。"""
     if isinstance(row, dict):
@@ -158,6 +174,8 @@ def check_services(data, name: str) -> list[str]:
         health = s.get("healthcheck")
         if not isinstance(health, dict) or health.get("test") in (None, "", [], ["NONE"]) or health.get("disable"):
             bad(f"{at}.healthcheck", "起きたことの確かめ方を書く（無いと、起きる前に試験が始まる）")
+        for where in dict.fromkeys([*_lent({k: v for k, v in s.items() if k not in ("image", "volumes")}, at), *(f"{at}.environment.{k}" for k in _unset(s.get("environment")))]):
+            bad(where, "手元の環境変数を読む形（$ の付く名前・値の無い環境変数）は書けない。手元と CI で違う DB になる。入れ物の中で読む変数は $$ と書く")
         for field in ("ports", "volumes"):
             if not isinstance(s.get(field) or [], list):
                 bad(f"{at}.{field}", "並びで書く")

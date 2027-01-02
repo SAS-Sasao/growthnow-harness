@@ -10,6 +10,8 @@ collect は `docs/00-project/usage/{開始の日時}-{セッションのハッ�
 
 - リード（メインの会話）は「呼び出し」が無いので、1 時間 × 作業の分け方 × モデル ごとに 1 行にする
 - 対話の記録を取り込むときは、そのセッションの行を丸ごと作り直す（同じ呼び出しは 2 度足さない）
+- 対話の記録からは、会話の読み直し・始まりの前置きの量・知らせで起きた回数・保持時間（5 分と 1 時間）の比べの数も足す
+  （行に v = 2 が付く）。どれも量と回数だけで、時刻の間隔・記録の種類の印から数える。文は読まない
 - stream-json は応答ごとの出力トークンが途中の値しか無い。最後の result の合計との差を、書いた量（文字数）の
   割合で割り当て、行に est を付ける。同じセッションの対話の記録があれば、対話の記録を使う
 """
@@ -35,6 +37,9 @@ PAGE = "templates/usage/page.html"
 SUMMARIES = "templates/usage/agents.yaml"
 KEYS = ("in", "out", "read", "w5", "w1")
 BIG_CONTEXT = 200_000
+REREAD_MIN = 10_000                  # これより小さい会話の読み直しは数えない（始めの共通の部分の出入りで揺れる）
+TTL_SHORT, TTL_LONG = 300, 3600      # キャッシュの保持時間（秒）
+NOTICE_KINDS = {"task-notification": "task", "coordinator": "lead", "peer": "peer"}   # 記録の origin.kind → 知らせの種類
 BUILTIN_AGENTS = {"general-purpose", "Explore", "Plan", "claude"}
 OTHER_AGENT = "その他の担当"
 NOT_TEAM_SKILLS = {"pj", "status", "usage-report"}  # 入口・表示・集計の Skill は回の区切りにしない
@@ -197,6 +202,7 @@ def responses(rows: list[dict]) -> list[dict]:
                                 "compact": False}
         if t["out"] >= r["tok"]["out"]:
             r["tok"] = t
+        r["stop"] = m.get("stop_reason") or r.get("stop")
         r["end"] = max(r["end"], stamp(j.get("timestamp")))
         for n, c in enumerate(m.get("content") or []):
             if not isinstance(c, dict):
@@ -254,6 +260,73 @@ def team_marks(rows: list[dict], teams: dict) -> list[tuple[float, str]]:
     return marks
 
 
+# ---------------------------------------------------------------- 読み直し・始まり・知らせ・保持時間（数と記録の印だけを見る）
+def _notice_kind(j: dict) -> str | None:
+    """知らせの記録の種類。道具の結果と、人の入力は知らせでない。"""
+    content = (j.get("message") or {}).get("content")
+    if isinstance(content, list) and any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
+        return None
+    origin = j.get("origin")
+    kind = NOTICE_KINDS.get(origin.get("kind")) if isinstance(origin, dict) else None
+    if kind:
+        return kind
+    return "peer" if isinstance(content, str) and content.startswith("<teammate-message") else None
+
+
+def _mark_wakes(msgs: list[dict], rows: list[dict]) -> None:
+    """回を終えて待っていた会話が知らせで次の回を始めた所を、その回の最初の応答に付ける。
+    直前の応答が道具を呼んで止まっている間に届いた知らせは、回の途中なので数えない。"""
+    by_id = {r["id"]: r for r in msgs}
+    stop, seen, pending = None, set(), None
+    for j in rows:
+        kind = None
+        if j.get("type") == "assistant":
+            m = j.get("message") or {}
+            r = by_id.get(m.get("id"))
+            if r is None:
+                continue
+            if pending and m["id"] not in seen:
+                r.setdefault("wake", {})[pending] = 1
+                pending = None
+            seen.add(m["id"])
+            stop = m.get("stop_reason") or stop
+        elif j.get("type") == "user":
+            kind = _notice_kind(j)
+        elif j.get("type") == "system" and j.get("subtype") == "scheduled_task_fire":
+            kind = "timer"
+        if kind and seen and stop != "tool_use" and not pending:
+            pending = kind
+
+
+def _mark_idle(msgs: list[dict], rows: list[dict]) -> None:
+    """1 つの会話の応答の並びに、始まりの前置きの量・読み直し・保持時間の比べの数を付ける。
+
+    読み直し = 前の応答まで持っていた文脈の半分以上がキャッシュから読めず、文脈は半分より小さくなっていない応答。
+    圧縮をはさんだ所は、作り直しが圧縮の分なので数えない。
+    g は、間が 5 分超〜1 時間で「5 分の保持なら書き直し、1 時間の保持なら読み」になる量（gw はそのうち実際に書き直した量）。"""
+    real = [r for r in msgs if not r["compact"]]
+    if not real:
+        return
+    real[0]["start"] = context_of(real[0])
+    cuts = [stamp(j.get("timestamp")) for j in rows if j.get("subtype") == "compact_boundary"]
+    cuts += [r["ts"] for r in msgs if r["compact"]]
+    long_kept = sum(r["tok"]["w1"] for r in real) > sum(r["tok"]["w5"] for r in real)   # この会話が 1 時間の保持で書いたか
+    for prev, r in zip(real, real[1:]):
+        if any(prev["end"] < c <= r["ts"] for c in cuts):
+            continue
+        gap, had, tok = r["ts"] - prev["end"], context_of(prev), r["tok"]
+        missed = had - tok["read"]
+        again = 0
+        if had >= REREAD_MIN and missed * 2 >= had and context_of(r) * 2 >= had:
+            again = min(missed, tok["in"] + tok["w5"] + tok["w1"])
+            r["re"] = {"5m" if gap <= TTL_SHORT else "1h" if gap <= TTL_LONG else "over": again}
+        if TTL_SHORT < gap <= TTL_LONG:
+            if again and not long_kept:
+                r["g"], r["gw"] = again, again
+            elif not again and long_kept:
+                r["g"], r["gw"] = min(tok["read"], had), 0
+
+
 def read_transcript(path: Path, defs: dict) -> dict:
     """対話の記録 1 セッション分（本体 + subagents/）。"""
     rows = read_jsonl(path)
@@ -268,6 +341,10 @@ def read_transcript(path: Path, defs: dict) -> dict:
         mp = Path(p[:-len(".jsonl")] + ".meta.json")
         meta[aid] = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     _add_compactions(root, files, [("main", rows)] + list(subs.items()))
+    for aid, raw in [("main", rows)] + list(subs.items()):
+        ordered = sorted(files[aid], key=lambda r: r["ts"])
+        _mark_idle(ordered, raw)
+        _mark_wakes(ordered, raw)
 
     by_name = {m.get("name"): aid for aid, m in meta.items() if m.get("name")}
     sends: dict[str, list[tuple[float, str]]] = {}
@@ -475,12 +552,15 @@ def make_rows(parsed: dict, defs: dict, limits: dict) -> list[dict]:
                                 **dict.fromkeys(KEYS, 0), n=0, compact=0, sec=0, n200=0)
             if parsed.get("estimated"):
                 row["est"] = 1
+            if parsed["src"] == "t":
+                row["v"] = 2                     # 読み直し・始まり・知らせを数えた行
         for name in KEYS:
             row[name] += r["tok"][name]
         if r["compact"] or r.get("extra"):
             row["compact"] += int(r["compact"])
             return row
         row["n"] += 1
+        _add_watch(row, r)
         if context_of(r) > BIG_CONTEXT:
             row["n200"] += 1
             big = row.setdefault("t200", dict.fromkeys(KEYS, 0))
@@ -489,6 +569,20 @@ def make_rows(parsed: dict, defs: dict, limits: dict) -> list[dict]:
         if first and base["call"] > 1:
             row["w0"] = {"w5": r["tok"]["w5"], "w1": r["tok"]["w1"]}
         return row
+
+    def _add_watch(row: dict, r: dict) -> None:
+        if "start" in r:
+            row["starts"] = row.get("starts", 0) + 1
+            row["start"] = row.get("start", 0) + r["start"]
+        for cls, amount in r.get("re", {}).items():
+            have = row.setdefault("re", {}).setdefault(cls, [0, 0])
+            have[0] += 1
+            have[1] += amount
+        for kind, n in r.get("wake", {}).items():
+            row.setdefault("wake", {})[kind] = row.get("wake", {}).get(kind, 0) + n
+        for name in ("g", "gw"):
+            if r.get(name):
+                row[name] = row.get(name, 0) + r[name]
 
     done: set[tuple] = set()
     reached: dict[int, int] = {}
@@ -662,6 +756,21 @@ def usd(tok: dict, model: str, prices: dict) -> float | None:
     return sum(tok.get(k, 0) * p[k] for k in KEYS) / 1e6
 
 
+def _watch_data(r: dict, p: dict | None) -> dict:
+    """読み直し・始まり・知らせと、保持時間ごとの費用（作成の分と、間が 5 分超〜1 時間で読みか書き直しになる分）。"""
+    seen = r.get("v", 0) >= 2
+    again = r.get("re") or {}
+    out = {"v": 2 if seen else 0, "start": r.get("start", 0), "starts": r.get("starts", 0), "wake": r.get("wake") or {},
+           "re": again, "re_n": sum(n for n, _ in again.values()), "re_usd": 0, "t5": 0, "t1": 0}
+    if seen and p:
+        g, base = r.get("g", 0), r.get("w5", 0) + r.get("w1", 0) - r.get("gw", 0)
+        write = p["w1"] if r.get("w1", 0) > r.get("w5", 0) else p["w5"]
+        out["re_usd"] = round(sum(t for _, t in again.values()) * write / 1e6, 9)
+        out["t5"] = round((base + g) * p["w5"] / 1e6, 9)
+        out["t1"] = round((base * p["w1"] + g * p["read"]) / 1e6, 9)
+    return out
+
+
 def page_data(rows: list[dict], defs: dict, prices: dict, summaries: dict) -> dict:
     out = []
     for r in rows:
@@ -672,6 +781,7 @@ def page_data(rows: list[dict], defs: dict, prices: dict, summaries: dict) -> di
         x["usd200"] = round(usd(r.get("t200") or {}, r["model"], prices) or 0, 6)
         x["uw0"] = round(usd(r.get("w0") or {}, r["model"], prices) or 0, 6)
         x["est"] = r.get("est", 0)
+        x.update(_watch_data(r, prices["models"].get(r["model"])))
         out.append(x)
     return {"teams": {**defs["teams"], "other": "チーム外の作業"}, "rows": out,
             "agents": {a: summaries[a] for a in sorted({r["agent"] for r in rows}) if a in summaries},
@@ -728,6 +838,9 @@ def cmd_collect(a: argparse.Namespace) -> int:
     prices = load_prices(a.prices or root / PRICES)
     money = sum(usd(r, r["model"], prices) or 0 for r in total)
     missing = sorted({r["model"] for r in total if r["model"] not in prices["models"]})
+    again = sum(n for r in total for n, _ in (r.get("re") or {}).values())
+    woke = sum(n for r in total for n in (r.get("wake") or {}).values())
+    print(f"usage_report: 会話の読み直し {again} 回・知らせで起きた {woke} 回（対話の記録から数えた分）")
     print(f"usage_report: 記録 {len(total)} 行・定価の換算 {money:.2f} USD"
           + (f"（単価が無く入れていないモデル: {', '.join(missing)}）" if missing else ""))
     return 1 if failed else 0

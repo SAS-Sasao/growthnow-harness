@@ -90,6 +90,7 @@ def test_書いている途中で強制終了しても_次が打て_Git_に入�
     assert p.communicate(timeout=10) and p.returncode == 0
     assert [r["id"] for r in read(root, LEDGER)["items"]] == ["CR-001", "CR-002"]
     assert [x.name for x in (root / LEDGER).parent.iterdir() if "changes" in x.name] == ["changes.yaml"]
+    assert ".claude" not in git(root, "status", "--porcelain", "-uall")      # 案件の .gitignore に .claude/state/ が無くても、commit に混ざらない
 
 
 @pytest.mark.parametrize("age, ok", [(3600, True), (0, False)])
@@ -97,7 +98,7 @@ def test_OS_の鍵が無い機械では_古い鍵だけを外して続ける(tmp
     root = case(tmp_path, file=False)
     monkeypatch.setattr(CL, "fcntl", None)
     with CL.locked(root):
-        held = [p for p in (root / ".claude/state").rglob("*") if p.is_file()]
+        held = [p for p in (root / ".claude/state").rglob("*") if p.is_file() and p.name != ".gitignore"]
     assert len(held) == 1 and not held[0].exists()
     held[0].write_text("")
     os.utime(held[0], (held[0].stat().st_atime - age, held[0].stat().st_mtime - age))

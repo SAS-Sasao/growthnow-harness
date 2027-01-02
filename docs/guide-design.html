@@ -276,6 +276,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="終わると"><div class="cw">どのテストでも確かめない要件が分かる</div></td>
 </tr>
 <tr>
+<td data-label="今の場面"><a href="#s-技術が置き場所で動くかを確かめる">選んだ技術が置き場所で動くかを確かめる</a></td>
+<td data-label="打つ物"><code>uv run python tools/tech_fit.py check</code></td>
+<td data-label="終わると"><div class="cw">使えない組・条件のある組・まだ確かめていない組が分かる</div></td>
+</tr>
+<tr>
 <td data-label="今の場面"><a href="#s-機能ごとの守る原則を決める">機能ごとに守ることを決める</a></td>
 <td data-label="打つ物"><code class="cc nw">/pj --until design --mode 改訂</code></td>
 <td data-label="終わると"><div class="cw">設計と実装で迷ったときに戻る所ができる</div></td>
@@ -443,6 +448,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="通る条件"><div class="cw">テストの無い要件・設計が 0 件</div></td>
 </tr>
 <tr>
+<td data-label="何を確かめるか">技術が置き場所で動くか</td>
+<td data-label="道具・担当"><code class="nw">tech_fit.py check</code></td>
+<td data-label="通る条件"><div class="cw">使えない組が 0 件（使うと決めた組は、決定の記録がある）</div></td>
+</tr>
+<tr>
 <td data-label="何を確かめるか">設計の中身</td>
 <td data-label="道具・担当"><code class="nw">design-reviewer</code></td>
 <td data-label="通る条件"><div class="cw">観点ごとに 0.85 以上。観点は、データ・セキュリティ・テストのしやすさ・図と詳細・技術と非機能・画面の揃い</div></td>
@@ -553,6 +563,111 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>記号（TC1〜TC6）の意味は<a href="./deliverable-specs.html#s-テストの点検">成果物の形</a>にある。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-技術が置き場所で動くかを確かめる">技術が置き場所で動くかを確かめる</h3>
+<p class="scene">場面: 提案や設計で選んだ言語・フレームワーク・DB が、選んだ置き場所（ローカル・AWS・Vercel・Neon など）で動くかを、作る前に知りたい。</p>
+<p class="step"><span class="no">1</span><strong>RFP に技術か置き場所の指定があれば、RFP を照らす</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tech_fit.py rfp &lt;RFP のファイル&gt;">uv run python tools/tech_fit.py rfp &lt;RFP のファイル&gt;</span></code></pre></figure>
+
+<p>起きること: RFP に出る技術と置き場所の名前を読み、組ごとの結果と、読んだ行が出る。名前を読むだけなので、「使わない」と書いた文も拾う。ここでは何も止めない。読めるのは文字のファイル（<code class="nw">.md</code>・<code class="nw">.txt</code>）だけである。</p>
+<p class="step"><span class="no">2</span><strong>技術スタックの原本に、照らす値（<code class="nw">fit</code>）を書く</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tech_fit.py draft">uv run python tools/tech_fit.py draft</span></code></pre></figure>
+
+<p>起きること: 設計の原本があれば設計の、無ければ要件の案の <code class="nw">tech-stack.yaml</code> を読み、<code class="nw">fit</code> の無い行の下書きと、読めなかった語が出る。原本は書き換えない。下書きは文から名前を読んだだけなので、<code class="nw">choice</code> と見比べてから行に書く。</p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="fit_required: true                     # 新しい案件の原本には、要件の案と設計の両方に初めから入っている">fit_required: true                     # 新しい案件の原本には、要件の案と設計の両方に初めから入っている</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: TS-01, layer: API, choice: Spring Boot 4.2（Java 21）, fit: {tech: [spring-boot@4.2, java@21], at: [aws-ecs]}}">  - {id: TS-01, layer: API, choice: Spring Boot 4.2（Java 21）, fit: {tech: [spring-boot@4.2, java@21], at: [aws-ecs]}}</span><span class="ln" data-text="  - {id: TS-02, layer: 認証, choice: 社内の認証の仕組み, fit: {none: 認証の仕組み}}">  - {id: TS-02, layer: 認証, choice: 社内の認証の仕組み, fit: {none: 認証の仕組み}}</span></code></pre></figure>
+
+<p>版は 1 つに決めて、<code class="nw">番号@版</code> の形で書く。番号は <code>templates/standards/tech-fit.yaml</code> にある。</p>
+<p class="step"><span class="no">3</span><strong>照らす</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tech_fit.py check">uv run python tools/tech_fit.py check</span></code></pre></figure>
+
+<p>起きること: <code class="nw">fit</code> の値だけを対応の表と照らす。止める・通すは、<code class="nw">choice</code> の文では決まらない。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>結果</th>
+<th>意味</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="結果">使える</td>
+<td data-label="意味"><div class="cw">公式の頁に根拠がある</div></td>
+<td data-label="すること"><div class="cw">無し</div></td>
+</tr>
+<tr>
+<td data-label="結果">条件つき</td>
+<td data-label="意味"><div class="cw">ベータ・コンテナで出す・期限が近い・頁に版の条件が無く、版を照らせない、など</div></td>
+<td data-label="すること"><div class="cw">条件を受け入れるかを決める</div></td>
+</tr>
+<tr>
+<td data-label="結果">使えない</td>
+<td data-label="意味"><div class="cw">公式の頁では動かない</div></td>
+<td data-label="すること"><div class="cw">技術か置き場所を変える。設計の凍結は、ここで止まる</div></td>
+</tr>
+<tr>
+<td data-label="結果">未確認</td>
+<td data-label="意味"><div class="cw">対応の表に無いか、確かめた日から 90 日を過ぎた</div></td>
+<td data-label="すること"><div class="cw">4 で確かめる。「使える」と数えない。止まらないが、凍結の検査に件数と名前が出る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="step"><span class="no">4</span><strong>未確認の組を確かめて、案件の表に足す</strong></p>
+<p>道具が出す公式の頁を読み、<code>docs/00-project/tech-fit.yaml</code> に書いて、3 をもう一度打つ。</p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="rows:">rows:</span><span class="ln" data-text="  - tech: ruby">  - tech: ruby</span><span class="ln" data-text="    at: aws-lambda">    at: aws-lambda</span><span class="ln" data-text="    state: 使える">    state: 使える</span><span class="ln" data-text="    versions: {&quot;4.0&quot;: 2029-03-31}      # 版: サポートの終わり。頁に無ければ null">    versions: {&quot;4.0&quot;: 2029-03-31}      # 版: サポートの終わり。頁に無ければ null</span><span class="ln" data-text="    checked: 2027-01-02                # 頁を読んだ日">    checked: 2027-01-02                # 頁を読んだ日</span><span class="ln" data-text="    evidence:">    evidence:</span><span class="ln" data-text="      - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md">      - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md</span><span class="ln" data-text="        quote: &quot;| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |&quot;   # 頁の文の写し">        quote: &quot;| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |&quot;   # 頁の文の写し</span></code></pre></figure>
+
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>条件つきの条件を、発注元か設計の担当が知っているか</li>
+<li>「照らした組 … 件」の数が、思った数と合うか。0 件なら何も照らしていない</li>
+<li>「行ごとの扱い」を 1 行ずつ見て、文と、書いた番号・版が合うか。使う技術を「照らさない」にしていないか（凍結の検査にも同じ一覧が出る）</li>
+</ul>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">部品ごとに置き場所が違い、実際には組まない組で止まった</div></td>
+<td><div class="cw xl">行の <code class="nw">fit</code> に <code class="nw">at</code> を足す（<code>fit: {tech: [java@21], at: [aws-ecs]}</code>）。その技術は、そこだけと照らす</div></td>
+</tr>
+<tr>
+<td><div class="cw">表に無い技術か置き場所を使う</div></td>
+<td><div class="cw xl"><code>fit: {tech: [other], name: COBOL 2014}</code>（置き場所は <code class="nw">place: [other]</code>）と書く。結果は未確認になる</div></td>
+</tr>
+<tr>
+<td><div class="cw">前の版から来た案件で「fit の無い行 … 件」と出る</div></td>
+<td><div class="cw xl"><span class="s">止まらない。</span><span class="s">照らすときは全部の行に <code class="nw">fit</code> を書き、要件の案と設計の原本の先頭に <code class="nw">fit_required: true</code> を足す。</span><span class="s">以後は、書き忘れた行が凍結で止まる。</span><span class="s">やめるときは両方を <code class="nw">false</code> にし、<code class="nw">fit_off</code> に理由と承認した人の名前を書く</span></div></td>
+</tr>
+<tr>
+<td><div class="cw">「使えない」（TF1）で凍結できないが、使うと決めた</div></td>
+<td><div class="cw xl">決定の記録を起こし、行に <code>fit: {tech: [sqlite], at: [vercel], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}</code> の形で番号を書く</div></td>
+</tr>
+<tr>
+<td><div class="cw">公式の頁が変わり、表の「使えない」がもう正しくない</div></td>
+<td><div class="cw xl">案件の表に行を書き、<code class="nw">decision</code> に決定の番号を足す。番号が無いと、表の誤りとして止まる。公式の頁のホストが標準の表に出てこなければ、<code class="nw">hosts</code> にも書く</div></td>
+</tr>
+<tr>
+<td><div class="cw">設計の段で、どの言語も「条件つき」になる</div></td>
+<td><div class="cw xl">「適合の試しの合格の記録がまだ無い」だけなら、公式の頁では使える。守りがその技術で効くかの試しの記録が無い間は、使えると数えない</div></td>
+</tr>
+<tr>
+<td><div class="cw">表が古い・「使った行のうち … 件が」で始まる知らせが出た（未確認に落ちる 30 日前から出る）</div></td>
+<td><div class="cw xl"><span class="s"><code>uv run python tools/tech_fit.py recheck</code> を打つ（公式の頁へつなぐ）。</span><span class="s">引用した文が消えた行と頁の日付が変わった行は、頁を読んで直す。</span><span class="s">出なかった行は <code class="nw">checked</code> を今日の日付に直す。</span><span class="s">「読めなかった」と出た行は、変わったかが分からないので、後でもう一度打つ。</span><span class="s">標準の表は汎用版の側が週 1 回見直して直し、案件は同期で受け取る</span></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>見ていない物: <code class="nw">choice</code> に書いたが <code class="nw">fit</code> に書き忘れた、表に無い名前・使用許諾・アプリの大きさと実行時間（置き場所の上限を出すだけで、比べない）・言語から AWS の DB へつなぐ部品・地域とデータの持ち出し。</p>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-機能ごとの守る原則を決める">機能ごとの守る原則を決める</h3>

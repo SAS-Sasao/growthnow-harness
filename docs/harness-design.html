@@ -904,10 +904,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="cc nw">/doc-import</code>（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）</li>
 </ul>
 <h2 id="s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</h2>
-<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、次のどちらかをする。</p>
+<p>目標は、普段の PR の CI が 4 分以内（一番遅い組は 3 分以内）に終わることである。超えてきたら、次のどちらかをする。</p>
 <ul>
 <li><code class="nw">--durations</code> の出力を見て、重いテストを直す</li>
-<li><code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す</li>
+<li><code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（汎用版は <code class="nw">ci.yml</code> と <code class="nw">nightly.yml</code> の matrix、案件は SHARDS）を見直す</li>
 </ul>
 <p>案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（<code class="nw">ci_shard.py --measured</code>）。</p>
 <div class="tbl stack">
@@ -923,7 +923,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="いつ"><div class="cw">PR（コードを含む）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw xl">決まりの見張り（<code class="nw">quick</code> の job。<code class="nw">bin/ci_quick.py</code> の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと <code class="nw">spec_check</code>（<code class="nw">root</code> の job）・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）</div></td>
+<td data-label="回すもの"><div class="cw xl">決まりの見張り（<code class="nw">quick</code> の job。<code class="nw">bin/ci_quick.py</code> の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと <code class="nw">spec_check</code>（<code class="nw">root</code> の job）・<code class="nw">payload/tests</code>（10 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">PR（md と docs/ だけ）</div></td>

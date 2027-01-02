@@ -342,43 +342,43 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="型">圧縮ファイルを置く・配布元の台本で入る</td>
 <td data-label="例">Go・.NET の SDK・Rust</td>
-<td data-label="人がすること"><div class="cw">なし</div></td>
+<td data-label="人がすること"><div class="cw xl">なし</div></td>
 </tr>
 <tr>
 <td data-label="型">Docker の中だけで動かす</td>
 <td data-label="例">PHP</td>
-<td data-label="人がすること"><div class="cw">Docker を入れる（無ければ）</div></td>
+<td data-label="人がすること"><div class="cw xl">Docker を入れる（無ければ）</div></td>
 </tr>
 <tr>
 <td data-label="型">OS の部品が要る</td>
 <td data-label="例">Ruby（PC で組み立てるとき）</td>
-<td data-label="人がすること"><div class="cw">PC の管理者に頼む。Docker の中で動かす形に替えられれば、なし</div></td>
+<td data-label="人がすること"><div class="cw xl">PC の管理者に頼む。Docker の中で動かす形に替えられれば、なし</div></td>
 </tr>
 <tr>
 <td data-label="型">同意・契約・ログインが要る</td>
 <td data-label="例">商用の DB・帳票の製品</td>
-<td data-label="人がすること"><div class="cw">使用許諾に同意し、取った物と鍵のファイルを決めた場所に置く。CI で使ってよい契約かを確かめる</div></td>
+<td data-label="人がすること"><div class="cw xl">使用許諾に同意し、取った物と鍵のファイルを決めた場所に置く。<strong>そのままでは CI が必ず落ちる</strong>ので、CI に置く段を足すか、CI で回せない試験と代わりの確かめを決める</div></td>
 </tr>
 <tr>
 <td data-label="型">Windows だけ・画面の中で編集する</td>
 <td data-label="例">.NET Framework</td>
-<td data-label="人がすること"><div class="cw">技術を選び直すか、機械が確かめない所を受け入れる</div></td>
+<td data-label="人がすること"><div class="cw xl">技術を選び直すか、機械が確かめない所を受け入れる</div></td>
 </tr>
 <tr>
 <td data-label="型">大きい・時間がかかる</td>
 <td data-label="例">モバイルの開発の道具</td>
-<td data-label="人がすること"><div class="cw">始める前に 1 度だけ取っておく。用意の入口は 15 分で打ち切られる</div></td>
+<td data-label="人がすること"><div class="cw xl">始める前に 1 度だけ取っておく。用意の入口は 15 分で打ち切られる</div></td>
 </tr>
 <tr>
 <td data-label="型">外に出られない網</td>
 <td data-label="例">客先の PC・閉じた網</td>
-<td data-label="人がすること"><div class="cw">網の担当から、通してよい先・証明書・社内の置き場を聞く</div></td>
+<td data-label="人がすること"><div class="cw xl">網の担当から、通してよい先・証明書・社内の置き場を聞く</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>「できない」が残る技術は確定しない。人がする事は、担当が設計の PR の本文に表で出す。「未確認」の所は、承認の前に答えを決める。</p>
-<p>環境を作る段では、次の命令が、足りない物・する事・聞く先を、全部の部品の分まとめて出す。そろえたら、同じ命令を打ち直す。</p>
+<p>「できない」が残る技術は確定しない。答えは作り方の定義の <code class="nw">env.tools</code> の上に注記で残り、人がする事は、担当が設計の PR の本文にも表で出す。「未確認」の所は、承認の前に答えを決める。</p>
+<p>環境を作る段では、次の命令が、足りない物・する事・聞く先を、全部の部品の分、最後にまとめて出す（Docker が無い時も）。そろえたら、同じ命令を打ち直す。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/stacks/environment.py prepare">uv run python tools/stacks/environment.py prepare</span></code></pre></figure>
 
 <p>同意と契約は、担当が代わりにしない。指紋が合わないと出たら、指紋を直さずに、取り寄せた元を人が確かめる。</p>

@@ -38,7 +38,7 @@ model: opus
 
 ### 1.1 作り方の定義のある案件
 
-`env-engineer` に [references/components.md](references/components.md) と、道具の入れ方の型 [references/setup-types.md](references/setup-types.md) を渡し、そのとおりに作らせる。PC に無い道具の型は、設計の PR の本文にある「決める前の問い」の表で見る。表が無ければ、`system-architect` に返して埋めさせる。対象は、同梱（`bundle`）でない部品だけ。
+`env-engineer` に [references/components.md](references/components.md) と、道具の入れ方の型 [references/setup-types.md](references/setup-types.md) を渡し、そのとおりに作らせる。PC に無い道具の型は、定義の `env.tools` の上の注記（無ければ実行の記録の `notes`）で先に見る。どちらにも無ければ、`system-architect` に返して「決める前の問い」を埋めさせる。対象は、同梱（`bundle`）でない部品だけ。
 
 | ファイル | 中身 |
 |---|---|

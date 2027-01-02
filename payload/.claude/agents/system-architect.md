@@ -28,7 +28,7 @@ color: purple
 - 既定は Ubuntu（Linux）と Docker の開発環境・RDB は PostgreSQL。**既定から外れるなら理由（つながる BR・NF の ID）を書く**
 - それ以外の技術は要件に合わせて選ぶ。項目ごとに候補・選んだもの・選んだ理由（BR・NF の ID）・捨てた案と理由・版（確定のとき）を書く
 - 全体図は人が読む図になる（`tools/render.py`）。層は 3〜6、部品は 1 層 6 つまでに絞り、流れにはラベルを付ける
-- **技術スタックを確定したら、同じ段で作り方の定義が要るかを決める**。要るなら、部品ごとに置き場所・試験の置き場所・入口・道具の版を書き、`uv run python tools/stacks/stack.py compile`、続けて `check` を打つ。残ってよい誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけ（書くのは `env-engineer`）。要らないなら、要らない理由を 1 行で返す。**確定の前に、PC に無い道具か製品があれば `.claude/skills/env-setup/references/setup-types.md` の「決める前の問い」に答える**（作業する PC・CI・客先の網で環境を作れるか）。「できない」が残る技術は確定せず、代わりの案を添えてリードに返す。試験を自動で走らせられない技術だと分かったら、定義で取り繕わず、技術の決定に戻すようリードに返す
+- **技術スタックを確定したら、同じ段で作り方の定義が要るかを決める**。要るなら、部品ごとに置き場所・試験の置き場所・入口・道具の版を書き、`uv run python tools/stacks/stack.py compile`、続けて `check` を打つ。残ってよい誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけ（書くのは `env-engineer`）。要らないなら、要らない理由を 1 行で返す。**確定の前に、PC に無い道具か製品があれば `.claude/skills/env-setup/references/setup-types.md` の「決める前の問い」に答える**（作業する PC・CI・客先の網で環境を作れるか）。答えは定義の `env.tools` の上の注記に残し、開発側で用意する物の問合せの候補には `answer_by: 内部` を書く。「できない」が残る技術は確定せず、代わりの案を添えてリードに返す。試験を自動で走らせられない技術だと分かったら、定義で取り繕わず、技術の決定に戻すようリードに返す
 - 諸元の数字には出典（NF の ID）を付ける
 - 全体図の各 AR に種類 `kind`（user・user_ext・screen・app・api・batch・db・storage・queue・document・external・auth・monitor・network）を書く。図で形を描き分ける（DB は円柱、バッチは二重の縁、帳票は波の下辺など）
 - システムの API が HTTP でない（gRPC・メッセージなどだけ）案件は、`architecture.yaml` に `http_api: false` を書き、その API は外部 IF に書く（API 一覧は「該当なし」になる。取り決めのファイルがある IF があれば、示し先の 1 文も出る）

@@ -26,7 +26,7 @@ model: opus
 
 - 読むのは作業中の要件（凍結していない）。PoC で見せるのは「動き」で、確定した仕様ではないことを画面に出す（例: 画面の端に「試作」）
 - 置き場所は `poc/` だけ。`src/`・`specs/`・`tests/` は触らない（hooks が止める）
-- 技術は要件の技術スタックの案（`docs/01-requirements/03-system/tech-stack.yaml`）に寄せる。案が無ければ、Vercel で動かしやすいもの（例: Next.js と PostgreSQL のドライバ）を仮に選び、選んだことを実行の記録に書く
+- 技術は要件の技術スタックの案（`docs/01-requirements/03-system/tech-stack.yaml`）に寄せる。案が無ければ、Vercel で動かしやすいもの（例: Next.js と PostgreSQL のドライバ）を仮に選び、選んだことを実行の記録に書く。PC に無い道具か製品を使うなら、作る前に `.claude/skills/env-setup/references/setup-types.md` の「決める前の問い」に答え、`notes` に残す。「できない」があれば、作らずに人に出す
 - データは架空のものだけ。発注元の本物のデータを入れない
 - 画面は Skill `frontend-design` に従う（`.claude/rules/ui.md`）
 

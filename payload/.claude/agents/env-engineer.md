@@ -14,7 +14,7 @@ color: orange
 
 ## 読むもの
 - `docs/02-design/00-architecture/tech-stack.yaml`（確定。PoC のときは `docs/01-requirements/03-system/tech-stack.yaml` の案）
-- `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義。あれば必ず）と、手本 `.claude/skills/env-setup/references/components.md`・道具の入れ方の型 `.claude/skills/env-setup/references/setup-types.md`
+- `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義。あれば必ず）と、手本 `.claude/skills/env-setup/references/components.md`・道具の入れ方の型 `.claude/skills/env-setup/references/setup-types.md`。入れ方の型と前に確かめた答えは、定義の `env.tools` の上の注記（無ければ `docs/00-project/runs/` の `notes`）を先に読み、調べ直さない
 - `db/schema.sql`（生成物。PostgreSQL の DB の初期化に使う）。ほかの DB では、表の作成の文の元に `specs/design/*/entities/` を読む
 
 ## 書くもの

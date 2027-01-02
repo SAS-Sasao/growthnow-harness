@@ -52,6 +52,14 @@ def project(root: pathlib.Path, edits: dict | None = None) -> pathlib.Path:
     return root
 
 
+def define(root: pathlib.Path, data: dict) -> None:
+    """作り方の定義（原本と、道具が読む JSON）。"""
+    from test_lock import digest
+    place = "docs/02-design/00-architecture/build-definition"
+    put(root, {f"{place}.yaml": yaml.safe_dump(data, allow_unicode=True)})
+    put(root, {f"{place}.json": json.dumps({**data, "from": digest(root / f"{place}.yaml")}, ensure_ascii=False)})
+
+
 def commit(root: pathlib.Path) -> None:
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x"], check=True)
@@ -71,7 +79,8 @@ def lines_of(text: str) -> list[str]:
 def ask(root: pathlib.Path, files: dict, **more) -> dict:
     put(root, {k: v for k, v in files.items() if v is not None})
     order = {"files": sorted(files), "known": sorted(files), "tables": [], "scenarios": [], "features": {}, **more}
-    r = subprocess.run([sys.executable, str(READER)], input=json.dumps(order), capture_output=True, text=True, encoding="utf-8", cwd=root)
+    put(root, {"order.json": json.dumps(order)})
+    r = subprocess.run([sys.executable, str(READER), str(root / "order.json")], capture_output=True, text=True, encoding="utf-8", cwd=root)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)["files"]
 
@@ -171,9 +180,9 @@ def test_部品の自前の読み手の答えを確かめて使う(tmp_path, cas
     definition = {"schema": 1, "components": [{"id": "api", "roots": ["src/app"], "files": {"source": ["src/app/**"]}, "entry": {"programs": "script/gn/api/programs"}}]}
     answer = json.dumps(case["answer"], ensure_ascii=False) if isinstance(case["answer"], dict) else case["answer"]
     # 与信のファイルは自前の読み手が、ほかは同梱の読み手が答える形にする
-    script = f"#!{sys.executable}\nimport json, subprocess, sys\norder = json.load(sys.stdin)\n" \
-             f"rest = json.dumps({{**order, 'files': [f for f in order['files'] if not f.endswith('.java')]}})\n" \
-             f"got = json.loads(subprocess.run([sys.executable, {str(READER)!r}], input=rest, capture_output=True, text=True).stdout)\n" \
+    script = f"#!{sys.executable}\nimport json, subprocess, sys\norder = json.load(open(sys.argv[1], encoding='utf-8'))\n" \
+             f"json.dump({{**order, 'files': [f for f in order['files'] if not f.endswith('.java')]}}, open(sys.argv[1] + '.rest', 'w'))\n" \
+             f"got = json.loads(subprocess.run([sys.executable, {str(READER)!r}, sys.argv[1] + '.rest'], capture_output=True, text=True).stdout)\n" \
              f"answer = {answer!r}\n" + (f"import time\ntime.sleep({case['sleep']})\n" if case.get("sleep") else "") \
         + (f"print(answer)\nsys.exit({case['fail']})\n" if "fail" in case else "mine = json.loads(answer)\ngot['files'].update(mine.pop('files'))\nprint(json.dumps({**got, **mine}))\n")
     put(root, {"docs/02-design/00-architecture/build-definition.yaml": yaml.safe_dump(definition, allow_unicode=True), "script/gn/api/programs": script,
@@ -192,6 +201,30 @@ def test_部品の自前の読み手の答えを確かめて使う(tmp_path, cas
     if code == 0:
         row = {r["path"]: r for r in program_scan.measure(root)["rows"]}[JAVA]
         assert (row["code"], row["uses"]) == (case["code"], case.get("uses") or [])
+
+
+@pytest.mark.parametrize("entry, link", [
+    ("poc/evil", None), ("script/gn/api/../../../poc/evil", None), ("script/gn/../../poc/evil", None), ("./script/gn/api/programs", None), ("script/gn/web/programs", None), ("script/gn/programs", None),
+    ("{root}/poc/evil", None), ("../evil", None), ("script/gn/api/programs", ("script/gn/api/programs", "../../../poc/evil")), ("script/gn/api/programs", ("script/gn/api", "../../poc/gn")),
+    ("script/gn/api/programs", ("script/gn", "../poc/all"))], ids=str)
+def test_読み手は_その部品の入口の置き場の_本物のファイルだけを走らせる(tmp_path, entry, link):
+    """置き場の外は、人の承認の照らしが見ない。定義の JSON だけを書き換えて、ほかの台本を走らせられないようにする。"""
+    root = project(tmp_path / "case")
+    mark = tmp_path / "ran"
+    script = f"#!/bin/sh\ntouch {mark}\necho '{{}}'\n"
+    for at in ("poc/evil", "script/gn/web/programs", "script/gn/programs", "poc/gn/programs", "poc/all/api/programs", "../evil", *([] if link else ["script/gn/api/programs"])):
+        if not (link and at.startswith("script/gn")):
+            put(root, {at: script})
+            (root / at).chmod(0o755)
+    if link:
+        (root / link[0]).parent.mkdir(parents=True, exist_ok=True)
+        (root / link[0]).symlink_to(link[1])
+        assert (root / "script/gn/api/programs").is_file()
+    define(root, {"schema": 1, "components": [{"id": "api", "roots": ["src/app"], "files": {"source": ["src/app/**"]}, "entry": {"programs": entry.replace("{root}", str(root))}}]})
+    for command in ("check", "write", "size", "book") if entry == "poc/evil" else ("check",):
+        code, out = tool(root, command)
+        assert not mark.exists(), (command, "走らせた", out)
+        assert code == 1 and "script/gn/api/ の下" in out, (command, out)
 
 
 # ---------------------------------------------------------------- 測った値

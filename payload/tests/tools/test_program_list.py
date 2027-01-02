@@ -4,11 +4,13 @@ from __future__ import annotations
 import copy
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 
 import pytest
 import source_yaml as yaml
+from own_tools import own
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]                       # 汎用版では payload、案件では案件の根
@@ -65,10 +67,20 @@ def commit(root: pathlib.Path) -> None:
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x"], check=True)
 
 
-def tool(root: pathlib.Path, *args: str) -> tuple[int, str]:
-    r = subprocess.run([sys.executable, str(TOOL), "--root", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+def tool(root: pathlib.Path, *args: str, at: pathlib.Path = ROOT) -> tuple[int, str]:
+    """at は道具のある所。案件が書いた読み手を起こす試験は own() の写しを使う（隣の試験の無人の目印で、起こすのを断られないように）。"""
+    r = subprocess.run([sys.executable, str(at / TOOL.relative_to(ROOT)), "--root", str(root), *args], capture_output=True, text=True, encoding="utf-8", cwd=root)
     assert "Traceback" not in r.stderr, r.stderr
     return r.returncode, r.stdout + r.stderr
+
+
+def away() -> pathlib.Path:
+    """own() の写しに、この道具が読む目録と様式を足した物。"""
+    at = own()
+    for d in ("docs", "templates"):
+        if not (at / d).exists():
+            shutil.copytree(ROOT / d, at / d)
+    return at
 
 
 def lines_of(text: str) -> list[str]:
@@ -176,6 +188,7 @@ def test_部品の自前の読み手の答えを確かめて使う(tmp_path, cas
     import program_list
     import program_scan
     monkeypatch.setattr(program_scan, "READER_SECONDS", 5)
+    monkeypatch.setattr(program_scan.launch, "HOME", own())
     root = project(tmp_path)
     definition = {"schema": 1, "components": [{"id": "api", "roots": ["src/app"], "files": {"source": ["src/app/**"]}, "entry": {"programs": "script/gn/api/programs"}}]}
     answer = json.dumps(case["answer"], ensure_ascii=False) if isinstance(case["answer"], dict) else case["answer"]
@@ -235,10 +248,11 @@ def test_人がいない間は_承認の無い読み手を走らせない(tmp_pa
     (root / "script/gn/api/programs").chmod(0o755)
     define(root, {"schema": 1, "components": [{"id": "api", "roots": ["src/app"], "files": {"source": ["src/app/**"]}, "entry": {"programs": "script/gn/api/programs"}}]})
     commit(root)
-    assert tool(root, command)[0] == 1 and mark.exists()                                  # 人がいる時は走る（答えの形が違うので 1）
+    code, out = tool(root, command, at=away())
+    assert code == 1 and mark.exists(), out                                  # 人がいる時は走る（答えの形が違うので 1）
     mark.unlink()
     monkeypatch.setenv("GROWTHNOW_LOOP", "1")
-    code, out = tool(root, command)
+    code, out = tool(root, command, at=away())
     assert not mark.exists(), out
     assert code == 1 and "script/gn/api/programs" in out and "承認" in out, out
 

@@ -712,7 +712,7 @@ if (agent == "test-writer" or g and agent in DEFINED) and targets:
         deny(f"テストの確定の一覧が読めないので、{agent} は書かない（{e}）")
     if hit := sorted(f for f in held if any(reaches(t, f) for t in targets + sources)):
         deny(f"テストの期待値は確定している。{', '.join(hit[:3])} を Bash でも変えられない（loop:blocked）")
-    if hit := [t for t in targets if any(test_locks().affects(t, f) or g and g.affects(t, f) for f in held)]:
+    if hit := [t for t in targets + (at_place[1] if g else []) if any(test_locks().affects(t, f) or g and g.affects(t, f) for f in held)]:
         deny(f"{', '.join(hit)} は確定したテストに効く。下の階層の新しいディレクトリに置く")
 if agent in pol["agents"] and (bad := taken(cmd, list(pol["agents"][agent]) + TMP)):
     deny(f"{agent} は試験と守りの設定（{', '.join(bad)}）をほかへ動かせない（元の場所から消える）。写すときは cp を使う")

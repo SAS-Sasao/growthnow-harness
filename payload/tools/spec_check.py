@@ -2179,17 +2179,7 @@ def check_estimate_basis(repo: "Repo", rep: Report):
     l1_rows = [r for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
     l1 = [_s(r.get("task")) for r in l1_rows]
     l1_no = {_s(r.get("task")): _s(r.get("wbs")) for r in l1_rows}   # 作業の種類の phase は L1 の名前（前方一致）か番号で受ける
-    # WBS の L6 の名前: plan.yaml の wbs.steps と、成果物の行（wbs.items）の steps（文字か {step: …}）
-    wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
-    l5 = {_s(x) for x in wbs.get("steps") or [] if _s(x)}
-    for it in wbs.get("items") or []:
-        for st in (it.get("steps") or []) if isinstance(it, dict) and isinstance(it.get("steps"), list) else []:
-            name = _s(st.get("step")) if isinstance(st, dict) else _s(st)
-            if name:
-                l5.add(name)
-    # 2 回目のレビューなどの括弧書き（「客先レビュー（2 回目）」）は外して数える（WBS の割り振りの比の引き方と同じ）。
-    # 「一括」は steps: [] の行（L6 に分けない）なので突き合わせない
-    l5 = {re.split(r"[（(]", s, maxsplit=1)[0].strip() for s in l5} - {"一括", ""}
+    l5 = set(estimate.l6_names(plan))
     phases = {_s(t.get("phase")) for t in types if _s(t.get("phase"))}
     if l1:
         for ph in sorted(phases):

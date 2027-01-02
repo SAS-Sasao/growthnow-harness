@@ -35,6 +35,7 @@ ZONE = 15 * 3600                              # 秒。時差の書かれてい�
 TOOL = pathlib.Path(__file__).with_stem("environment")      # 道具と DB をそろえる物。YAML を読むので、ここには読み込まず、別の過程で走らせる
 WAIT = 1200                                   # 秒。道具の導入・DB の起動・初めの戻しの合わせた上限
 TAIL = 1500                                   # 字。入口の出力の終わり
+TOOL_TAIL = 8000                              # 字。そろえる物の出力の終わり。渡さなかった環境変数の名前が、落ちた理由の後ろに 2,000 字を超えて並ぶ
 SCRATCH = ".claude/state/tmp"                 # 結果の置き場を作る所（Git は無視する）
 
 
@@ -173,7 +174,7 @@ def _tool(root: pathlib.Path, c, args, limit: float, **more: str) -> tuple[int |
 
     入口ではないので、手元の環境変数を全部渡す。入口に渡す物は、その道具が選ぶ。"""
     got = launch.run(root, c.data, sys.executable, args, values={**os.environ, **more}, seconds=limit)
-    tail = got.out.strip()[-TAIL:]
+    tail = got.out.strip()[-TOOL_TAIL:]
     return got.code, tail if got.code is not None else f"{limit:g} 秒で終わらないか、走らせられない。{tail}"
 
 

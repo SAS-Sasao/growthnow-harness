@@ -1,6 +1,8 @@
 """体制図の並べ方（tools/org_layout.py）と、それを使うステークホルダーの関係図（オーナー指摘 100、2026-12-20）。"""
 import re
 
+import pytest
+
 import diagrams as dg
 import org_layout as O
 from test_diagrams import _check_fig, _links, _texts
@@ -53,3 +55,17 @@ def test_関係図は会議を線にせず箱の番号の札_同じ組のやり�
     assert not re.search(r"SH-\\d", texts)            # 人は呼び名だけ
     assert "宛先が人でないやり取り（4）" in html
     assert "どの会議・やり取りにも出てこない人: 営業・営業部長" in html
+
+
+@pytest.mark.parametrize("count", ["TBD", "未定"])
+def test_人数が未定の行は_TBD_人と書かない(count):
+    assert O.count_text({"count": count}) == "人数未定"
+
+
+def test_箱の中の人の名前は_名字と名前の間で改行しない():
+    items = [{"id": "SH-01", "side": "発注元", "role": "経営層", "name": "架空 花子", "level": "決める人"},
+             {"id": "SH-02", "side": "開発側", "role": "開発側の PM", "name": "架空 太郎", "level": "窓口"}]
+    chart = O.org_chart(items, [], [])
+    boxes = [b for _, levels in chart["sides"] for row in levels for b in row]
+    names = [t for b in boxes for k, t in (x[:2] for x in O.org_box_text(b)) if k == "name"]
+    assert names and all(" " not in t and "\u00a0" in t for t in names), names

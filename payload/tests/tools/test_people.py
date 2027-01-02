@@ -128,3 +128,11 @@ def test_呼び名の端が英数字なら人の_ID_でも空白を残す(tmp_pa
     pp = people.load(_root(tmp_path))
     assert pp.humanize("記録は SH-16 がする") == "記録は開発側の PM がする"
     assert pp.humanize("扱い SH-02 が登録する") == "扱い 営業事務が登録する"
+
+
+def test_ID_の後ろに同じ名前が括弧で並ぶときは_名前を_2_回出さない():
+    """原本や雛形の「DOC-D14（帳票一覧）」が「帳票一覧（帳票一覧）」になった（backlog 675）。"""
+    pp = people.Names([{"id": "DOC-D14", "name": "帳票一覧"}, {"id": "BP-01", "name": "受注"}], [])
+    assert pp.prose("一覧は設計の DOC-D14（帳票一覧）、レイアウトは帳票詳細設計書で確定") == "一覧は設計の帳票一覧、レイアウトは帳票詳細設計書で確定"
+    assert pp.prose("BP-01（受注）の後で出荷する") == "受注の後で出荷する"
+    assert pp.prose("BP-01（出荷の前の段）の後") == "受注（出荷の前の段）の後"

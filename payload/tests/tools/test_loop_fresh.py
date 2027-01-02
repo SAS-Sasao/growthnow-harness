@@ -53,6 +53,19 @@ def test_もう緑の番号の題で_新しい実装のファイルを足した�
     assert "src/app/refund.py" in item["msg"] and "UT-702" in item["msg"] and "test: 赤" in item["msg"]
 
 
+def test_試験を変えて元に戻しただけの赤は_新しい赤に数えない(built):
+    commit(built, "test: 赤 UT-702", {TEST: UNIT + "# x\n"}, RED)
+    commit(built, "test: 赤 UT-702", {TEST: UNIT}, RED)
+    commit(built, "feat: 緑 UT-702", {"src/app/refund.py": "def refund(a):\n    return a\n"})
+    assert "src/app/refund.py" in found(built, "DL6")[0]["msg"]
+
+
+def test_空のファイルを先に置いてから中身を足しても止まる(built):
+    commit(built, "refactor: 置き場を作る", {"src/app/refund.py": ""})
+    commit(built, "feat: 緑 UT-702", {"src/app/refund.py": "def refund(a):\n    return a\n"})
+    assert "src/app/refund.py" in found(built, "DL6")[0]["msg"]
+
+
 def test_もう緑の番号の題でも_今ある実装の直しは通す(built):
     commit(built, "fix: 緑 UT-702", {SRC: LOGIN + "# 直した\n"})
     assert found(built, "DL6") == []

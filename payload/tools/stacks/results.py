@@ -145,9 +145,10 @@ def read(folder: pathlib.Path, numbers: Numbers, since: float) -> tuple[list[Cas
             if _count(e, "skipped") + _count(e, "disabled") and not any(_case(x, numbers).state in (SKIP, ODD) for x in rows):
                 bad.append(f"{rel} に飛ばした数があるのに、どの試験かの印が無い")
         loose = [c for e in suites for c in e if _wrong(_tag(c))]
-        said = max((_count(e, "failures") + _count(e, "errors") for e in suites), default=0)
-        if loose or said and not any(c.state == FAIL for c in mine):       # 試験の行に出ない失敗（読み込みや後始末で落ちた）
-            why = " ".join(filter(None, [loose[0].get("message"), "".join(loose[0].itertext())])).strip() if loose else f"組の失敗の数が {said}"
+        said, rows = max(((_count(e, "failures") + _count(e, "errors"), sum(_wrong(_tag(c)) for x in e.iter() if _tag(x) == "testcase" for c in x)) for e in suites),
+                         key=lambda n: n[0] - n[1], default=(0, 0))
+        if loose or said > rows:                                            # 試験の行に出ない失敗（読み込みや後始末で落ちた・行が抜けた）
+            why = " ".join(filter(None, [loose[0].get("message"), "".join(loose[0].itertext())])).strip() if loose else f"組の失敗の数が {said} なのに、落ちた行は {rows}"
             cases.append(Case(f"{GROUP}{rel}", "", FAIL, why, frozenset()))
     return cases, bad
 
@@ -274,7 +275,8 @@ def check(root: pathlib.Path, g, part: str, limit: float | None = None) -> tuple
         return [], [f"部品 {part} の試験は走らせる入口が無いので、見ていない（{absent(c, 'test')}。確定した UT {len(want)} 件）"]
     r = run(root, c, limit=limit)
     fresh = not want and "test" not in have and part not in g.locked_parts(f for x in test_lock.load(root)[0].values() for f in x["files"])
-    if fresh and r.code is not None and not r.cases and (not r.bad or r.empty):     # 契約の試験をまだ書いていない部品
+    none = fresh and r.code is not None and not r.cases and (not r.bad or r.empty)   # 契約の試験をまだ書いていない部品
+    if none and (r.code or "internal" not in have):                                  # 細部の試験があるのに 0 件なら、0 で終わっても下で照らして止める
         if r.code == 0 or r.code not in NOT_RUN and not have & {"source", "internal"}:      # 試験が無いと 0 以外で終わる道具もある。実装か細部の試験があれば、組み立ての失敗と見分けられない
             return [], [f"まだ無い: 部品 {part} は、契約の試験が 1 件も無く、確定もしていない"]
         why = "入口の中の道具が無いか、動かせない" if r.code in NOT_RUN else "実装か細部の試験があるのに、試験が 1 件も走っていない。組み立ての失敗か、試験が無いと 0 以外で終わる道具（入口で 0 に直す）"

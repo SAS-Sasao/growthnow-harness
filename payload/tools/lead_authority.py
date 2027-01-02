@@ -127,12 +127,12 @@ def write_guards(cfg: dict) -> list[tuple[str, str, str]]:
 
 
 # ---------------------------------------------------------------- 任せている間は、人が決める指定を道具が断る（backlog 185）
-def _ancestor_lead() -> bool:
-    """呼んだ側（親のプロセス）に任せている印があるか。`env -u GROWTHNOW_LEAD` で自分の環境だけ消しても分かる（/proc のある OS だけ）。"""
+def _ancestor(marks: tuple[str, ...]) -> bool:
+    """呼んだ側（親のプロセス）に印（名前=値）があるか。`env -u GROWTHNOW_LEAD` で自分の環境だけ消しても分かる（/proc のある OS だけ）。"""
     pid = os.getppid()
     for _ in range(40):
         try:
-            if b"GROWTHNOW_LEAD=1" in pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+            if {m.encode() for m in marks} & set(pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")):
                 return True
             pid = int(pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
         except (OSError, ValueError, IndexError):
@@ -145,7 +145,14 @@ def _ancestor_lead() -> bool:
 def unattended(root: pathlib.Path) -> bool:
     """案件リードに任せている間か（環境変数・印のファイル・呼んだ側の環境変数）。"""
     return (os.environ.get("GROWTHNOW_LEAD") == "1" or (pathlib.Path(root) / ACTIVE).exists() or (ROOT / ACTIVE).exists()
-            or _ancestor_lead())
+            or _ancestor(("GROWTHNOW_LEAD=1",)))
+
+
+def nobody(root: pathlib.Path) -> bool:
+    """聞いても答える人がいない実行か。判定はここ 1 か所（tools/build_scope.py と、守りの guard_bash・guard_write が使う）。
+    案件リードに任せている間・Actions の実装のループ・claude -p（CLAUDE_CODE_ENTRYPOINT が sdk で始まる）。"""
+    return (unattended(root) or os.environ.get("GROWTHNOW_LOOP") == "1" or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
+            or _ancestor(("GROWTHNOW_LOOP=1",)))
 
 
 def refuse(root: pathlib.Path, what: str) -> bool:

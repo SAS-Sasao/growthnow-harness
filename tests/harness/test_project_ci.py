@@ -91,8 +91,8 @@ def test_作り方の定義の部品ごとに_用意_点検_試験_生成物_赤
     at = [next(i for i, s in enumerate(job["steps"]) if w in s.get("run", "")) for w in want]
     assert at == sorted(at) and len(set(at)) == len(at)
     for i in at[1:4]:                                            # 点検が落ちても、試験の結果を見る。用意が落ちたら、どれも走らせない
-        assert job["steps"][i].get("if") in (None, "${{ !cancelled() && steps.prepare.outcome == 'success' }}")
-    assert job["steps"][at[4]]["if"] == "github.event_name == 'pull_request'"
+        assert i == at[4] or job["steps"][i].get("if") in (None, "${{ !cancelled() && steps.prepare.outcome == 'success' }}")
+    assert job["steps"][at[4]]["if"] == "${{ !cancelled() && steps.prepare.outcome == 'success' && github.event_name == 'pull_request' }}"
 
 
 def test_案件のテストの前に_定義の照らしと部品の用意をする():
@@ -102,7 +102,35 @@ def test_案件のテストの前に_定義の照らしと部品の用意をす�
     assert at("tools/stacks/parts.py prepare --all") < at("uv run pytest")
     # 部品の DB のつなぐ先を、後の段（db/schema.sql の流し込みと、同梱の部品の試験）に渡さない。シナリオの部品は、自分で道具に聞く
     assert steps[at("tools/stacks/parts.py prepare --all")]["run"].startswith("GITHUB_ENV= ")
-    assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "if" not in steps[at("tools/stacks/stack.py check")]
+    assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "pull_request" not in steps[at("tools/stacks/stack.py check")].get("if", "")
+
+
+@pytest.mark.parametrize("name, job, first, count", [
+    ("ci.yml", "app", "tools/stacks/stack.py check", 7), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
+    ("spec-check.yml", "spec-check", "change_log.py guard", 6), ("nightly.yml", "checks", "tools/spec_check.py", 4)])
+def test_前の検査が落ちても_後の検査を全部回し_job_は赤のまま(name, job, first, count):
+    """1 つ直すたびに次の違反が見つかると、回し直しが段の数だけ要る。用意（道具を入れる段）が落ちたときだけ飛ばす。"""
+    data = load(name)["jobs"][job]
+    steps = data["steps"]
+    checks = steps[next(i for i, s in enumerate(steps) if first in s.get("run", "")):]
+    assert len(checks) == count                                                          # 段を足したら、ここと条件を見直す
+    for s in checks[1:]:
+        assert "!cancelled()" in str(s.get("if", "")) or s.get("if") == "always()", s.get("name")
+    # GitHub は、落ちた段が 1 つでもあれば job を不合格にする。それを消す書き方が無いことを見る
+    assert "continue-on-error" not in data and not [s for s in steps if "continue-on-error" in s]
+    assert "|| true" not in runs({"steps": checks})
+    ready = {m for s in checks for m in re.findall(r"steps\.(\w+)\.outcome", str(s.get("if", "")))}
+    assert ready <= {s.get("id") for s in steps}                                          # 名前を書き間違えると、いつも飛ぶ
+
+
+def test_毎晩の画面の試験は_利用者の_PC_と同じ言語_時刻_書体で回す():
+    """日付の欄の並び・今日の日付・箱の高さが変わり、離れた所の試験が落ちる。案件の言語が違えば、リポジトリの変数で替える。"""
+    job = load("nightly.yml")["jobs"]["screen"]
+    assert job["env"] == {"LANGUAGE": "${{ vars.SCREEN_LANGUAGE || 'ja_JP:ja' }}", "TZ": "${{ vars.SCREEN_TZ || 'Asia/Tokyo' }}"}
+    assert "bash tools/ci_apt.sh screen" in runs(job)
+    sets = dict(re.findall(r"^  (\w+)\) pkgs=\((.*?)\)", (ROOT / "payload/tools/ci_apt.sh").read_text(encoding="utf-8"), re.M))
+    assert {"fonts-noto-cjk", "fonts-morisawa-bizud-gothic"} <= set(sets["screen"].split())
+    assert sets["fonts"] == "fonts-noto-cjk"                                              # 文書の見た目の検査の書体は変えない
 
 
 def test_毎晩_作り方の定義の部品の試験も全部回す():

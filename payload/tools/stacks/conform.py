@@ -539,6 +539,12 @@ def _(b: Box):
     f = b.a()
     b.put(b.example("impl", f) | b.example("test", f, **b.shifted(f)))
     yield Step("赤の確かめ", b.red(f), need={rows.UNSURE})
+    b.fresh()
+    one, two = b.a(), b.a(x="B")
+    b.whole(one)
+    b.bones(two)
+    b.put(b.example("test", one, **b.shifted(one)) | b.example("test", two))
+    yield Step("前に確定した試験が落ちている時の赤の確かめ", b.red(two), need={rows.BROKEN})
 
 
 def answered(b: Box, f: Feature, **more) -> None:
@@ -743,6 +749,14 @@ def _(b: Box):
     b.tests(b.a())
     b.impl(other)
     yield Step("静的・確定・順", b.always(), need={"DL2"}, also={"DL6"}, proof=lambda got: any(s.code == "DL2" and other.part in s.message for s in got))
+
+
+@case("K57")
+def _(b: Box):
+    for what, record in (("赤の記録が無い", ""), ("赤の記録が落ちたまま", RECORD.replace("exit=0", "exit=1"))):
+        b.fresh()
+        b.whole(b.a(), record=record)
+        yield Step(what, b.always(), need={"DL4"})
 
 
 def misplaced(b: Box, at: str) -> Step:

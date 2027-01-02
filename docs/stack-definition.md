@@ -169,24 +169,34 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 | 命令 | すること |
 |---|---|
 | `uv run python tools/stacks/environment.py check` | DB を起こす compose のファイルを確かめる。Docker は要らない |
-| `uv run python tools/stacks/environment.py prepare` | `check` → `setup` と版の照らし → DB を起こして healthcheck の合格まで待つ → `db_reset` を 2 度。2 度目で、表のある DB からも戻せることを見る |
+| `uv run python tools/stacks/environment.py prepare` | `check` → `setup` と版の照らし → DB を起こして healthcheck の合格まで待つ → `db_reset` を 2 度。2 度目で、表のある DB からも戻せることを見る。途中で落ちるか止められたら、起こした DB を片付ける |
 | `uv run python tools/stacks/environment.py reset` | `db_reset` を打つ。この道具が起こした DB が動いている時だけ打つ |
 | `uv run python tools/stacks/environment.py down` | この道具が起こした DB を、データごと消す |
 
 - どの命令も `--component 部品` で部品を選べる。同じ DB を使う別の部品が `db_reset` を持つときは、その部品もそろえる
 - CI では、checkout と `uv sync` の後に `uses: ./tools/stacks/env` と書いて呼ぶ（`with: {component: 部品}`）。接続の値は、後の段に環境変数で渡る
-- 試験の間に戻す道具は、`environment.Environment(root)` を 1 度作り、試験ごとに `reset()` を呼ぶ。同じ DB を取り合うので、試験は 1 本ずつ回す
-- 終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無い・DB をまだ起こしていない）
+- 試験の間に戻す道具は、`environment.Environment(root)` を 1 度作り、試験ごとに `reset()` を呼ぶ。接続の値は、その後の `values` にある。同じ DB を取り合うので、試験は 1 本ずつ回す
+- 終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）
+- `versions.txt` は `setup` の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ `PATH` の文を読む
 
-DB のファイルには、次を必ず書く。`db_reset` はデータを消すので、開発用や本番の DB につながる書き方は `check` が止める。
+`db_reset` はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、`prepare` と `reset` のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は `db_reset` に渡さない。つなぐ先の Docker がこの機械の物でなければ（`DOCKER_HOST`・`DOCKER_CONTEXT`・`docker context`）、起こす・戻す・止めるのどれもしない。
+
+DB のファイルの決まり。`check` が見る。
 
 | 書く物 | 決まり |
 |---|---|
-| `x-env`（一番外） | 接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る。つなぐ先は `127.0.0.1` だけで、番号はこのファイルの `ports` が出す物だけ |
+| `x-env`（一番外） | 接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る |
+| `x-env` のつなぐ先 | 穴で書く: `${db.host}`・`${db.port}`・`${db.address}`（`住所:番号`）。`db` は `services` の名前。URL なら `mysql://app:合言葉@${db.address}/app`。名前に HOST・ADDR・SERVER・PORT・URL・DSN などのある値は、穴が無ければ誤り |
+| `x-env` のほかの値 | 利用者・合言葉・DB の名前。英数字と `_` と `-` だけ |
 | `image` | 版を固定する。`latest`・版なし・変数は誤り |
 | `healthcheck` | 起きたことの確かめ方。無いと、起きる前に試験が始まる |
-| `ports` | 外の番号を 1 つずつ決めて書く |
-| 書けない物 | `container_name`・`include`・`extends`・共有のデータの置き場所（`volumes` の `external` と `name`） |
+| `ports` | DB の中の番号だけを書く（`"3306"`）。穴を使う物は 1 つだけ |
+| `volumes` | この組だけの入れ物は名前だけを書く。手元のフォルダは、読むだけ（`:ro`）の時だけ付けられる |
+| 書ける欄 | 上のほかは `build`・`platform`・`environment`・`tmpfs`・`command`・`entrypoint`・`user`・`depends_on` など。`container_name`・`network_mode`・`env_file`・`profiles`・`extends`・`include` は書けない |
+
+`check` が見るのは上の形だけで、別の DB につながる書き方の全部は見切れない。次は人の承認で見る: 入口の台本に直に書いたつなぐ先・手元の設定のファイル（`~/.my.cnf` など）を読む入口・つなぐ先だと名前から分からない値。
+
+`env.services` の無い部品は `db_reset` を持てない。ファイルだけの DB（SQLite など）は、試験が自分の一時のフォルダに作る。
 
 入口と DB のファイルの例は、案件の `.claude/skills/env-setup/references/components.md` にある。
 

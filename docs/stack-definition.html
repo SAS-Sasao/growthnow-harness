@@ -765,7 +765,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/environment.py prepare</code></div></td>
-<td><div class="cw xl"><code class="nw">check</code> → <code class="nw">setup</code> と版の照らし → DB を起こして healthcheck の合格まで待つ → <code class="nw">db_reset</code> を 2 度。2 度目で、表のある DB からも戻せることを見る</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">check</code> → <code class="nw">setup</code> と版の照らし → DB を起こして healthcheck の合格まで待つ → <code class="nw">db_reset</code> を 2 度。</span><span class="s">2 度目で、表のある DB からも戻せることを見る。</span><span class="s">途中で落ちるか止められたら、起こした DB を片付ける</span></div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/environment.py reset</code></div></td>
@@ -781,10 +781,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>どの命令も <code class="nw">--component 部品</code> で部品を選べる。同じ DB を使う別の部品が <code class="nw">db_reset</code> を持つときは、その部品もそろえる</li>
 <li>CI では、checkout と <code class="nw">uv sync</code> の後に <code class="nw">uses: ./tools/stacks/env</code> と書いて呼ぶ（<code class="nw">with: {component: 部品}</code>）。接続の値は、後の段に環境変数で渡る</li>
-<li>試験の間に戻す道具は、<code>environment.Environment(root)</code> を 1 度作り、試験ごとに <code class="nw">reset()</code> を呼ぶ。同じ DB を取り合うので、試験は 1 本ずつ回す</li>
-<li>終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無い・DB をまだ起こしていない）</li>
+<li>試験の間に戻す道具は、<code>environment.Environment(root)</code> を 1 度作り、試験ごとに <code class="nw">reset()</code> を呼ぶ。接続の値は、その後の <code class="nw">values</code> にある。同じ DB を取り合うので、試験は 1 本ずつ回す</li>
+<li>終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）</li>
+<li><code class="nw">versions.txt</code> は <code class="nw">setup</code> の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ <code class="nw">PATH</code> の文を読む</li>
 </ul>
-<p>DB のファイルには、次を必ず書く。<code class="nw">db_reset</code> はデータを消すので、開発用や本番の DB につながる書き方は <code class="nw">check</code> が止める。</p>
+<p><code class="nw">db_reset</code> はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、<code class="nw">prepare</code> と <code class="nw">reset</code> のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は <code class="nw">db_reset</code> に渡さない。つなぐ先の Docker がこの機械の物でなければ（<code class="nw">DOCKER_HOST</code>・<code class="nw">DOCKER_CONTEXT</code>・<code class="nw">docker context</code>）、起こす・戻す・止めるのどれもしない。</p>
+<p>DB のファイルの決まり。<code class="nw">check</code> が見る。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -796,7 +798,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">x-env</code>（一番外）</td>
-<td><div class="cw xl">接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る。つなぐ先は <code class="nw">127.0.0.1</code> だけで、番号はこのファイルの <code class="nw">ports</code> が出す物だけ</div></td>
+<td><div class="cw xl">接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る</div></td>
+</tr>
+<tr>
+<td><code class="nw">x-env</code> のつなぐ先</td>
+<td><div class="cw xl"><span class="s">穴で書く: <code class="nw">${db.host}</code>・<code class="nw">${db.port}</code>・<code class="nw">${db.address}</code>（<code class="nw">住所:番号</code>）。</span><span class="s"><code class="nw">db</code> は <code class="nw">services</code> の名前。</span><span class="s">URL なら <code>mysql://app:合言葉@${db.address}/app</code>。</span><span class="s">名前に HOST・ADDR・SERVER・PORT・URL・DSN などのある値は、穴が無ければ誤り</span></div></td>
+</tr>
+<tr>
+<td><code class="nw">x-env</code> のほかの値</td>
+<td><div class="cw xl">利用者・合言葉・DB の名前。英数字と <code class="nw">_</code> と <code class="nw">-</code> だけ</div></td>
 </tr>
 <tr>
 <td><code class="nw">image</code></td>
@@ -808,15 +818,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">ports</code></td>
-<td><div class="cw xl">外の番号を 1 つずつ決めて書く</div></td>
+<td><div class="cw xl">DB の中の番号だけを書く（<code class="nw">"3306"</code>）。穴を使う物は 1 つだけ</div></td>
 </tr>
 <tr>
-<td>書けない物</td>
-<td><div class="cw xl"><code class="nw">container_name</code>・<code class="nw">include</code>・<code class="nw">extends</code>・共有のデータの置き場所（<code class="nw">volumes</code> の <code class="nw">external</code> と <code class="nw">name</code>）</div></td>
+<td><code class="nw">volumes</code></td>
+<td><div class="cw xl">この組だけの入れ物は名前だけを書く。手元のフォルダは、読むだけ（<code class="nw">:ro</code>）の時だけ付けられる</div></td>
+</tr>
+<tr>
+<td>書ける欄</td>
+<td><div class="cw xl"><span class="s">上のほかは <code class="nw">build</code>・<code class="nw">platform</code>・<code class="nw">environment</code>・<code class="nw">tmpfs</code>・<code class="nw">command</code>・<code class="nw">entrypoint</code>・<code class="nw">user</code>・<code class="nw">depends_on</code> など。</span><span class="s"><code class="nw">container_name</code>・<code class="nw">network_mode</code>・<code class="nw">env_file</code>・<code class="nw">profiles</code>・<code class="nw">extends</code>・<code class="nw">include</code> は書けない</span></div></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p><code class="nw">check</code> が見るのは上の形だけで、別の DB につながる書き方の全部は見切れない。次は人の承認で見る: 入口の台本に直に書いたつなぐ先・手元の設定のファイル（<code class="nw">~/.my.cnf</code> など）を読む入口・つなぐ先だと名前から分からない値。</p>
+<p><code class="nw">env.services</code> の無い部品は <code class="nw">db_reset</code> を持てない。ファイルだけの DB（SQLite など）は、試験が自分の一時のフォルダに作る。</p>
 <p>入口と DB のファイルの例は、案件の <code>.claude/skills/env-setup/references/components.md</code> にある。</p>
 <h2 id="s-結果の読み取りの約束">結果の読み取りの約束</h2>
 <ul>

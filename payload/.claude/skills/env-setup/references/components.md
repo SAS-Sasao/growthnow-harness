@@ -8,8 +8,8 @@
 2. 確定した技術スタックの版と `env.tools`・DB のイメージの版が合うかを見る。違えば止めて返す
 3. 下の例の形で、`script/gn/<部品>/` の入口と `docker/` の compose のファイルを書く。入口には実行の印を付ける（`chmod +x`）
 4. `uv run python tools/stacks/environment.py check`（DB のファイルの確かめ。Docker は要らない）
-5. `uv run python tools/stacks/environment.py prepare`（道具を入れて版を照らし、DB を起こし、`db_reset` を 2 度打つ）
-6. DB に行を 1 つ足し、`uv run python tools/stacks/environment.py reset` の後に消えていることを見る。足した命令と結果を返す（道具は、消えたかまでは見ない）
+5. `uv run python tools/stacks/environment.py prepare`（道具を入れて版を照らし、DB を起こし、`db_reset` を 2 度打つ。途中で落ちたら、起こした DB は片付く）
+6. DB に行を 1 つ足し、`uv run python tools/stacks/environment.py reset` の後に消えていることを見る。足した命令と結果を返す（道具は、消えたかまでは見ない）。足す時は、`prepare` が出した組の名前（`gn-env-…`）を必ず付ける。付けないと、開発用の `compose.yaml` の DB に当たる。例: `docker compose -p gn-env-0123456789ab exec -T db mysql -uapp -pci-only-password app -e "INSERT INTO customers VALUES (2, 'x')"`
 7. `uv run python tools/stacks/environment.py down`
 
 ## 書き方の決まり
@@ -18,9 +18,11 @@
 |---|---|
 | `setup` | 道具を `env.tools` の版で入れ、依存を lock のとおりに入れる。渡されたフォルダの `versions.txt` に「名前・タブ・版」を書く。版は、入った道具に聞いた値を書く（決めた値を写さない）。取った物は、公式の指紋（sha256）と照らす |
 | 道具の場所 | 手元の別の版を使わないよう、`PATH` を足す文を `script/gn/<部品>/env.sh` に 1 度だけ書き、どの入口も始めに読む |
-| DB のファイル | 開発用の `compose.yaml` とは別のファイルにする。試験のたびに中身を消すため。イメージの版・`healthcheck`・外の番号（`127.0.0.1:番号:番号`）を必ず書く。開発用の DB と同時に起こすなら、番号を変える |
-| 接続の値 | DB のファイルの一番外の `x-env` に「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る。つなぐ先は `127.0.0.1` だけ。パスワードは試験の間だけの値にし、ほかで使う値を書かない |
-| `db_reset` | 表を消してから作り、決まった初期の値を入れる。まっさらな DB からも、表とデータのある DB からも、同じ状態になる。`docker compose exec` は、組の名前を書かずに打てる（道具が渡す）。直に打たず、必ず `environment.py reset` から打つ |
+| DB のファイル | 開発用の `compose.yaml` とは別のファイルにする。試験のたびに中身を消すため。イメージの版と `healthcheck` を必ず書く。`ports` は DB の中の番号だけを書く（`"3306"`）。外の番号は、道具が空いている物から取るので、開発用の DB と同時に起きてよい |
+| 接続の値 | DB のファイルの一番外の `x-env` に「名前: 値」で書く。つなぐ先は穴で書く: `${db.host}`・`${db.port}`・`${db.address}`（`住所:番号`）。`db` は `services` の名前。道具が今の値を入れ、入口・試験・アプリに同じ名前の環境変数で渡す。穴の無い値（利用者・合言葉・DB の名前）は英数字と `_` と `-` だけ。合言葉は試験の間だけの値にし、ほかで使う値を書かない |
+| `db_reset` | 表を消してから作り、決まった初期の値を入れる。まっさらな DB からも、表とデータのある DB からも、同じ状態になる。つなぐ先は、渡された環境変数だけを使う（番号は起こすたびに変わる）。`docker compose exec` は、組の名前を書かずに打てる（道具が渡す）。直に打たず、必ず `environment.py reset` から打つ。手元の接続の設定（`PGSERVICE` など）は渡らない |
+| 1 度だけ動いて終わる物 | DB のファイルには書けない（全部が動き続けている事を見るため）。表の作成や初めのデータは `db_reset` に書く |
+| ファイルだけの DB（SQLite など） | `env.services` も `db_reset` も書かず、`absent` に理由を書く。試験が、自分の一時のフォルダに作る |
 
 2 つの部品が同じ DB を使うときは、`env.services` に同じファイルを書き、`db_reset` は片方だけに書く。
 
@@ -46,15 +48,15 @@ services:
       MYSQL_PASSWORD: ci-only-password
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
       TZ: Asia/Tokyo
-    ports: ["127.0.0.1:3306:3306"]
+    ports: ["3306"]
     healthcheck:      # 番号でつなぐ。初めの用意の間は、番号を開けていない
       test: [CMD, mysqladmin, ping, -h, 127.0.0.1, -uapp, -pci-only-password, --silent]
       interval: 3s
       timeout: 3s
       retries: 40
 x-env:
-  DB_HOST: 127.0.0.1
-  DB_PORT: "3306"
+  DB_HOST: ${db.host}
+  DB_PORT: ${db.port}
   DB_USER: app
   DB_PASSWORD: ci-only-password
   DB_NAME: app
@@ -114,19 +116,18 @@ services:
       POSTGRES_DB: app
       TZ: Asia/Tokyo
       PGTZ: Asia/Tokyo
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["5432"]
     healthcheck:
       test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U app -d app]
       interval: 3s
       timeout: 3s
       retries: 30
 x-env:
-  PGHOST: 127.0.0.1
-  PGPORT: "5432"
+  PGHOST: ${db.host}
+  PGPORT: ${db.port}
   PGUSER: app
   PGPASSWORD: ci-only-password
   PGDATABASE: app
-  PGTZ: Asia/Tokyo
 ```
 
 #### `script/gn/api/db_reset`

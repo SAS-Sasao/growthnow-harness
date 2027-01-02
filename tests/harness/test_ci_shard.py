@@ -70,9 +70,10 @@ def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できない�
 
 def test_nightly_は組の全部と根のテストを回す():
     job = NIGHTLY["jobs"]["full"]
-    assert job["strategy"]["matrix"]["shard"] == MATRIX
-    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(job)
-    assert "pytest -q -rs tests" in runs(job)
+    shards = job["strategy"]["matrix"]["shard"]   # PR の CI と別の数（組ごとに LibreOffice を入れる時間がかかるので、多く割らない）
+    assert shards == list(range(1, len(shards) + 1)) and all(ci_shard.split(len(shards), ci_shard.files()))
+    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(shards)})" in runs(job)
+    assert "pytest -q -rs -n logical --dist worksteal tests\n" in runs(job)
 
 
 def test_nightly_は_PR_の_CI_が使う実行環境を残す():

@@ -1,0 +1,76 @@
+# 走らせる側（結果の読み取り・赤の確かめ・確定のコミットの上での見直し・部品ごとの組）の仕様。試験は tests/tools/test_stack_run.py が、この表から作る。
+# results … 入口が渡されたフォルダに書く物と終了コードごとに、出る指摘の符号（want）。空は合格。確定した UT（locked）は、書かなければ UT-001 と UT-002
+#   files の値は、{case: …} の略し方でなく、XML の中の testcase の行だけを書く（外側は試験が付ける）。raw は中身をそのまま書く
+results:
+  ok: &ok '<testcase name="UT-001 合計"/><testcase name="UT-002 端数"/>'
+  rows:
+    - {id: 全部通る, cases: *ok, want: []}
+    - {id: 細部の試験が混ざる, cases: '<testcase name="UT-001 a"/><testcase name="UT-002 b"/><testcase name="丸め"/>', want: []}
+    - {id: 名前の書き方の違い, cases: '<testcase name="Test_UT_001_Total"/><testcase name="ut_002Rounds()"/>', want: []}
+    - {id: 1 つの UT を 2 つの試験に分ける, cases: '<testcase name="UT-001 a"/><testcase name="UT-001 b"/><testcase name="UT-002"/>', want: []}
+    - {id: 入れ子のフォルダと 2 本, files: {a/b/1.xml: '<testcase name="UT-001"/>', 2.xml: '<testcase name="UT-002"/>'}, want: []}
+    - {id: 名前空間つき, raw: {a.xml: '<testsuites xmlns="urn:x"><testsuite><testcase name="UT-001"/><testcase name="UT-002"/></testsuite></testsuites>'}, want: []}
+    - {id: 合格の印, cases: '<testcase name="UT-001" status="passed"/><testcase name="UT-002" status="run" result="completed"/>', want: []}
+    - {id: 出力つきの合格, cases: '<testcase name="UT-001"><properties/><system-out>failure</system-out></testcase><testcase name="UT-002"/>', want: []}
+    - {id: 細部の試験の飛ばし, cases: '<testcase name="UT-001"/><testcase name="UT-002"/><testcase name="丸め"><skipped/></testcase>', want: [R5]}
+    - {id: 確定していない UT は_両向きの差として知らせる, cases: '<testcase name="UT-001"/><testcase name="UT-002"/><testcase name="UT-003"/>', want: [], told: 確定の一覧に無い}
+    - {id: 組の入れ子, raw: {a.xml: '<testsuites tests="2"><testsuite tests="2"><testsuite tests="1"><testcase name="UT-001"/></testsuite><testcase name="UT-002"/></testsuite></testsuites>'}, want: []}
+    - {id: 今の時刻の記録, cases: *ok, stamp: 0, want: []}
+    # 結果が無い・読めない
+    - {id: 何も書かない, raw: {}, want: [R1]}
+    - {id: ほかの拡張子だけ, raw: {a.json: '{}'}, want: [R1]}
+    - {id: 空の XML, raw: {a.xml: ''}, want: [R1]}
+    - {id: 途中で切れた XML, raw: {a.xml: '<testsuite><testcase name="UT-001"/>'}, want: [R1]}
+    - {id: 1 本だけ壊れた, raw: {a.xml: '<testsuite><testcase name="UT-001"/><testcase name="UT-002"/></testsuite>', b.xml: '<'}, want: [R1]}
+    - {id: 違う形の XML, raw: {a.xml: '<coverage/>'}, want: [R1]}
+    - {id: 実体の宣言, raw: {a.xml: '<!DOCTYPE a [<!ENTITY x "y">]><testsuite><testcase name="UT-001"/><testcase name="UT-002"/></testsuite>'}, want: [R1]}
+    - {id: a.xml という名前のフォルダ, raw: {a.xml/b.txt: x}, want: [R1]}
+    - {id: 前の結果の写し（ファイルの時刻）, cases: *ok, age: 600, want: [R1]}
+    - {id: 前の結果の写し（中の時刻）, cases: *ok, stamp: 7200, want: [R1]}
+    - {id: 時間切れ, cases: *ok, sleep: 30, limit: 1, want: [R0]}
+    # 終了コード
+    - {id: 落ちた印が無いのに 0 以外, cases: *ok, code: 1, want: [R2]}
+    - {id: 落ちたのに 0, cases: '<testcase name="UT-001"><failure/></testcase><testcase name="UT-002"/>', want: [R2, R4]}
+    # 件数と印
+    - {id: 0 件, cases: '', want: [R3]}
+    - {id: 0 件で 5, cases: '', code: 5, want: [R2, R3]}
+    - {id: 落ちた, cases: '<testcase name="UT-001"><failure message="3 != 4"/></testcase><testcase name="UT-002"/>', code: 1, want: [R4]}
+    - {id: 誤り, cases: '<testcase name="UT-001"><error/></testcase><testcase name="UT-002"/>', code: 1, want: [R4]}
+    - {id: 細部の試験が落ちた, cases: '<testcase name="UT-001"/><testcase name="UT-002"/><testcase name="丸め"><failure/></testcase>', code: 1, want: [R4]}
+    - {id: 走らせ直して通った, cases: '<testcase name="UT-001"><flakyFailure/></testcase><testcase name="UT-002"/>', want: [R2, R4]}
+    - {id: 組の数にだけ失敗, raw: {a.xml: '<testsuite failures="1"><testcase name="UT-001"/><testcase name="UT-002"/></testsuite>'}, want: [R2, R4]}
+    - {id: 組にだけ誤り, raw: {a.xml: '<testsuite><error message="読み込めない"/><testcase name="UT-001"/><testcase name="UT-002"/></testsuite>'}, want: [R2, R4]}
+    - {id: 同じ UT が通って落ちる, cases: '<testcase name="UT-001 a"/><testcase name="UT-001 b"><failure/></testcase><testcase name="UT-002"/>', code: 1, want: [R4]}
+    - {id: 同じ UT が落ちて通る, files: {1.xml: '<testcase name="UT-001"><failure/></testcase>', 2.xml: '<testcase name="UT-001"/><testcase name="UT-002"/>'}, code: 1, want: [R4]}
+    - {id: 走らせ直しの印, cases: '<testcase name="UT-001"><rerunFailure/></testcase><testcase name="UT-002"/>', code: 1, want: [R4]}
+    - {id: 組の数より行が少ない, raw: {a.xml: '<testsuite tests="3"><testcase name="UT-001"/><testcase name="UT-002"/></testsuite>'}, want: [R1]}
+    - {id: 飛ばした数だけがある, raw: {a.xml: '<testsuite tests="2" skipped="1"><testcase name="UT-001"/><testcase name="UT-002"/></testsuite>'}, want: [R1]}
+    - {id: disabled, cases: '<testcase name="UT-001" status="disabled"/><testcase name="UT-002"/>', want: [R5]}
+    - {id: 飛ばした, cases: '<testcase name="UT-001"><skipped/></testcase><testcase name="UT-002"/>', want: [R5]}
+    - {id: 知らない status, cases: '<testcase name="UT-001" status="notrun"/><testcase name="UT-002"/>', want: [R5]}
+    - {id: 知らない result, cases: '<testcase name="UT-001" status="run" result="suppressed"/><testcase name="UT-002"/>', want: [R5]}
+    - {id: 知らない印の中身, cases: '<testcase name="UT-001"><inconclusive/></testcase><testcase name="UT-002"/>', want: [R5]}
+    - {id: 番号の無い知らない status, cases: '<testcase name="UT-001"/><testcase name="UT-002"/><testcase name="丸め" status="notrun"/>', want: [R5]}
+    # 番号
+    - {id: 確定した UT が無い, cases: '<testcase name="UT-001"/>', want: [R6]}
+    - {id: 別の試験だけ, cases: '<testcase name="丸め"/>', want: [R6, R6]}
+    - {id: 番号が入れ物の名前にだけある, cases: '<testcase classname="UT-001" name="合計"/><testcase name="UT-002"/>', want: [R6], told: 入れ物}
+    - {id: 1 つの名前に 2 つ, cases: '<testcase name="UT-001 と UT-002"/>', want: [R6, R6, R8]}
+    - {id: 桁の違う番号, cases: '<testcase name="UT-0010"/><testcase name="UT-002"/>', want: [R6], told: UT-010}
+    - {id: 全角の番号, cases: '<testcase name="ＵＴ－００１"/><testcase name="UT-002"/>', want: [R6]}
+    - {id: 名前の無い試験, cases: '<testcase/><testcase name="UT-001"/><testcase name="UT-002"/>', want: [R1]}
+
+# 符号の意味は tools/stacks/results.py。R0 は「確かめていない」（走らせられない・時間切れ）で、合格とも不合格の中身とも言わない
+
+# red … 小さな作り物の言語（入口は試験が置く台本）で、実装と試験の組ごとに、赤の確かめの分け。「試験」の 1 行は「番号 関数 期待値」（番号は、試験が引用符で囲む）、実装の 1 行は「関数=値」
+#   impl の値 NO は、未実装の印を投げる
+red:
+  - {id: 全部が印で落ちる, impl: "a=NO\nb=NO", test: "UT-001 a 1\nUT-002 b 2", want: {UT-001: 未実装, UT-002: 未実装}, ok: true}
+  - {id: 実装の前から通る, impl: "a=1\nb=NO", test: "UT-001 a 1\nUT-002 b 2", want: {UT-001: 通る, UT-002: 未実装}, ok: false}
+  - {id: 印まで届かない, impl: "a=5\nb=NO", test: "UT-001 a 1\nUT-002 b 2", want: {UT-001: 未確認, UT-002: 未実装}, ok: false}
+  - {id: 名前の打ち間違い, impl: "a=NO\nb=NO", test: "UT-001 aa 1\nUT-002 b 2", want: {UT-001: 未確認, UT-002: 未実装}, ok: false}
+  - {id: 飛ばす, impl: "a=NO\nb=NO", test: "UT-001 a 1\nUT-002 b skip", want: {UT-001: 未実装, UT-002: テストの誤り}, ok: false}
+  - {id: 組み立てが落ちる, impl: "a=NO", test: "UT-001 a 1\n!broken", raises: 組み立てられない}      # 結果が無いので、赤とも言わない
+  - {id: 中断でほかが走らない, impl: "a=NO!\nb=NO", test: "UT-001 a 1\nUT-002 b 2", want: {UT-001: 未実装, UT-002: テストの誤り}, ok: false}
+  - {id: 中断の後を 1 件ずつ走らせ直す, isolate: true, impl: "a=NO!\nb=NO", test: "UT-001 a 1\nUT-002 b 2", want: {UT-001: 未実装, UT-002: 未実装}, ok: true}
+  - {id: 1 件ずつでも打ち間違いは見つける, isolate: true, impl: "a=NO!\nb=NO", test: "UT-001 a 1\nUT-002 bb 2", want: {UT-001: 未実装, UT-002: 未確認}, ok: false}

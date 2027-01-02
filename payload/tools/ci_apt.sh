@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# visual-check の道具（LibreOffice・日本語のフォント）を CI に入れる。使い方: bash tools/ci_apt.sh office|fonts
+# visual-check の道具（LibreOffice・日本語のフォント）を CI に入れる。使い方: bash tools/ci_apt.sh office|fonts|screen
 # 時間の大半はパッケージの取得で、取得先が遅いと 1 回が 1 時間かかる。取得は時間の上限を付けて 3 回まで試し
 # （途中まで取った分は次の回が続きから取る）、入れる段（dpkg）は途中で止めない。
 # 取ったパッケージは $APT_CACHE（既定 ~/apt-visual）に置き、workflow が actions/cache で次の回に使う。
@@ -7,7 +7,8 @@ set -euo pipefail
 case "${1:-}" in
   office) pkgs=(libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk) ;;
   fonts) pkgs=(fonts-noto-cjk) ;;
-  *) echo "使い方: ci_apt.sh office|fonts" >&2; exit 2 ;;
+  screen) pkgs=(fonts-noto-cjk fonts-morisawa-bizud-gothic) ;;   # 画面の試験。Windows の利用者の PC にある BIZ UD ゴシックが無いと、字の幅と箱の高さが変わる
+  *) echo "使い方: ci_apt.sh office|fonts|screen" >&2; exit 2 ;;
 esac
 dir=${APT_CACHE:-$HOME/apt-visual}
 mkdir -p "$dir/partial"

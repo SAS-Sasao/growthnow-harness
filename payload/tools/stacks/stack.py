@@ -48,7 +48,7 @@ FORMATS = ("junit-xml",)                                      # results に書�
 SYNCED = ("templates", "tests/tools", "tools")                # 同期の記録に無いファイルを置けない場所（.claude と .github は案件も足す）
 CLOSED = tuple(p for p in D.HARNESS_PLACES if p not in ("db", "docker", "tests/steps"))     # 部品の根にできない場所
 # 実装が知らなくてよい汎用版の語: 道具と守りが読む環境変数（試験が実物と照らす）・手引きの未実装の印・設計で使った名前・入口と一覧の場所
-INNER_NAMES = ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
+INNER_NAMES = ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "RED_CHECK_MARKS", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
                "DEPLOY_APPROVAL", "E2E_CAPTURE_DIR", "GN_NOT_IMPLEMENTED", "GN_RESULTS")
 INNER = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(INNER_NAMES)})(?![A-Za-z0-9_])|{re.escape(D.ENTRY)}/|{re.escape(test_lock.LOCKS)}")
 URL = re.compile(r"http://127\.0\.0\.1:(\d{1,5})/\S*")
@@ -107,7 +107,7 @@ FIELDS = {
     "screens.shared": Field(str, "組の中", "画面の共通化の確かめ", "共通の部品"),
     "screens.internal": Field(str, "任意", "画面の共通化の確かめ", "社内向けの画面"),
     "screens.external": Field(str, "任意", "画面の共通化の確かめ", "社外向けの画面"),
-    "unit_id": Field(str, "任意", "静的な確かめ・結果の読み取り", "試験の名前の中の番号の形。番号の所だけを ( ) で囲んだ正規表現。書かなければ UT-001・UT_001・UT001"),
+    "unit_id": Field(str, "任意", "静的な確かめ・結果の読み取り", "試験の名前の中の番号の形。番号の所だけを ( ) で囲んだ正規表現。書かなければ UT-001・UT_001・UT001。題を行の頭や表に書く技術では書く"),
     "timeout": Field(int, "任意", "CI・赤の確かめ", "試験の入口を 1 回走らせて待つ秒。書かなければ 600"),
     "absent": Field(dict, "任意", "承認の表", "書かない欄 → 無くてよい理由。入口は `entry.` を付けずに書く。層の向き（`layers`）はどの技術でもまだ見ないので、代わりの確かめ方を書ける"),
 }
@@ -594,7 +594,7 @@ def _insides(root: pathlib.Path, d: D.Definition, kept: list[tuple[str, D.Place]
         text = _text(root / f)
         if at.kind == "test":
             real |= numbers[at.component].all(text)
-            if not d.own and _ext(f) not in spoken[at.component] | PLAIN and numbers[at.component].named(text):
+            if not d.own and _ext(f) not in spoken[at.component] | PLAIN and numbers[at.component].titled(text):
                 out.append(Finding("S3", f, f"部品 {at.component} の実装と違う拡張子の、契約の試験。同梱の道具では走らない。作り方の定義が要る"))
             continue
         if at.kind not in ("source", "internal"):             # 走りもせず、実装の担当の目にも触れない所
@@ -664,7 +664,7 @@ def locked_units(root: pathlib.Path, d: D.Definition, names: dict[int, str], by_
                 for f in lock["files"] if not d.held(f)]
         texts = [(at.component, _text(root / f)) for f in lock["files"] if (at := d.place(f)).kind == "test" and (root / f).is_file()]
         found = {(names.get(n, f"UT-{n:03}"), c) for c, text in texts for n in numbers[c].stated(text)}
-        heads[name] = {names.get(n, f"UT-{n:03}") for c, text in texts for n in numbers[c].named(text)}
+        heads[name] = {names.get(n, f"UT-{n:03}") for c, text in texts for n in numbers[c].titled(text)}
         there |= found
         if "uts" not in lock:
             out[name] = sorted(found)

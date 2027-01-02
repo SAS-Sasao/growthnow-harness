@@ -15,6 +15,7 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
+        id: ready   # ここまでの用意が成功したら、後の検査は前が落ちても全部回す（落ちた段があれば job は赤のまま）
       - name: 追加開発の承認の欄を、承認の workflow のほかが変えていないか
         env:
           BASE: origin/${{ github.base_ref }}
@@ -24,14 +25,17 @@ jobs:
         run: uv run python tools/change_log.py guard --base "$BASE" --head "$HEAD_BRANCH" --author "$AUTHOR" --sha "$SHA"
       - name: 検査
         id: check
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、event に repository が無いとき gh で公開・非公開を確かめる
         run: |
           set -o pipefail
           uv run python tools/spec_check.py | tee report.md
       - name: DDL が YAML と合っているか
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: uv run python tools/gen_ddl.py --check
       - name: 人が読む形（deliverables/）が原本の YAML と合っているか
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           set -o pipefail
           uv run python tools/render.py --check | tee -a report.md

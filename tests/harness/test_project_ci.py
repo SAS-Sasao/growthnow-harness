@@ -52,7 +52,7 @@ def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分�
     assert plan["steps"][0]["with"]["fetch-depth"] == 0         # 変わったファイルを base と比べる
     step = next(s for s in plan["steps"] if s.get("id") == "plan")
     assert step["env"] == {"CI_SCOPE": "auto"} and "tools/ci_shard.py --plan --under tests/tools" in step["run"]
-    assert plan["outputs"] == {k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}
+    assert plan["outputs"] == {**{k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}, "parts": "${{ steps.parts.outputs.parts }}"}
     assert tools["needs"] == "plan" and "if" not in tools         # 道具の試験を飛ばしてよい PR は無い
     assert tools["strategy"] == {"fail-fast": False, "matrix": {"shard": "${{ fromJSON(needs.plan.outputs.shards) }}"}}
     assert tools["env"] == {"SHARD": "${{ matrix.shard }}", "SHARDS": "${{ needs.plan.outputs.count }}",
@@ -75,6 +75,88 @@ def test_案件のテストは道具の試験を待たず_いつも全部を回�
     assert "-rs" in run and "--durations=0" in run
     for tool in ("spec_check.py --build", "test_lock.py check --base", "loop_check.py --base"):
         assert tool in run, tool
+
+
+def test_作り方の定義の部品ごとに_用意_点検_試験_生成物_赤の見直しを別の実行環境で回す():
+    """部品の無い案件でも「-」の 1 組が回って合格する。組が 0 個だと job が飛び、まとめの「飛ばしは不合格」と食い違う。"""
+    jobs = load("ci.yml")["jobs"]
+    (plan,) = [s for s in jobs["plan"]["steps"] if s.get("id") == "parts"]
+    assert "tools/stacks/parts.py list" in plan["run"] and "--base" in plan["run"] and "pipefail" in plan["run"] and "if" not in plan       # 定義が使えないときは、部品が無いと読まずに落ちる
+    job = jobs["parts"]
+    assert job["needs"] == "plan" and "if" not in job
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"part": "${{ fromJSON(needs.plan.outputs.parts) }}"}}
+    assert job["env"] == {"PART": "${{ matrix.part }}"} and job["steps"][0]["with"]["fetch-depth"] == 0
+    assert "${{" not in runs(job) and "services" not in job                # DB は部品の定義が起こす。同じ番号の DB を並べない
+    want = [f'tools/stacks/parts.py {c} "$PART"' for c in ("prepare", "lint", "test", "generate", "replay")]
+    at = [next(i for i, s in enumerate(job["steps"]) if w in s.get("run", "")) for w in want]
+    assert at == sorted(at) and len(set(at)) == len(at)
+    for i in at[1:4]:                                            # 点検が落ちても、試験の結果を見る。用意が落ちたら、どれも走らせない
+        assert i == at[4] or job["steps"][i].get("if") in (None, "${{ !cancelled() && steps.prepare.outcome == 'success' }}")
+    assert job["steps"][at[4]]["if"] == "${{ !cancelled() && steps.prepare.outcome == 'success' && github.event_name == 'pull_request' }}"
+
+
+def test_案件のテストの前に_定義の照らしと部品の用意をする():
+    """シナリオは部品を外から叩くので、案件のテストの実行環境にも部品の道具が要る。"""
+    steps = load("ci.yml")["jobs"]["app"]["steps"]
+    at = lambda word: next(i for i, s in enumerate(steps) if word in s.get("run", ""))  # noqa: E731
+    assert at("tools/stacks/parts.py prepare --all") < at("uv run pytest")
+    # 部品の DB のつなぐ先を、後の段（db/schema.sql の流し込みと、同梱の部品の試験）に渡さない。シナリオの部品は、自分で道具に聞く
+    assert steps[at("tools/stacks/parts.py prepare --all")]["run"].startswith("GITHUB_ENV= ")
+    assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "pull_request" not in steps[at("tools/stacks/stack.py check")].get("if", "")
+
+
+BASE_IF_PR = "${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || '' }}"   # PR のときだけ、比べる元を渡す式（PR でなくても段は回す）
+
+
+@pytest.mark.parametrize("name, job, first, count", [
+    ("ci.yml", "app", "tools/stacks/stack.py check", 8), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
+    ("spec-check.yml", "spec-check", "change_log.py guard", 7), ("nightly.yml", "checks", "tools/spec_check.py", 4)])
+def test_前の検査が落ちても_後の検査を全部回し_job_は赤のまま(name, job, first, count):
+    """1 つ直すたびに次の違反が見つかると、回し直しが段の数だけ要る。用意（道具を入れる段）が落ちたときだけ飛ばす。"""
+    data = load(name)["jobs"][job]
+    steps = data["steps"]
+    checks = steps[next(i for i, s in enumerate(steps) if first in s.get("run", "")):]
+    assert len(checks) == count                                                          # 段を足したら、ここと条件を見直す
+    for s in checks[1:]:                                                                 # 条件は、許した文との一致で見る。足すと、いつも飛ぶ段や、片方の起動だけの段が作れる
+        only = [" && github.event_name == 'pull_request'"] if re.search("FETCH_HEAD|--base", s["run"].replace(BASE_IF_PR, "")) and "parts.py test" not in s["run"] else [""]
+        assert s.get("if") in [f"${{{{ !cancelled(){x}{y} }}}}" for x in ("", *(f" && steps.{i}.outcome == 'success'" for i in ("ready", "prepare"))) for y in only] \
+            + ["always()"] * (name == "spec-check.yml" and "report.md" in s["run"] and re.findall(r"tools/\S+", s["run"]) in ([], ["tools/work_overlap.py"])), s.get("name")
+    # GitHub は、落ちた段が 1 つでもあれば job を不合格にする。それを消す書き方が無いことを見る
+    assert "continue-on-error" not in data and not [s for s in steps if "continue-on-error" in s]
+    for s in checks:                                                                     # 失敗を飲む書き方。許すのは、試験が 0 件の終わりの値と、PR へ書く 2 通り目と、知らせるだけの「重なり」の断りだけ
+        left = s["run"].replace(BASE_IF_PR, "").replace("|| [ $? -eq 5 ]", "").replace('tools/work_overlap.py pr "$N" --base "$BASE" || echo "ほかの作業との重なり: 確かめていません', "", 1)
+        assert not re.search(r"\|\||&&\s*false|;\s*(true|:)\s*$|set \+e", left if "gh pr comment" not in left else ""), s.get("name")
+    ready = {m for s in checks for m in re.findall(r"steps\.(\w+)\.outcome", str(s.get("if", "")))}
+    assert ready <= {s.get("id") for s in steps}                                          # 名前を書き間違えると、いつも飛ぶ
+
+
+@pytest.mark.parametrize("name", sorted(p.name for p in (ROOT / "payload/.github/workflows").glob("*.yml")))
+def test_赤の見直しと_比べる元を見る_job_は_履歴を全部取り出す(name):
+    """浅い履歴では、範囲も、前に承認された入口も見つからない。"""
+    for job, data in load(name)["jobs"].items():
+        if re.search(r"parts\.py replay|loop_check\.py|test_lock\.py check --base", runs(data)):
+            out = next(s for s in data["steps"] if "actions/checkout" in s.get("uses", ""))
+            assert (out.get("with") or {}).get("fetch-depth") == 0, (name, job)
+
+
+def test_部品の試験の段は_PR_では比べる元を渡す():
+    step = next(s for s in load("ci.yml")["jobs"]["parts"]["steps"] if "parts.py test" in s.get("run", ""))
+    assert 'base=(--base FETCH_HEAD)' in step["run"] and step["run"].rstrip().endswith('parts.py test "$PART" "${base[@]}"')
+
+
+def test_毎晩の画面の試験は_利用者の_PC_と同じ言語_時刻_書体で回す():
+    """日付の欄の並び・今日の日付・箱の高さが変わり、離れた所の試験が落ちる。案件の言語が違えば、リポジトリの変数で替える。"""
+    job = load("nightly.yml")["jobs"]["screen"]
+    assert job["env"] == {"LANGUAGE": "${{ vars.SCREEN_LANGUAGE || 'ja_JP:ja' }}", "TZ": "${{ vars.SCREEN_TZ || 'Asia/Tokyo' }}"}
+    assert "bash tools/ci_apt.sh screen" in runs(job)
+    sets = dict(re.findall(r"^  (\w+)\) pkgs=\((.*?)\)", (ROOT / "payload/tools/ci_apt.sh").read_text(encoding="utf-8"), re.M))
+    assert {"fonts-noto-cjk", "fonts-morisawa-bizud-gothic"} <= set(sets["screen"].split())
+    assert sets["fonts"] == "fonts-noto-cjk"                                              # 文書の見た目の検査の書体は変えない
+
+
+def test_毎晩_作り方の定義の部品の試験も全部回す():
+    (step,) = [s for s in load("nightly.yml")["jobs"]["checks"]["steps"] if "tools/stacks/parts.py" in s.get("run", "")]
+    assert "parts.py prepare --all" in step["run"] and "parts.py test --all" in step["run"] and "!cancelled()" in step["if"]
 
 
 def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間の上限も同じ値を渡す():
@@ -259,7 +341,7 @@ exit $NPM_CODE
 ])
 def test_PR_で_画面の単体の試験を回し_無ければ_まだ無いと出す(tmp_path, files, npm_code, collect, code, word):
     step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if s.get("name") == "画面の単体の試験")
-    assert not set(step) & {"if", "continue-on-error"} and "${{" not in step["run"]
+    assert step.get("if") == "${{ !cancelled() }}" and "continue-on-error" not in step and "${{" not in step["run"]   # 前の段が落ちても飛ばさない。ほかの条件は付けさせない
     tools = {f"tools/{n}": (ROOT / "payload/tools" / n).read_text(encoding="utf-8") for n in ("test_lock.py", "web_tests.py")}
     for rel, text in {**tools, **files}.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -311,6 +393,34 @@ def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が
     assert "CI_SKIP_E2E" not in json.dumps(job, ensure_ascii=False)
     assert "docker/e2e-up.sh" in run and "tests/e2e" in run and "exit 1" in run and "playwright install" in run
     assert "-rs" in run
+
+
+@pytest.mark.parametrize("files, up, prepared", [
+    ({"docker/e2e-up.sh": "echo 案件の台本 >> log"}, "案件の台本", False),
+    ({"docker/e2e-up.sh": "echo 案件の台本 >> log", "tools/stacks/e2e-up.sh": "echo 定義 $* >> log"}, "案件の台本", False),      # 台本を持つ案件は今までどおり
+    ({"tools/stacks/e2e-up.sh": "echo 定義 $* >> log"}, "定義", True),
+    ({"tools/stacks/e2e-up.sh": "echo 定義 $* >> log; exit 1"}, None, False),                                                # 定義にも起こし方が無い
+    ({}, None, False)], ids=["台本", "台本と定義", "定義", "定義に無い", "どちらも無い"])
+def test_毎晩の画面の試験の前に_台本か作り方の定義でアプリを起こす(tmp_path, files, up, prepared):
+    for name, text in {**files, "tests/e2e/a/test_a.py": "", "bin/uv": '#!/bin/sh\necho "uv $* [$GITHUB_ENV]" >> log\n'}.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    (tmp_path / "bin/uv").chmod(0o755)
+    names = [s.get("name") for s in load("nightly.yml")["jobs"]["screen"]["steps"]]
+    todo = ["画面を通す試験があるか", "部品の用意", "アプリを立ち上げる"]
+    assert [n for n in names if n in todo] == todo
+    env = {"PATH": f"{tmp_path}/bin:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md"), "GITHUB_OUTPUT": str(tmp_path / "o"), "GITHUB_ENV": str(tmp_path / "env")}
+    codes = []
+    for name in todo:
+        codes.append(subprocess.run(["bash", "-e", "-c", screen_step(name)], cwd=tmp_path, capture_output=True, text=True, env=env, check=False).returncode)
+        if codes[-1]:
+            break
+    log = (tmp_path / "log").read_text().splitlines() if (tmp_path / "log").exists() else []
+    if up is None:
+        assert codes == [1] and not (tmp_path / "o").exists()
+        return
+    assert codes == [0, 0, 0] and log[-1].strip() == up
+    assert ("uv run python tools/stacks/parts.py prepare --all []" in log) == prepared      # つなぐ先を後の段に渡さない
 
 
 def test_毎晩_道具の全件は_判定が_skip_と言ったときだけ飛ばす():

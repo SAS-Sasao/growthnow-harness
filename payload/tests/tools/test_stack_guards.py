@@ -889,4 +889,8 @@ def test_入口の中身は_gitの印でなく実物で比べる(tmp_path):
 def test_入口と定義は_人の承認を通ってからmainに入る():
     waits = yaml.safe_load((ROOT / "templates/standards/lead-authority.yaml").read_text(encoding="utf-8"))["merge_always_wait_paths"]
     assert {"script/gn/*", DEF, JSON} <= set(waits)
+
+
+@pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する（承認の表は案件が書き換える物で、前に作った案件には後の行が無い）")
+def test_ひな形の_CODEOWNERS_は_入口を人に回す():
     assert "/script/gn/" in {x.split()[0] for x in (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8").splitlines() if x.startswith("/")}

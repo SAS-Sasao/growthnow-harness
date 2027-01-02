@@ -61,7 +61,7 @@ def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分�
     # ${{ }} を run に使わない。環境変数が無い所（汎用版の E2E が run をそのまま回す）では、全部を 1 組で回す
     assert "${{" not in run
     assert 'tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}"' in run
-    assert "-rs" in run and "--durations=0" in run and "$files" in run
+    assert "-rfEs" in run and "--durations=0" in run and "$files" in run
     # auto は物理コアの数（GitHub の 4 vCPU では 2）になり、loadfile は重いファイル 1 本が最後に残る
     assert "-n logical --dist worksteal" in run
 
@@ -72,7 +72,7 @@ def test_案件のテストは道具の試験を待たず_いつも全部を回�
     assert app["steps"][0]["with"]["fetch-depth"] == 0
     run = runs(app)
     assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 並べずに全部（案件のテストが無ければ 5）
-    assert "-rs" in run and "--durations=0" in run
+    assert "-rfEs" in run and "--durations=0" in run
     for tool in ("spec_check.py --build", "test_lock.py check --base", "loop_check.py --base"):
         assert tool in run, tool
 
@@ -394,7 +394,7 @@ def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が
     run = runs(job)
     assert "CI_SKIP_E2E" not in json.dumps(job, ensure_ascii=False)
     assert "docker/e2e-up.sh" in run and "tests/e2e" in run and "exit 1" in run and "playwright install" in run
-    assert "-rs" in run
+    assert "-rfEs" in run
 
 
 @pytest.mark.parametrize("files, up, prepared", [

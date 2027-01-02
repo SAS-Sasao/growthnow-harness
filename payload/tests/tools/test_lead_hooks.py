@@ -8,6 +8,8 @@ import sys
 
 import pytest
 
+from own_tools import plain
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
 LEAD = {"GROWTHNOW_LEAD": "1"}
@@ -22,8 +24,8 @@ def merge_to_main(root):
                        check=True, capture_output=True)
 
 
-def run(script, payload, env=None, root=ROOT):
-    e = dict(os.environ, CLAUDE_PROJECT_DIR=str(root))
+def run(script, payload, env=None, root=None):
+    e = dict(os.environ, CLAUDE_PROJECT_DIR=str(root or plain()))
     for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "GROWTHNOW_LEAD_BASE"):
         e.pop(k, None)
     e.update(env or {})
@@ -36,12 +38,12 @@ def decision(out):
     return (out.get("hookSpecificOutput") or {}).get("permissionDecision", "allow")
 
 
-def bash(cmd, agent="", env=LEAD, root=ROOT):
+def bash(cmd, agent="", env=LEAD, root=None):
     return decision(run("guard_bash.py", {"agent_type": agent, "tool_input": {"command": cmd}}, env, root))
 
 
-def write(path, agent="", env=LEAD, root=ROOT):
-    return decision(run("guard_write.py", {"agent_type": agent, "tool_input": {"file_path": str(root / path)}}, env, root))
+def write(path, agent="", env=LEAD, root=None):
+    return decision(run("guard_write.py", {"agent_type": agent, "tool_input": {"file_path": str((root or plain()) / path)}}, env, root))
 
 
 @pytest.fixture

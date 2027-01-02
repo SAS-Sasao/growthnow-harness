@@ -40,6 +40,7 @@ SELF = f"{D.COMPILE.rpartition('/')[0]}/{HERE.name}"     # 知らせに書く命
 WAIT = 120           # 秒。起こしてから alive の応答を待つ上限
 GRACE = 20           # 秒。常駐する部品に止める合図を送ってから、止め切るまで。入れ物（コンテナ）を前に出たまま動かす入口は、片付けに 10 秒ほどかかる
 LIMIT = 600          # 秒。入口 1 回の上限（定義の timeout が無いとき）
+SETTLE = 0.5         # 秒。最後のシナリオの後、落ちかけた部品が落ち終わるのを待つ。シナリオの数によらず 1 度だけ
 STOP = GRACE * 3     # 秒。up の見張りが、部品を全部止め終わるのを待つ上限。部品には一度に合図を送るので、数によらない
 BODY = 50 << 20      # 応答の本文の上限
 LOGS = "out/nightly/app"                                 # up が起こした部品の記録。毎晩の実行が、落ちたときに out/nightly を残す
@@ -386,6 +387,21 @@ class Apps:
         limit = time.monotonic() + WAIT
         for p in self.residents:
             p.wait(limit)
+
+    def finish(self) -> None:
+        """最後のシナリオの後に 1 度だけ呼ぶ。返事の後、落ち終わるまでに間がある部品は、シナリオの終わりの問いには応える。
+        次のシナリオが無いと見る所が無いので、少し待ってもう一度見てから止める。"""
+        fallen = None
+        if any(p.proc for p in self.residents):
+            time.sleep(SETTLE)
+            fallen = next((why for p in self.residents if (why := p.lost())), None)
+        try:
+            self.stop()
+        except StackError:
+            if not fallen:                                 # 初めの理由を言う
+                raise
+        if fallen:
+            raise StackError(f"最後のシナリオの後に落ちた。{fallen}")
 
     def stop(self) -> None:
         """全部を止める。止めきれない物があっても、ほかを止めてから言う。"""

@@ -13,6 +13,8 @@
 
 ## 使う人向け
 
+何ができる仕組みかは、[1 枚で見る頁](https://sas-sasao.github.io/growthnow-harness/showcase.html)にまとめた。
+
 初めての人は、次の順に読む。
 
 1. [はじめに](https://sas-sasao.github.io/growthnow-harness/guide-start.html): 全体の流れ、準備、案件の作り方
@@ -101,7 +103,7 @@ tests/harness/     管理コマンドのテスト
 
 | 場所 | 中身 |
 |---|---|
-| `.claude/agents/` | チームの担当 33（業務分析・非機能・アーキテクト・見積・PM・図・設計・実装・テスト・レビューなど） |
+| `.claude/agents/` | チームの担当 35（業務分析・非機能・アーキテクト・見積・PM・図・設計・実装・テスト・レビューなど） |
 | `.claude/skills/` | `/pj`・`/doc-talk`・各チームと工程の Skill |
 | `tools/` | 検査 `spec_check.py`、文書の生成 `render.py`、図 `diagrams.py`、スライド `render_slides.py`、成果物の関連の図 `doc_map.py`、根拠の表し方 `refs.py`、改版履歴 `revisions.py`、見た目の検査 `visual_check.py` など |
 | `templates/` | 公的な様式 `public/`、スライドの様式 `slides/`、記載事項の一覧 `checklists/`、アイコン `icons/`、体裁 `style.yaml` |

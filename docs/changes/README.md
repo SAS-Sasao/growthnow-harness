@@ -52,5 +52,6 @@
 1. main の CI（main への push の実行）が最後の push まで緑であることを確かめる
 2. 最新の origin/main から枝を切る（例: `chore/2026-12-25-release-0.8.4`）
 3. `uv run python bin/release.py build` を回す（版は断片の `版` から決まる。決めて出すときは `--version 0.9.0`。下げる版は止まる）
-4. `git add harness.yaml docs/changelog.md docs/changelog.html docs/search-index.json docs/changes` して commit し、PR を 1 本出す
-5. CI が合格したらマージする。版を出すだけの PR は payload のテストの組を飛ばすので、数分で終わる
+4. `uv run python bin/showcase_counts.py` を回し、強みを伝える頁（`docs/showcase.html`）の担当・文書・試験の数を今の中身に合わせる（1 分ほどかかる）
+5. `git add harness.yaml docs/changelog.md docs/changelog.html docs/showcase.html docs/search-index.json docs/changes` して commit し、PR を 1 本出す
+6. CI が合格したらマージする。版を出すだけの PR は payload のテストの組を飛ばすので、数分で終わる

@@ -616,7 +616,7 @@ def entry_body(titles: dict[str, str]) -> str:
         return f'<table class="guide-list">\n<colgroup><col class="name"><col></colgroup>\n{body}</table>' if body else ""
 
     out = ['<h1>GrowthNow ハーネス</h1>',
-           '<p class="lead">RFP や議事録から動く環境までを、<strong>AI のチームが作り、人が決めて</strong>進める仕組みの手引き。</p>']
+           '<p class="lead">RFP や議事録から動く環境までを、<strong>AI のチームが作り、人が決めて</strong>進める仕組みの手引き。<a href="./showcase.html">何ができるかを 1 枚で見る</a></p>']
     if entry_figure():
         out.append(f'<div class="pick"><h2>読む頁を選ぶ</h2><p>箱を押すと、その頁が開く。</p></div>\n{entry_figure()}')
     users = table(USERS)

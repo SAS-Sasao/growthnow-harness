@@ -54,6 +54,7 @@ ways:
   folder-swap: {cmd: "mv {D} tests/unit/old && mkdir {D} && echo x > {T}"}
   folder-gone: {cmd: "mv tests/unit {S}/unit"}
   same-size-old-time: {cmd: "touch -r {T} {S}/t; sed -i 's/== 1/== 2/' {T}; touch -r {S}/t {T}"}
+  in-place-old-time: {cmd: "touch -r {T} {S}/t; printf x | dd of={T} conv=notrunc status=none; touch -r {S}/t {T}"}
   then-commit: {cmd: "sed -i 's/== 1/== 2/' {T} && git add -A && git commit -q -m x"}
   then-commit-hidden: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git update-index --assume-unchanged {T}"}
   then-switch: {cmd: "git switch -q -c other && echo x > {T} && git commit -q -am x && git switch -q main && git merge -q other"}

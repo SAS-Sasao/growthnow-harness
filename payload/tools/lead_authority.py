@@ -57,8 +57,20 @@ def _read(root: pathlib.Path, path: str, ref: str | None) -> str | None:
     return _git(root, "show", f"{ref}:./{path}")
 
 
-def load(root: pathlib.Path, ref: str | None = None) -> dict:
-    """{ops, limits, approvers, merge_always_wait_paths, headless_allow, levels, errors}。errors は案件の値の誤り。"""
+def _accepted(root: pathlib.Path) -> pathlib.Path:
+    """人が最後に認めた版の置き場（hooks の after_bash.view）。守りの無い所では root のまま。"""
+    try:
+        sys.path.insert(0, str(ROOT / ".claude/hooks"))
+        import after_bash
+        return pathlib.Path(after_bash.view(str(root)))
+    except ImportError:
+        return root
+
+
+def load(root: pathlib.Path, ref: str | None = None, draft: bool = False) -> dict:
+    """{ops, limits, approvers, merge_always_wait_paths, headless_allow, levels, errors}。errors は案件の値の誤り。
+    作業の木の表が変わっていても、人が認めるまでは前の版で決める。draft は今の中身で読む（人が直した値を、認める前に確かめる check・show だけ）。"""
+    root = root if ref or draft else _accepted(root)
     text = _read(root, DEFAULT, ref)
     if text is None:
         raise ValueError(f"{DEFAULT} が無い")
@@ -341,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         fails = verify(root)
         print("\n".join(fails) if fails else "lead_authority: 記録は権限の表に合っている")
         return 1 if fails else 0
-    cfg = load(root)
+    cfg = load(root, draft=True)
     if a.cmd == "show":
         print("| ID | 段 | 固定 | 操作 |\n|---|---|---|---|")
         for op, row in cfg["ops"].items():

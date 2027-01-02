@@ -203,6 +203,9 @@ def working(root) -> str | None:
     return None
 
 
+PEOPLE = ("claude", "Runner.Worker")                                # 端末の殻のほかに、人が起こしたと言える物: 会話・GitHub の job
+
+
 def chain():
     """自分から親へたどったプロセス。（名前, 端末を持つ会話の頭か, 環境変数）。読めない環境変数は空。"""
     pid = os.getpid()
@@ -234,7 +237,7 @@ def unattended() -> bool:
     for name, leads, env in chain():
         if _marked(env):
             return True
-        there |= leads or name in ("claude", "Runner.Worker")
+        there |= leads or name in PEOPLE
     return not there
 
 

@@ -12,6 +12,7 @@ import shlex
 from _fail_closed import deny_unsure, fail_closed, read_strict
 
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
+import after_bash
 from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, nobody, policy, rel,
                      root, test_locks, who)
 from _answer import ANSWER, PLACE, answer_reason, record_reason
@@ -19,13 +20,15 @@ from _lead_bash import (BLOCKS, PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, fin
                         moving as moves_place, parse_git, placed, plan_reason, redirect_targets, root_reason, run_targets, shell_args,
                         signal_reason, strip_comments, tool_outputs, unread_reason, unwrap)
 from _shell_text import LITERAL, read_shell
-from _definition import DEFINED, NAMES, defined, definition, place_reason, table
+from _definition import DEFINED, NAMES, defined, definition, place_reason, rules, table
 from _unattended import unknown_reason
 from _web_tests import is_web_test, web_tests
 from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
                              commands, publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
 
 inp = read_strict()
+if not after_bash.sound(str(root(inp)), os.path.dirname(os.path.abspath(__file__))):      # 守りの写しが書き換わっている。settings.json の文が、案件の側で見直す
+    raise SystemExit(3)
 cmd = (inp.get("tool_input") or {}).get("command", "")
 agent = who(inp)
 
@@ -636,7 +639,7 @@ GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-pr
 
 def taken(c: str, allowed: list[str]) -> list[str]:
     """試験と守りの設定のうち、書いてよい場所でない所から動かす物。作り方の定義のある案件では、定義（動かすと、無い案件に見える）と入口も。"""
-    own = [d for d in NAMES if os.path.lexists(root(inp) / d)]
+    own = [d for d in NAMES if os.path.lexists(rules(root(inp)) / d)]
     guarded = (*GUARDED, *own, *["script/gn/"] * bool(own))
     return [s for s in dict.fromkeys([*move_sources(c, links=False), *at_place[1]]) if not match(s, allowed) and not s.startswith(".claude/state/")
             and any((s + "/").startswith(g) or s == g or g.startswith(s + "/") for g in guarded)]
@@ -702,7 +705,7 @@ if (reason := answer_reason(cmd) or record_reason(cmd) or placed_answer) and (ag
 if agent in pol["agents"] or agent in ("loop-main", "lead"):
     locks = test_locks().LOCKS
     touched = targets + sources
-    held = [p.relative_to(root(inp)).as_posix() for p in (root(inp) / locks).glob("*.json")]
+    held = [p.relative_to(rules(root(inp))).as_posix() for p in (rules(root(inp)) / locks).glob("*.json")]
     if any(t == locks or t.startswith(locks + "/") or any(spreads(t, f) for f in held) for t in touched) or (
             re.search(r"(^|[\s;&|])(rm|mv)\s", cmd) and any(covers(t, locks) for t in touched)):
         deny(f"{locks}/（テストの確定の一覧）は tools/test_lock.py だけが書く")
@@ -714,7 +717,7 @@ if agent == "test-writer" and any(t.startswith(test_locks().HARNESS_TESTS) for t
     deny(f"{agent} は汎用版の道具のテスト（{test_locks().HARNESS_TESTS}）を Bash でも書けない")
 if (agent == "test-writer" or g and agent in DEFINED) and targets:
     try:
-        held = test_locks().locked(root(inp))
+        held = test_locks().locked(rules(root(inp)))
     except ValueError as e:
         deny(f"テストの確定の一覧が読めないので、{agent} は書かない（{e}）")
     if hit := sorted(f for f in held if any(reaches(t, f) for t in targets + sources)):

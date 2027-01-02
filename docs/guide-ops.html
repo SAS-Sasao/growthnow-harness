@@ -1077,9 +1077,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p><code class="nw">docker/</code>・<code class="nw">Dockerfile</code>・根の compose・<code class="nw">.devcontainer/</code> は、人がいない間に変わっても止めない（外の相手の模擬を、手順どおりに作れるようにするため）。取り込み先と違うファイルの名前を、会話の終わりと PR の本文に出すので、人が差を見る。</p>
-<p>会話の中で任せた印（<code class="nw">.claude/state/lead/active</code>）が消えた・変わったときも、止めて人に聞く。人が戻るまで、人がいない間の守りは続く。任せるのを終えるときは、Esc で止めるか、<code class="cc nw">/lead 戻り</code>・<code class="cc nw">/lead 止める</code> のどちらかを打ち、<code>! rm .claude/state/lead/active</code> を打つ（順は逆でもよい）。これでは止まらず、外れたことを 1 度知らせる。ほかの言葉を打っただけでは、人が戻ったとはみなさない。予定の作業や裏の担当の報告も、会話には入力として届くためである。</p>
-<p>残っている違いと、人が打つ命令は、会話の始め・終わり・受け箱・PR の本文に出る。PR の検査も、base と違う守る物の一覧を出す（知らせるだけで、認めるのは PR の承認）。</p>
+<p><code class="nw">docker/</code>・<code class="nw">Dockerfile</code>・根の compose・<code class="nw">.devcontainer/</code> は、人がいない間に変わっても止めない（外の相手の模擬を、手順どおりに作れるようにするため）。取り込み先と違うファイルの名前を、会話の終わりと PR の本文に出すので、人が差を見る。人が戻った後も、会話の始め・終わり（会話ごとに 1 度）・受け箱・PR の本文に、main に入るまで出す。</p>
+<p>違いが残っている間、守りは<strong>人が最後に認めた版</strong>で決める。権限の表（<code>templates/standards/lead-authority.yaml</code>）・案件の値（<code>docs/00-project/lead-policy.yaml</code>）・作り方の定義・確定の一覧と、守りの台本・担当の表・道具（<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>）が当たる。受け箱に書いて聞いても、認めたことにはならない。人が <code class="nw">lead-policy.yaml</code> などを端末やエディタで直したときも、次の表の <code class="nw">accept</code> を打つまでは前の値で動く。直した値の確かめは <code>uv run python tools/lead_authority.py check</code> でできる。</p>
+<p>会話の中で任せた印（<code class="nw">.claude/state/lead/active</code>）が消えた・変わったときも、止めて人に聞く。人が戻るまで、人がいない間の守りは続く。任せるのを終えるときは、Esc で止めるか、<code class="cc nw">/lead 戻り</code>・<code class="cc nw">/lead 止める</code> のどちらかを打ち、<code>! rm .claude/state/lead/active</code> を打つ（順は逆でもよい）。これでは止まらず、外れたことを 1 度知らせる。ほかの言葉を打っただけでは、人が戻ったとはみなさない。予定の作業や裏の担当の報告も、会話には入力として届くためである。担当の命令が動いている間に戻ったときは、もう 1 度 <code class="cc nw">/lead 戻り</code> と打つように出ることがある（命令が自分で作った跡と見分けられないため）。「人の会話からの知らせと確かめられない」と出たときは、会話の外の端末で印を消し、次の表の <code class="nw">accept</code> を打つ。</p>
+<p>任せている間に印や守りの控えが消えた・壊れたときは、人がいないとみなして止める。1 度も任せていない会話と、人が戻った後の会話は、控えが無くても止まらない。</p>
+<p>残っている違いと、人が打つ命令は、会話の始め・終わり・受け箱・PR の本文に出る（人がいない間に聞いた後の終わりには出ない。受け箱と PR の本文に出る）。PR の検査も、base と違う守る物の一覧を出す（知らせるだけで、認めるのは PR の承認）。</p>
 <p>人は、会話の外の端末で次を打つ。AI の命令からは動かない。</p>
 <div class="tbl stack">
 <table class="n1">
@@ -1116,7 +1118,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>「守り（after_bash）が動かない」</td>
-<td><div class="cw xl"><span class="s">人の会話は止まらない（人がいない間だけ止まる）。</span><span class="s"><code class="nw">.claude/hooks/</code> と <code class="nw">tools/</code> の変更を見て直す。</span><span class="s">守りは <code class="nw">.git/growthnow-after/code</code> の写しで動いている。</span><span class="s">写しだけが壊れたときは、フォルダごと消せば作り直す</span></div></td>
+<td><div class="cw xl"><span class="s">人の会話は止まらない（人がいない間だけ止まる）。</span><span class="s"><code class="nw">.claude/hooks/</code> と <code class="nw">tools/</code> の変更を見て直す。</span><span class="s">守りは <code class="nw">.git/growthnow-after/code</code> の写しで動いている。</span><span class="s">写しが壊れた・書き換わったときは、案件の側の物で見直し、認めた版から作り直す</span></div></td>
 </tr>
 <tr>
 <td>「新しい版の守りが動かない」</td>

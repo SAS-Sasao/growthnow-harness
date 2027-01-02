@@ -2,7 +2,7 @@
 
   <命令> [--root 案件] [--component 部品]…    部品を書かなければ全部。打ち方の例は汎用版の手引き「作り方の定義」
     check      DB を起こす compose のファイル（env.services）の静的な確かめ。Docker は要らない
-    prepare    check → 入口 setup と版の照らし（全部の部品。落ちた訳は最後にまとめて出す）→ DB を起こし、healthcheck の合格まで待つ → db_reset を 2 度 → 接続の値を CI の後の段へ渡す。
+    prepare    check → 入口 setup と版の照らし（Docker が無くても全部の部品を見て、足りない物を最後にまとめて出す）→ DB を起こし、healthcheck の合格まで待つ → db_reset を 2 度 → 接続の値を CI の後の段へ渡す。
                途中で落ちるか止められたら、起こした DB を片付ける
     reset      db_reset を打つ。この道具が起こした DB が動いている時だけ
     down       この道具が起こした DB を、データごと消す
@@ -37,6 +37,7 @@ import source_yaml as yaml  # noqa: E402
 from stacks import definition as D  # noqa: E402
 from stacks import launch  # noqa: E402
 
+SAID = 1500                                                         # 字。まとめに写す、落ちた入口の出力の終わり
 SECONDS = {"setup": 900, "up": 180, "db_reset": 120}                # 待つ秒の上限
 # DB のファイルに書ける欄。ほかの組・機械・ファイルに手が届く欄と、起きない・2 つ起きる欄は、ここに入れない
 TOP = ("services", "volumes", "x-env")
@@ -64,7 +65,11 @@ LOCAL = ("unix://", "npipe://")                                     # この機�
 
 
 class Failed(Exception):
-    """そろえられない（終了コード 1）。"""
+    """そろえられない（終了コード 1）。said は落ちた入口の出力の終わり、note は渡さなかった環境変数の名前。"""
+
+    def __init__(self, why: str, said: str = "", note: str = ""):
+        super().__init__("\n".join(filter(None, [why, note])))
+        self.why, self.said, self.note = why, said, note
 
 
 class CannotRun(Exception):
@@ -315,15 +320,19 @@ class Environment:
         return out
 
     def prepare(self) -> None:
-        self.start()
-        lacks = []
-        for c in self.parts:                                        # 人に頼む物を 1 度に出す。1 つ目で止まると、頼み直しが部品の数だけ起きる
+        self._agreed()
+        lacks: list[Exception] = []                                 # 人に頼む物を 1 度に出す。1 つ目で止まると、頼み直しが部品の数だけ起きる
+        if self.files and not shutil.which("docker"):
+            lacks.append(CannotRun(self._no_docker()))              # Docker が無くても、道具は見られる。別の機械の Docker なら、ここで止まる
+        else:
+            self._local()
+        for c in self.parts:
             try:
                 self._setup(c)
-            except Failed as e:
-                lacks.append(str(e))
-        if lacks:
-            raise Failed("\n".join(lacks))
+            except (Failed, CannotRun) as e:
+                lacks.append(e)
+        if lacks:                                                   # 1 つでも足りなければ、DB は起こさない
+            raise (CannotRun if any(isinstance(e, CannotRun) for e in lacks) else Failed)(_summary(lacks))
         begun: list[str] = []
         try:
             for name in self.files:
@@ -353,13 +362,17 @@ class Environment:
 
     def start(self) -> None:
         """書き間違いと、つなぐ先の Docker を、何も起こさないうちに見る。"""
+        self._agreed()
+        self._local()
+
+    def _agreed(self) -> None:
+        """DB のファイルの書き間違いが無く、入口が承認された物か。"""
         if out := self.check():
             raise Failed("\n".join(out))
         for c in self.parts:                                        # 承認の前の入口なら、DB も起こさない（入口を起こす時にも、launch がまた見る）
             for path in filter(None, (self.entry(c, "setup"), self.entry(c, "db_reset"))):
                 if why := launch.unapproved(self.root, path, past=self.past):
                     raise CannotRun(why)
-        self._local()
 
     def unreset(self) -> list[str]:
         """戻す部品が 1 つも無い DB と、その理由。"""
@@ -409,11 +422,14 @@ class Environment:
         if not self.files or self._engine:
             return
         if not shutil.which("docker"):
-            raise CannotRun(f"Docker が無いので、{'・'.join(self.files)} の DB を扱えない")
+            raise CannotRun(self._no_docker())
         said = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], capture_output=True, text=True)
         if said.returncode or not said.stdout.startswith(LOCAL):    # DOCKER_HOST・DOCKER_CONTEXT の指す先も、ここに出る
             raise CannotRun("つなぐ先の Docker が、この機械の物（unix://）でない。環境変数 DOCKER_HOST・DOCKER_CONTEXT と docker context を、この機械の物に戻す")
         self._engine = said.stdout.strip()                          # この後は、どの命令も入口も、この Docker だけを使う
+
+    def _no_docker(self) -> str:
+        return f"Docker が無いので、{'・'.join(self.files)} の DB を扱えない"
 
     def _setup(self, c: dict) -> None:
         tools = (c.get("env") or {}).get("tools") or []
@@ -457,7 +473,18 @@ class Environment:
         if not got.started:
             raise CannotRun(got.why)
         if not got.ok:
-            raise Failed(got.why)
+            why, _, note = got.why.partition("\n")
+            raise Failed(why, got.out.strip()[-SAID:], note)
+
+
+def _summary(lacks: list[Exception]) -> str:
+    """足りない物のまとめ。部品ごとに、訳と、入口が最後に言った事を並べる。渡さなかった環境変数の名前は、1 度だけ書く。"""
+    out = [f"足りない物がある（{len(lacks)} 件）。全部そろえてから打ち直す。DB は起こしていない"]
+    for e in lacks:
+        out.append(f"■ {e.why if isinstance(e, Failed) else e}")
+        if said := getattr(e, "said", ""):
+            out += ["  " + line for line in said.splitlines()]
+    return "\n".join([*out, *dict.fromkeys(e.note for e in lacks if isinstance(e, Failed) and e.note)])
 
 
 def _names(tools: list[dict]) -> str:

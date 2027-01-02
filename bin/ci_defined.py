@@ -21,6 +21,8 @@ SKILLS = ROOT / "payload/.claude/skills"
 NAME = "defined-app"
 LATER = ("tests/steps/", "apps/api/test/")                     # 試験は、赤を見てから確定する物なので、始めの案件に入れない
 UNUSED = "src/app/__init__.py"                                 # 同梱の見本。src/ を使う部品が無い定義では、どの分類にも当たらない
+# PR では回さず、毎晩の全部に任せるファイル → 理由。この木を案件として渡す試験が入ったら外す（tests/harness/test_ci_defined.py が見る）
+NIGHTLY = {n: "どの試験も、自分で作った案件に当てる。重い" for n in ("test_build_scope", "test_entry_tools", "test_guard_targets", "test_stack_guards", "test_stack_run", "test_test_lock")}
 WHO = {f"GIT_{x}_{k}": v for x in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "ci"), ("EMAIL", "ci@example.invalid"))}
 
 
@@ -63,12 +65,12 @@ def make(dest: pathlib.Path, python: str = sys.executable) -> pathlib.Path:
 
 
 def files() -> list[str]:
-    """守りの hooks を打つ試験。hooks の置き場を書いた物と、そこから呼び方を借りる物（名前の一覧を手で持たない）。"""
+    """守りの hooks に案件の場所を渡す試験と、そこから呼び方を借りる物（回す側の名前は手で持たない。外す側だけを NIGHTLY に書く）。"""
     text = {p.stem: p.read_text(encoding="utf-8") for p in TESTS.glob("*.py")}
-    found = {n for n, t in text.items() if ".claude/hooks" in t}
+    found = {n for n, t in text.items() if "CLAUDE_PROJECT_DIR" in t}
     while more := {n for n, t in text.items() if n not in found and set(re.findall(r"^\s*(?:from|import) (\w+)", t, flags=re.M)) & found}:
         found |= more
-    return [f"tests/tools/{n}.py" for n in sorted(found) if n.startswith("test_")]
+    return [f"tests/tools/{n}.py" for n in sorted(found) if n.startswith("test_") and n not in NIGHTLY]
 
 
 if __name__ == "__main__":

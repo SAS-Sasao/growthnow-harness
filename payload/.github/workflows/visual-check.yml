@@ -52,6 +52,8 @@ jobs:
         with:
           fetch-depth: 2   # HEAD^1（base の先端）と比べるため
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 撮る組を決める
         id: plan
@@ -108,6 +110,8 @@ jobs:
         with:
           fetch-depth: 2
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - name: 道具の置き場の名前
         id: key
         env:

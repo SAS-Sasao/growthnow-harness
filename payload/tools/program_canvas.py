@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import json
 import pathlib
 import re
 
@@ -22,7 +23,7 @@ NOT_FIRST = "）)」、。・ー〜"                            # 行の頭に�
 
 
 class NoFont(Exception):
-    """和文の字体が無く、図を描けない。"""
+    """和文の字体が無く、図の字を描けない（字の幅は表で測るので、字体が要るのは絵を描く所だけ）。"""
 
 
 @functools.lru_cache(maxsize=None)
@@ -37,9 +38,25 @@ def face(size: int, bold: bool = False):
     return ImageFont.truetype(heavy if bold and pathlib.Path(heavy).is_file() else path, size=size, index=index)
 
 
+WIDTHS = pathlib.Path(__file__).with_name("font_widths.json")      # BIZ UDPGothic の字ごとの送り幅の数（表に無い字は全角）
+
+
+@functools.lru_cache(maxsize=None)
+def _advances(bold: bool) -> tuple[int, dict[str, int]]:
+    data = json.loads(WIDTHS.read_text(encoding="utf-8"))
+    return data["upem"], {ch: int(w) for w, chars in data["bold" if bold else "regular"].items() for ch in chars}
+
+
+def advance(text: str, size: int, bold: bool = False) -> float:
+    """大きさ size（px）で書いた text の幅。PC の字体を開かずに表の数で足す（字体が違う・無い PC でも、行の高さと図の大きさが同じになる）。
+    1 字ごとに 1/64 px に丸める（FreeType が字体を開いて測るのと同じ値）。"""
+    upem, table = _advances(bold)
+    return sum((table.get(ch, upem) * size * 64 + upem // 2) // upem for ch in text) / 64
+
+
 @functools.lru_cache(maxsize=None)
 def width(text: str, pt: float, bold: bool = False) -> float:
-    return face(int(pt * ZOOM), bold).getlength(text) / ZOOM
+    return advance(text, int(pt * ZOOM), bold) / ZOOM
 
 
 def cut(text: str, room: float, pt: float, bold: bool = False) -> str:

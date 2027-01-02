@@ -378,3 +378,21 @@ def test_CD_UT_063_案件の決めの置き場所が_目録にある():
     """目録に無い原本は、仕様の検査が「目録に無いファイル」と知らせ続ける。"""
     layout = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))["layout"]
     assert "coding-standard.yaml" in json.dumps(layout)
+
+
+def test_試験の下ごしらえは_conftest_に置くと_規約の要点に書く(tmp_path):
+    s = std().load(project(tmp_path))
+    assert "Python" in s.techs and "conftest.py" in std().rules_text(s)
+
+
+@pytest.mark.parametrize("path, code, hinted", [("tests/unit/test_a.py", "F811", True), ("tests/e2e/shared/test_b.py", "F401", True),
+                                                ("app/a.py", "F401", False), ("tests/unit/test_a.py", "F841", False)])
+def test_試験の読み込みで止めた時は_直し方を_1_行で出す(tmp_path, monkeypatch, capsys, path, code, hinted):
+    import argparse
+    import coding_check
+    s = std().load(project(tmp_path))
+    monkeypatch.setattr(std(), "drift", lambda *a: ("合う", []))
+    monkeypatch.setattr(coding_check, "judge", lambda *a: coding_check.Judged(stop=[coding_check.Finding("CS-303", code, path, 1, "x")]))
+    std()._check(tmp_path / "pj", s, argparse.Namespace(only_made=False, base=None, json=False))
+    said = [x for x in capsys.readouterr().out.splitlines() if "conftest.py" in x]
+    assert len(said) == (1 if hinted else 0), said

@@ -901,6 +901,7 @@ def test_down_は_番号が空かなければ_止めたと言わず記録を残�
         for _ in range(2):
             p = cli(tmp_path, "down")
             assert p.returncode == 1 and str(port) in p.stderr and "ss -ltnp" in p.stderr and record.is_file(), p.stdout + p.stderr
+        assert cli(tmp_path, "up").returncode == 1 and record.is_file()      # 断られた up は、残っている物の記録を消さない
     finally:
         sweep(tmp_path)
     assert gone(port) and cli(tmp_path, "down").returncode == 0 and not record.exists()

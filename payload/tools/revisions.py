@@ -62,7 +62,7 @@ GIT_NOTE = re.compile(r"〔原本の変更[^〕]*〕")   # render.norm が消す
 
 def _git(root: pathlib.Path, *a) -> list[str] | None:
     r = subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
-    return [x for x in r.stdout.split("\n") if x.strip()] if r.returncode == 0 else None
+    return [x for x in r.stdout.split("\0" if "-z" in a else "\n") if x.strip()] if r.returncode == 0 else None
 
 
 class Broken(ValueError):
@@ -355,9 +355,9 @@ def gate_problems(root: pathlib.Path, recs: list[dict], people: dict | None, rel
         rels = []
         if base:
             dirs = SOURCE_DIRS[prefix]
-            changed = (_git(root, "-c", "core.quotepath=false", "diff", "--name-only", base, *([target] if target else []), "--", *dirs) or [])
+            changed = (_git(root, "diff", "--name-only", "-z", base, *([target] if target else []), "--", *dirs) or [])
             if not target:
-                changed += _git(root, "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "--", *dirs) or []
+                changed += _git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", *dirs) or []
             rels = [r for r in dict.fromkeys(changed) if r.endswith((".yaml", ".yml"))]
         out += kind_problems(root, recs, prefix, n, None, rels, people, base, target)
     return out
@@ -456,7 +456,7 @@ def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working:
             continue   # この版の時点では、まだこの文書の原本が無い
         changed = True
         if prev is not None and rels:
-            changed = bool(_git(root, "diff", "--name-only", prev, t, "--", *rels))
+            changed = bool(_git(root, "diff", "--name-only", "-z", prev, t, "--", *rels))
         if changed:
             rng = f"{prev}..{t}" if prev else t
             n = len(_git(root, "rev-list", rng, "--", *rels) or []) if rels else 0

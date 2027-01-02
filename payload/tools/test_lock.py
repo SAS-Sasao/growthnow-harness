@@ -1,13 +1,16 @@
 """test_lock — 契約のテスト（tests/steps と tests/unit。tests/unit/internal は除く。src/web の画面の単体の試験も）と、
 それが読む tests/ の下のファイルの確定の一覧。
 
-  uv run python tools/test_lock.py lock --feature <名前>     # どの一覧にも無いテストを足して確定する
-  uv run python tools/test_lock.py unlock --feature <名前>   # 仕様の改訂のとき。新しい凍結の版で specs/ が変わっていれば解く
+  uv run python tools/test_lock.py lock --feature <名前>     # どの一覧にも無い、この機能のテストを足して確定する（見分け方は tools/lock_scope.py）
+                                    [--with <ファイル>]      # どの機能の物か読めないテストを、この機能の物だと名指しする
+  uv run python tools/test_lock.py unlock --feature <名前>   # 外す。新しい凍結の版で specs/ が変わっていれば一覧を解き、
+                                                             # 変わっていなければ、人の承認の記録（main の test-unlocks.yaml）にあるテストだけを外す
   uv run python tools/test_lock.py check [--require-all]     # 一覧とファイルの食い違い（--require-all は確定していないテストも）
   uv run python tools/test_lock.py check --base <ref>        # <ref> の一覧から、消えた・指紋が変わった分が無いか（PR の CI）
 
 一覧は docs/00-project/test-locks/{feature}.json（Git に残すので、Actions の新しい checkout でも効く。
 docs/00-project/runs/ は案件リードが記録の枝にだけ送るので、その下に置かない）。
+確定したテストを外せるのは人だけで、AI は理由を書いて申し出るだけ（tools/lock_release.py ask）。
 載ったファイルは test-writer が書けない（.claude/hooks）。hooks が読むので標準ライブラリだけで書く。
 案件が作り方の定義（build-definition.yaml）を持てば、どれが契約のテストかは定義の分類で決まり、一覧に UT と部品（uts）も載せる（tools/stacks/guards.py）。
 無ければこのファイルの決めで動く（同梱の定義と同じ分け）。
@@ -29,6 +32,7 @@ import subprocess
 import sys
 
 LOCKS = "docs/00-project/test-locks"
+UNLOCKS = "docs/00-project/test-unlocks.yaml"     # 人が外す承認の記録。読み方は lock_release.py（YAML を読むので、要る時だけ読み込む）
 CONTRACT_DIRS = ("tests/unit", "tests/steps")
 # tests/external（外部結合）は入れない: 相手が無いと理由つきで飛ぶので、U4 が飛ばしを数えてしまう。確定の後の書き換えは lock_files の指紋で止める
 INTERNAL = "tests/unit/internal/"
@@ -227,7 +231,21 @@ def uts_of(root: pathlib.Path, g, files) -> list[dict]:
     return [{"id": i, "component": c} for i, c in sorted((names.get(n, f"UT-{n:03}"), c) for n, c in found)]
 
 
-def lock(root: pathlib.Path, feature: str) -> str:
+def owned(root: pathlib.Path, g, feature: str, files: list[str], locks: dict, named: list[str]) -> tuple[list[str], str]:
+    """(この機能の一覧に載せるファイル, 載せなかったほかの機能の分の知らせ)。どの機能の物か読めないテストがあれば、載せずに止める。"""
+    if bad := [f for f in named if f not in files]:
+        raise SystemExit(f"--with のファイルが無い・ほかの一覧にある・確定の対象でない: {', '.join(bad)}")
+    if not any((root / "specs/features").rglob("*.feature")):
+        return files, ""                          # 機能を見分ける元が無い
+    import lock_scope                             # YAML を読むことがあるので、hooks からは呼ばない
+    got = lock_scope.split(root, feature, files, locks, g, named)
+    if got.unknown:
+        raise SystemExit(f"どの機能のテストか読めないので確定しない: {', '.join(got.unknown)}。フォルダの名前（tests/unit/<機能>/）にも、UT の番号の受け持ちにも当たらない。"
+                         f"この周で {feature} のために書いた物なら --with <ファイル> で名指しする。そうでなければ、どの機能の物かを人に聞く")
+    return got.mine, "".join(f"\n載せなかった（{n} のテスト）: {', '.join(fs)}。確定するときは test_lock.py lock --feature {n}" for n, fs in sorted(got.others.items()))
+
+
+def lock(root: pathlib.Path, feature: str, named: list[str] | None = None) -> str:
     path, g = path_of(root, feature), own(root)
     locks, bad = load(root)
     if bad:
@@ -243,12 +261,15 @@ def lock(root: pathlib.Path, feature: str) -> str:
     wanted = set(mine["files"]) if mine and mine.get("unlocked") else set()
     shared = {f for f in others if g and g.kind(f) == "control"}          # 走り方のファイルは、どの部品の確定にも全部の分を入れる
     added = [f for f in lock_files(root) if f not in files and (f in wanted or f not in others or f in shared)]
+    fresh, told = owned(root, g, feature, [f for f in added if f not in wanted | shared], locks, named or [])
+    added = [f for f in added if f in wanted | shared or f in fresh]
     files.update({f: digest(root / f) for f in added})
     held = held_files(locks)
-    if bad := [f for f in added if f not in wanted | shared and any(affects(f, t) or g and g.affects(f, t) for t in held)]:
+    if (bad := [f for f in added if f not in wanted | shared and any(affects(f, t) or g and g.affects(f, t) for t in held)]) and (
+            bad := [f for f in bad if f not in released(root)]):
         raise SystemExit(f"確定したテストに効くファイルが増えているので確定しない（消すか、下の階層の新しいディレクトリに置く）: {', '.join(bad)}")
     if not files or (mine is None and not (set(added) - shared) & set(contract_files(root))):
-        raise SystemExit("確定するテストが無い（" + ("作り方の定義の契約の試験と tests/steps" if g else "tests/steps・tests/unit・src/web の画面の単体の試験") + "に、どの一覧にも無いファイルが無い）")
+        raise SystemExit("確定するテストが無い（" + ("作り方の定義の契約の試験と tests/steps" if g else "tests/steps・tests/unit・src/web の画面の単体の試験") + "に、どの一覧にも無いファイルが無い）" + told)
     removed = sorted(wanted - set(files))
     doc = {"feature": feature, "spec": latest_spec(root), "locked_at": now(), "unlocked": None,
            "files": dict(sorted(files.items()))}
@@ -259,7 +280,30 @@ def lock(root: pathlib.Path, feature: str) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     msg = f"{path.relative_to(root).as_posix()}: {len(files)} ファイルを確定した（足した {len(added)}）"
-    return msg + (f"。無くなった: {', '.join(removed)}" if removed else "")
+    return msg + (f"。無くなった: {', '.join(removed)}" if removed else "") + told
+
+
+def released(root: pathlib.Path) -> set[str]:
+    """人の承認で外したファイル。ほかのテストに効く補助のファイルでも、確定し直せる。"""
+    import lock_release
+    ref = lock_release.main_ref(root)
+    return {f for r in lock_release.approvals(root, ref) for f in r["files"]} if ref else set()
+
+
+def release(root: pathlib.Path, path: pathlib.Path, d: dict, why: str) -> str:
+    """main に入った人の承認にあるテストだけを、一覧から外す。"""
+    import lock_release as R
+    ref = R.main_ref(root)
+    rows = R.approvals(root, ref) if ref else []
+    gone = [f for f, sha in d["files"].items() if R.covers(root, rows, path.stem, f, sha)]
+    if not gone:
+        raise SystemExit(f"{why}。" + (f"{ref} の {R.FILE} に、この一覧の今のテストを外す承認も無い" if ref else "origin/main が読めないので、承認も確かめられない")
+                         + f"。{R.RULE}（作業の枝の記録は数えない）。申し出る: {R.ASK.format(d.get('feature') or path.stem)}")
+    d["files"] = {f: sha for f, sha in d["files"].items() if f not in gone}
+    if "uts" in d and (g := own(root)):
+        d["uts"] = uts_of(root, g, d["files"])
+    path.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return f"{path.name} から、承認のある {len(gone)} 件を外した: {', '.join(gone)}。直して lock し直す（確定し直すまで実装を変えない）"
 
 
 def unlock(root: pathlib.Path, feature: str) -> str:
@@ -268,12 +312,11 @@ def unlock(root: pathlib.Path, feature: str) -> str:
     if d is None:
         raise SystemExit(f"確定の一覧が無い・読めない: {path.name}")
     old, new = d.get("spec"), latest_spec(root)
-    why = "解けない。期待値を直すのは人で、仕様の改訂でなければ人が一覧を消す"
     if not old or not new or old == new:
-        raise SystemExit(f"凍結した仕様の版が変わっていないので{why}（確定したときの版 {old} / 今 {new}）")
+        return release(root, path, d, f"凍結した仕様の版が変わっていないので解けない（確定したときの版 {old} / 今 {new}）")
     diff = git(root, "diff", "--quiet", old, new, "--", "specs/")
     if diff.returncode != 1:
-        raise SystemExit(f"{old} と {new} で specs/ の差が確かめられないので{why}")
+        return release(root, path, d, f"{old} と {new} で specs/ の差が確かめられないので解けない")
     d["unlocked"] = {"at": now(), "spec": new}
     path.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return f"{path.name} を解いた（{old} → {new}）。変わった UT・シナリオ（tools/impact.py --from {old}）だけを直して、lock し直す"
@@ -301,30 +344,33 @@ def synced(root: pathlib.Path, rel: str) -> bool:
 
 def changed_since(root: pathlib.Path, ref: str) -> list[tuple[str, str]]:
     """ref の一覧と今の一覧を比べる（PR の CI）。一覧が消えた・載っていたファイルの指紋が変わった・行が消えた分を返す。
-    通すのは、仕様の改訂で確定し直した一覧と、汎用版の同期が書き換えた分だけ。
-    人が期待値を直した PR はここで落ちる（人が差分を確かめてマージする。案件リードは赤の PR をマージしない）。"""
+    通すのは、仕様の改訂で確定し直した一覧・汎用版の同期が書き換えた分・ref（main）に入った人の承認にある分だけ。
+    承認の記録（tools/lock_release.py）は、この PR で足した行を数えず、形の誤りもここで言う。"""
     p = git(root, "ls-tree", "-z", "--name-only", ref, "--", f"{LOCKS}/")    # -z: 日本語の名前を引用符で包ませない
     if p.returncode != 0:
         return [(LOCKS, f"{ref} が読めないので、一覧が変わっていないか確かめられない")]
     now_locks, out = load(root)[0], []
+    if (root / UNLOCKS).is_file():
+        import lock_release as R
+        out += [(UNLOCKS, bad) for bad in R.working(root)[1]]
     for f in p.stdout.split("\0"):
         if not f.endswith(".json"):
             continue
-        if not (root / f).is_file():
-            out.append((f, f"{ref} にあった確定の一覧が無い（lock し直す）"))
-            continue
-        new = now_locks.get(pathlib.PurePosixPath(f).stem)
+        name = pathlib.PurePosixPath(f).stem
+        new = now_locks.get(name) if (root / f).is_file() else {"files": {}}
         if new is None:
             continue                      # 読めない一覧は problems() が出す
         try:
             old = json.loads(git(root, "show", f"{ref}:{f}").stdout)
-            moved = [r for r, sha in old["files"].items() if new["files"].get(r) != sha and not synced(root, r)]
+            moved = {r: sha for r, sha in old["files"].items() if new["files"].get(r) != sha and not (new["files"] and synced(root, r))}
         except (ValueError, KeyError, TypeError, AttributeError):
             out.append((f, f"{ref} の一覧が読めない"))
             continue
         if moved and not spec_revised(root, old.get("spec"), new.get("spec")):
-            out.append((f, f"{ref} と比べて、確定したファイルの指紋が変わった・消えた: {', '.join(moved[:5])}"
-                           f"{' ほか' if len(moved) > 5 else ''}。仕様の改訂でなければ、人が差分を確かめてマージする"))
+            import lock_release as R
+            rows = R.approvals(root, ref)
+            if left := R.unapproved(root, rows, name, moved):
+                out.append((f, ("" if (root / f).is_file() else f"{ref} にあった確定の一覧が無い。") + f"{ref} と比べて、" + R.reason_of(root, rows, name, left)))
     return out
 
 
@@ -346,6 +392,7 @@ def main() -> int:
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[1])
     ap.add_argument("command", choices=["lock", "unlock", "check"])
     ap.add_argument("--feature")
+    ap.add_argument("--with", dest="named", action="append", default=[], metavar="ファイル", help="lock で、どの機能の物か読めないテストを、この機能の物だと名指しする")
     ap.add_argument("--require-all", action="store_true", help="check で、確定していない契約のテストもエラーにする")
     ap.add_argument("--base", help="check で、この ref の一覧から消えた・指紋が変わった分も見る")
     a = ap.parse_args()
@@ -360,11 +407,14 @@ def main() -> int:
     if a.command != "check":
         if not a.feature:
             ap.error(f"{a.command} には --feature が要る")
-        print((lock if a.command == "lock" else unlock)(root, a.feature))
+        print(lock(root, a.feature, a.named) if a.command == "lock" else unlock(root, a.feature))
         return 0
     rows = problems(root)
     if a.base:
         rows += changed_since(root, a.base)
+        if (root / UNLOCKS).is_file():
+            import lock_release as R
+            print("".join(x + "\n" for x in R.notices(root, a.base)), end="")
     if a.require_all:
         rows += [(f, "確定していない（test_lock.py lock --feature <名前>）") for f in unlisted(root)]
     for where, msg in rows:

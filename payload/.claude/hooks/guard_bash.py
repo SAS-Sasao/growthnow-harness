@@ -698,6 +698,11 @@ if (reason := answer_reason(cmd) or record_reason(cmd) or placed_answer) and (ag
     deny(reason)
 
 
+# 確定した試験を外す承認の記録は、人だけが書く（guard_write.py と同じ決まり）
+if (agent in pol["agents"] or nobody(inp)) and any(reaches(t, "docs/00-project/test-unlocks.yaml") for t in targets + sources):
+    deny("docs/00-project/test-unlocks.yaml（確定した試験を外す承認の記録）は人だけが書く。理由を書いて tools/lock_release.py ask で申し出て、次へ進む")
+
+
 # テストの確定の一覧は tools/test_lock.py だけが書く
 if agent in pol["agents"] or agent in ("loop-main", "lead"):
     locks = test_locks().LOCKS

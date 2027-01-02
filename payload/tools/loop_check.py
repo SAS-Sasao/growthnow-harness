@@ -27,6 +27,9 @@
 
   DL8 骨組みの見直し（作り方の定義のある案件だけ）: 題が `feat: 骨組み …` のコミットは、定義で骨組みを使う部品（red.skeleton と entry.test）に
       限り、試験の確定より前に置ける。未実装の印（red.marker）を足していないか、後に同じ部品の確定が無ければ止める
+  DL9 確定した試験を外せるのは人だけ: 範囲の中のコミットが、確定の一覧から試験を外した・指紋を変えた・一覧を消した・名前を変えた・別の一覧へ移したのに、
+      仕様の改訂でも、比べる元（main）に入った人の承認の記録（docs/00-project/test-unlocks.yaml。tools/lock_release.py）でもない。
+      記録の形の誤りも言う。元に戻せば消える。下の loop_allow では許さない（AI が書ける記録なので）
 
 案件が作り方の定義（build-definition.yaml）を持てば、どれが実装・試験・走り方かは定義の分類で決まり（tools/stacks/guards.py）、DL2 は部品ごとに見る。
 定義の変更と実装の変更は同じ範囲に入れない（DL3）。無い案件は、このファイルの決めで動く。
@@ -48,6 +51,7 @@ import subprocess
 import sys
 
 import id_shapes
+import lock_release
 import own_definition
 import test_lock
 
@@ -125,17 +129,16 @@ def commits(root: pathlib.Path, base: str) -> list[dict]:
     for sha in _git(root, "rev-list", "--reverse", "--no-merges", f"{base}..HEAD").split():
         msg = _git(root, "show", "-s", "--format=%B", sha)
         files = {}
-        for line in _git(root, "show", "--format=", "--name-status", "--no-renames", sha).splitlines():
-            st, _, path = line.partition("\t")
-            if path:
-                files[path] = st[:1]
+        said = _git(root, "show", "--format=", "--name-status", "--no-renames", "-z", sha).split("\0")      # -z: 日本語や引用符の入る名前を包ませない
+        for st, path in zip(said[::2], said[1::2]):
+            files[path] = st.strip()[:1]
         out.append({"sha": sha, "title": msg.splitlines()[0] if msg else "", "message": msg, "files": files})
     return out
 
 
 def _tree_has(root: pathlib.Path, rev: str, prefix: str, pattern: str | None = None) -> list[str]:
     try:
-        names = _git(root, "ls-tree", "-r", "--name-only", rev, "--", prefix.rstrip("/")).splitlines()
+        names = [n for n in _git(root, "ls-tree", "-r", "-z", "--name-only", rev, "--", prefix.rstrip("/")).split("\0") if n]
     except GitError:
         return []
     return [n for n in names if pattern is None or re.search(pattern, n)]
@@ -291,7 +294,7 @@ def _matches(rel: str, ref: str) -> bool:
 def _locked_features(root: pathlib.Path):
     locked = {p.stem for p in (root / LOCKS).glob("*.json")}
     for f in sorted((root / FEATURES).rglob("*.feature")):
-        if f.stem in locked:
+        if {f.stem, test_lock.path_of(root, f.stem).stem} & locked:      # 空白の入る名前は、一覧の名前では - に替わる
             yield f.relative_to(root / FEATURES).as_posix(), scenario_tags(f.read_text(encoding="utf-8"))
 
 
@@ -537,6 +540,17 @@ def check(root: pathlib.Path, base: str) -> dict:
         later = [f for f, j in lock_at.items() if j > i]
         if later:
             add("DL2", c["sha"][:7], f"{short(c)}「{c['title']}」が、{'・'.join(sorted(later))} のテストの確定より前に実装を変えた", c["sha"])
+
+    # DL9 確定した試験を外せるのは、仕様の改訂か、main に入った人の承認だけ。loop_allow（AI が書ける記録）では許さない
+    touched = [(i, c["sha"]) for i, c in enumerate(cs) if any(p.startswith(LOCKS) for p in c["files"])]
+    errors, free = lock_release.history(root, touched, base)
+    items += [{"code": "DL9", "where": sha[:7], "msg": f"{sha[:7]} が、{msg}", "kind": ERROR} for sha, msg in errors]
+    items += [{"code": "DL9", "where": lock_release.FILE, "msg": bad, "kind": ERROR} for bad in lock_release.working(root)[1]]
+    early = {i["where"] for i in items if i["code"] == "DL2"}
+    for i, c in enumerate(cs) if free else []:
+        if any(impl(p) for p in c["files"]) and short(c) not in early and (left := lock_release.still_free(root, free, i, f"{c['sha']}^")):
+            add("DL2", short(c), f"{short(c)}「{c['title']}」が、確定から外した試験（{left[0]}{' ほか' if len(left) > 1 else ''}）を確定し直す前に実装を変えた。"
+                "直して赤を見て、test_lock.py lock で確定し直してから実装する", c["sha"])
 
     names = [n for f in sorted((root / FEATURES).rglob("*.feature")) for n in scenarios_in(f.read_text(encoding="utf-8"))] if g else []
     had = _tree_has(root, base, own_definition.DEFINITIONS[0].rpartition("/")[0], r"/build-definition\.ya?ml$")

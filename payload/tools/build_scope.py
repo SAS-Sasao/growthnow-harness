@@ -329,8 +329,8 @@ class Design:
         if test_lock.git(self.root, "rev-parse", "-q", "--verify", "origin/main").returncode:
             merged = locks
         else:
-            listed = test_lock.git(self.root, "ls-tree", "--name-only", "origin/main", test_lock.LOCKS + "/").stdout.splitlines()
-            merged = {pathlib.PurePosixPath(x).stem for x in listed}
+            listed = test_lock.git(self.root, "ls-tree", "-z", "--name-only", "origin/main", test_lock.LOCKS + "/").stdout.split("\0")
+            merged = {pathlib.PurePosixPath(x).stem for x in listed if x}
         allow = loop_check.allowances(self.root)
         loose = {(f"{freeze_scope.FEATURES_DIR}/{rel}", name) for rel, name in loop_check.unbound(self.root)
                  if not loop_check._allowed(allow, "DL5", target=f"{rel}: {name}")}

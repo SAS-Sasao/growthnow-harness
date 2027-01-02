@@ -590,6 +590,24 @@ def test_後の版に入れる件の_1_行だけが原本に見えていれば_�
     assert NEXT(root) == [] == CF.unreflected(root)[1]
 
 
+def test_後の版に入れる件の後の文を_前の文を残したまま足すと_次の凍結も止まる(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    set_row(root, target_version="spec/v3")
+    approved(root)
+    move(root, "", B, main=False)
+    assert ("CH10", "CR-001") in stops(root), "足す依頼"
+    to_main(root)
+    assert "CR-001" in [c for _, c in NEXT(root)] and CF.unreflected(root)[1] == ["CR-001"]
+
+
+def test_待つ件は_次の凍結で_求めていない変更を知らせる(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    set_row(root, target_version="spec/v3")
+    approved(root)
+    assert NEXT(root) == [] and [lv for lv, m in said(root, "CH12.後の版", "spec", "spec/v2") if "変更 1" in m] == ["info"]
+    assert said(root, "CH12.後の版", "spec", "spec/v3") == []
+
+
 def test_止めるときの文は_後の版に回す書き方を言う(tmp_path):
     root = first(tmp_path, rule(OLD, B))
     approved(root)

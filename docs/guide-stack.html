@@ -378,9 +378,55 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>書いたら、担当が 2 つを打つ。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/stacks/stack.py compile">uv run python tools/stacks/stack.py compile</span><span class="ln cmd" data-text="uv run python tools/stacks/stack.py check">uv run python tools/stacks/stack.py check</span></code></pre></figure>
 
-<p><code class="nw">compile</code> は、守りが読む <code class="nw">build-definition.json</code> を隣に作る。両方を残す。表の作成の文は、部品の中に置いて <code class="nw">other</code> と書く。<code class="nw">db/</code> の下に置くと、担当が書けない。<code class="nw">check</code> の誤りは、入口・DB のファイル・表の作成の文がまだ無い <code class="nw">S2</code> だけになればよい。</p>
+<p><code class="nw">compile</code> は、守りが読む <code class="nw">build-definition.json</code> を隣に作る。両方を残す。表の作成の文は、部品の中に置いて <code class="nw">other</code> と書く。<code class="nw">db/</code> の下に置くと、担当が書けない。<code class="nw">check</code> の誤りは、次の 2 つだけになればよい。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>残る誤り</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code class="nw">S2</code>（入口・DB のファイル・表の作成の文がまだ無い）</div></td>
+<td><div class="cw">そのまま進む。環境の PR で置く</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">S4</code> の <code class="nw">src/app/__init__.py</code></div></td>
+<td><div class="cw">案件を作った時に入る、同梱の見本である。定義に <code class="nw">src/</code> を使う部品（<code class="nw">bundle: python-api</code>）が無ければ消し、もう一度 <code class="nw">check</code> を打つ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>定義が決まったら、担当が次の 2 つも作る。作らなくても CI は「見ていない」「まだ作っていない」と出して通るので、ここで済ませる。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>作る物</th>
+<th>打つ命令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="作る物"><div class="cw xl">コーディング規約。定義にある部品の拡張子と DB から、当たる決まりを選ぶ。技術か定義を変えたら作り直す</div></td>
+<td data-label="打つ命令"><code>uv run python tools/coding_std.py build</code></td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="作る物"><div class="cw xl">プログラム一覧の分け方。モジュールが決まった後に、<code class="nw">templates/program-map.yaml</code> を <code>docs/02-design/05-modules/program-map.yaml</code> に写し、<code class="nw">roots</code> と glob を定義の置き場所に合わせる</div></td>
+<td data-label="打つ命令"><code>uv run python tools/program_list.py write</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>2 の <code class="nw">write</code> は、ソースを足すたびに打つ。最初の機能の PR からは、一覧とのずれで CI が止まる。</p>
+<p>手で小さく試すときは、そのまま写せる一式が<a href="./stack-definition.html#s-最小の案件">最小の案件</a>にある。</p>
 <h2 id="s-3-入口を書く">3. 入口を書く</h2>
-<p>設計の承認の後に、<code class="cc nw">/env-setup</code> を打つ。担当が、定義の <code class="nw">entry</code> に書いた入口を <code class="nw">script/gn/&lt;部品&gt;/</code> に作る。</p>
+<p>設計の承認の後に、<code class="cc nw">/env-setup</code> を打つ。担当が、定義の <code class="nw">entry</code> に書いた入口を <code class="nw">script/gn/&lt;部品&gt;/</code> に作る。Go と MySQL・PostgreSQL・TypeScript と Node の例が、案件の <code>.claude/skills/env-setup/references/components.md</code> にある。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -508,7 +554,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>後の機能で表が増えるときは、その機能を始める前に <code class="cc nw">/env-setup</code> を打ち、表の作成の文を環境の PR で承認する</li>
 <li>画面を自分で定義した案件では、共有の画面の部品にも、設計の段で UT を書く。無いと、最初の周（共通部品）で試験を確定できない</li>
 </ul>
-<p>骨組みには、業務の処理と値を書かない。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
+<p>骨組みには、業務の処理と値を書かない。HTTP の部品の例は、案件の <code>.claude/skills/build-loop/references/skeleton.md</code> にある。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
 <p>次は機械が見ない。PR で人が見る。</p>
 <ul>
 <li>PostgreSQL のほかの DB の、表の作成の文と設計の違い</li>

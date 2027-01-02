@@ -88,6 +88,33 @@ def test_正しい分けの表のとおりに入る(tmp_path, roots, kinds, defi
     assert all(p in out for p in list(m["sources"]["数えられない"])[:1]), out
 
 
+def test_どこにも数えていないソースがあっても_一覧とのずれを一緒に出す(tmp_path):
+    """先に止まると、直して打ち直すまで、もう 1 つのずれに気づけない。数が欠けるので、終わりの値は 2 のままにする。"""
+    root = project(tmp_path)
+    assert tool(root, "write")[0] == 0
+    before = (root / "docs/00-project/program-list.tsv").read_text(encoding="utf-8")
+    put(root, {"scripts/run.sh": "echo 1\n", "src/app/domain/refund.py": '"""返金。"""\nX = 1\n'})
+    code, out = tool(root, "check")
+    assert code == 2 and "scripts/run.sh: どこにも数えていないソース" in out and "src/app/domain/refund.py: ソースにあるが一覧に無い" in out, out
+    assert "scripts/run.sh: ソースにあるが一覧に無い" not in out and "program_list.py write" in out
+    assert tool(root, "write")[0] == 2 and (root / "docs/00-project/program-list.tsv").read_text(encoding="utf-8") == before
+
+
+def test_ずれが無ければ_数えていないソースだけを出す(tmp_path):
+    root = project(tmp_path)
+    assert tool(root, "write")[0] == 0
+    put(root, {"scripts/run.sh": "echo 1\n"})
+    code, out = tool(root, "check")
+    assert code == 2 and "scripts/run.sh" in out and "ずれ" not in out, out
+
+
+def test_数えていないソースと_分け方に無いソースは_両方の名前が出る(tmp_path):
+    root = project(tmp_path, {"files": [{"glob": "src/app/**", "area": "common"}]})
+    put(root, {"scripts/run.sh": "echo 1\n", "src/web/odd.ts": "// a\nexport const a = 1;\n"})
+    code, out = tool(root, "check")
+    assert code == 2 and "scripts/run.sh" in out and "src/web/odd.ts: 分け方" in out, out
+
+
 def test_roots_の外の_種類の分からないファイルは_本数と名前を知らせ_止めない(tmp_path):
     root = project(tmp_path)
     odd = ["apps/Main.xaml", "apps/job.sas", "apps/map.xslt", "apps/view.hbs", "prisma/schema.prisma", "zoo/a.qqq"]

@@ -6,6 +6,7 @@
 import ast
 import bisect
 import functools
+import itertools
 import pathlib
 import re
 
@@ -263,6 +264,27 @@ def test_ID_だけの項目に名前を書くと_Y6(tmp_path):
     files[R("inquiries.yaml")] = 'items:\n  - {id: INQ-001, stage: 要件, status: 下書き, fn: ["受注の登録"], screens: ["SC-01、SC02"]}\n'
     y6 = messages(make(tmp_path, files), "Y6")
     assert "受注の登録" in y6 and "SC02" in y6
+
+
+DEFINITION = "docs/02-design/00-architecture/build-definition.yaml"
+
+
+def test_作り方の定義の_無い理由の文は_参照として読まない(tmp_path):
+    """理由はふつうの文で、番号が無くても、番号の話をしていてもよい。読むと、画面の無い部品のある案件で設計の凍結が通らない。"""
+    from stacks import stack
+    keys = sorted(stack.ABSENT)
+    assert {"screens", "layers", "build"} <= set(keys)
+    absent = {k: why for k, why in zip(keys, itertools.cycle(["画面が無い", "SC-99 は別の部品が持つ", "SC01 と同じ"]))}
+    part = {"id": "api", "stack": ["TS-99"], "roots": ["apps/api"], "absent": absent}
+    root = make(tmp_path, {**OK_REQ, DEFINITION: yaml.safe_dump({"schema": 1, "components": [part]}, allow_unicode=True)})
+    found = [i for i in spec_check.run(root, None, False).items if i["code"] in ("Y3", "Y6") and "build-definition" in i["where"]]
+    assert found == []
+
+
+def test_作り方の定義でも_理由のほかの項目の書き損じは出る(tmp_path):
+    root = make(tmp_path, {**OK_REQ, DEFINITION: "schema: 1\ncomponents:\n- {id: api, fn: [FN01], apis: [API-999], absent: {screens: 画面が無い}}\n"})
+    found = {(i["code"], i["msg"].split(" ")[0]) for i in spec_check.run(root, None, False).items if "build-definition" in i["where"]}
+    assert {("Y6", "fn"), ("Y3", "apis")} <= found and ("Y6", "screens") not in found
 
 
 # ---------------------------------------------------------------- 種類の名前と、一覧が載っている文書（案件概要の「ID の読み方」と成果物一覧の凡例の元）

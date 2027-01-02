@@ -377,7 +377,7 @@ def _(box, state):
 3. `db_reset` を打つ。`env.services` を書いた案件では、DB をそろえる道具（`tools/stacks/environment.py`）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる
 4. 常駐する部品を全部 `start` し、どれも `alive.url` が `alive.expect` を返すまで待つ。上限は 120 秒。応えた相手が、起こした部品のプロセスかも見る
 5. シナリオを 1 本走らせる。次のシナリオの前に、また `db_reset` を打つ
-6. 全部終わったら止める合図を送り、20 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない
+6. 全部終わったら 0.5 秒だけ待ち、部品がまだ応えるかをもう一度見る。最後の返事の後に落ちた部品を見逃さないためである。その後に止める合図を送り、20 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない
 
 - 同じ案件を 2 つ同時に走らせることと、同じ番号を使う 2 つの作業場所を同時に走らせることはできない。後から始めた方が止まる。ほかのアプリに当たって合格と読まないことと、動いている側の DB を途中で消さないことのためである
 - 番号を開いたプロセスを見分けられないとき（入れ物で動かす入口・`/proc` の無い OS）は、そう出して鍵だけで守る
@@ -507,6 +507,158 @@ cp testruns/testResults.xml "$out/" || exit 2
 - 1 件が異常終了すると残りが走らず、番号でも絞れない。その回は「走っていない」で止まるので、異常終了を先に直す
 - `COBOL_CHECK_JAR` は `env.pass` に名前を書くか、`setup` が置いた場所を入口に書く
 - 形は公式のリポジトリ（github.com/openmainframeproject/cobol-check、2025-11-27 の版）の設定の説明と出力の部分を読んで決め、同じ形の結果を読めることを試験で見ている。COBOL Check と GnuCOBOL を実際に動かして通すことは、まだしていない
+
+## 最小の案件
+
+道具と CI の動きを、小さな案件で確かめるための物である。客先の案件は `/new-project` と `/pj` から始める。次の順に、書いてあるまま置けば、骨組みから緑まで CI に通る。汎用版の試験が、この順で動かしている。
+
+1. 汎用版のリポジトリで `uv run python bin/new_project.py --repo <持ち主>/<名前> --dest <置き場所> --local` を打ち、案件を手元に作る。できた案件で `uv lock` を打ち、`uv.lock` も残す
+2. 同梱の見本 `src/app/__init__.py` を消す（定義に `src/` を使う部品が無いため。残すと `S4` になる）
+3. 定義と入口と依存の定義を置く。`.claude/skills/env-setup/references/components.md` の「例: TypeScript と Node」にある。入口には実行の印を付け、`package-lock.json` を作る
+4. 下の原本を置く。要件 5 つ・技術スタック・モジュール・プログラムの分け方・単体テスト仕様・シナリオである
+5. `uv run python tools/stacks/stack.py compile`、`uv run python tools/coding_std.py build`、`uv run python tools/program_list.py write` の順に打つ
+6. `uv run python tools/stacks/stack.py check` と `uv run python tools/spec_check.py --build` が 0 で終わることを見て、main に入れる。ここまでが設計と環境である
+7. 枝 `build/fee` を切り、1 つずつコミットする。順と題は `/build-loop` と同じである
+
+| 順 | 置く物 | 打つ命令 | コミットの題 |
+|---|---|---|---|
+| 1 | 骨組み（`apps/api/src/`）。例は `.claude/skills/build-loop/references/skeleton.md` | なし | `feat: 骨組み locker/fee` |
+| 2 | シナリオの手順（`tests/steps/locker/fee/test_fee.py`） | `uv run python tools/red_check.py tests/steps/locker/fee --trailer` | `test: 赤 シナリオ locker/fee`。命令の最後の行を本文に貼る |
+| 3 | 単体の試験（`apps/api/test/fee.test.ts`） | `uv run python tools/red_check.py apps/api/test/fee.test.ts --trailer` | `test: 赤 UT-001・UT-002・UT-003`。同じ |
+| 4 | 確定の一覧 | `uv run python tools/test_lock.py lock --feature locker/fee` | `test: 確定 locker/fee` |
+| 5 | 実装（`apps/api/src/fee.ts` の中身）と、プログラム一覧 | `uv run python tools/program_list.py write` | `feat: 緑 UT-001・UT-002・UT-003` |
+
+- タグ `spec/v1` を打っていない間、単体テストの抜け（U3）は「見ていない」の知らせのまま通る
+- 最小なので、設計の凍結（`spec_check.py --release spec`）は通らない。足りない原本の名前が出る
+
+```yaml docs/01-requirements/00-input/rfp-items.yaml
+items:
+  - {id: RFP-001, text: 貸しロッカーの料金を、預けた時間から出す, kind: 要求, route: {to: [RQ-001]}}
+```
+
+```yaml docs/01-requirements/01-requests/requests.yaml
+items:
+  - {id: RQ-001, text: 預けた時間を入れると料金が分かるようにしたい, source: [RFP-001], handling: 要件にした}
+```
+
+```yaml docs/01-requirements/02-business/stakeholders.yaml
+items:
+  - {id: SH-01, role: 受付係}
+```
+
+```yaml docs/01-requirements/02-business/business-requirements.yaml
+processes:
+  - {id: BP-01, name: 料金の案内}
+items:
+  - {id: BR-001, target_roles: [SH-01], process: BP-01, requests: [RQ-001], system_scope: [{step: 料金の計算, by: システム}]}
+```
+
+```yaml docs/01-requirements/03-system/functional-requirements.yaml
+items:
+  - {id: FN-001, name: 料金の計算, kind: 機能, br: [BR-001], inputs: [預けた時間], outputs: [料金], rules: ["3 時間までは 300 円", "3 時間を超えると 1 時間ごとに 100 円を足す", "1,000 円を上限にする"], volume: 1 日 100 件, roles: [受付係], exceptions: [預けた時間が無い]}
+```
+
+```yaml docs/02-design/00-architecture/tech-stack.yaml
+meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: "2"}]}
+fit_required: true
+items:
+  - {id: TS-01, layer: 裏側, choice: Node.js 24 と TypeScript, status: 確定, version: "24", fit: {tech: [node@24]}, nf: []}
+```
+
+```yaml docs/02-design/05-modules/modules.yaml
+items:
+  - {id: MD-01, name: 料金, fn: [FN-001], component: api}
+```
+
+```yaml docs/02-design/05-modules/program-map.yaml
+schema: 1
+roots: [apps, script]
+trim: [apps/]
+skip:
+  - {glob: "script/gn/**", reason: 開発の道具の入口}
+layers:
+  - {name: 外とのつなぎ, column: API}
+  - {name: 業務の中心, column: 業務の中心}
+areas:
+  - {id: fee, name: 料金, about: 預けた時間から料金を出す}
+  - {id: common, name: 共通, about: 起動と受け口, common: true}
+files:
+  - {glob: "apps/api/**/*fee*", area: fee}
+  - {glob: "apps/**", area: common}
+modules:
+  - {glob: "apps/api/src/main.ts", key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}
+  - {glob: "apps/api/src/fee.ts", key: fee, name: 料金, layer: 業務の中心, md: MD-01}
+  - {glob: "apps/**", key: null, reason: 図に出さない物}
+kinds:
+  - {glob: "**/*.{json,txt}", kind: データ, count: false}
+  - {glob: "**", kind: プログラム, count: true}
+tests:
+  kinds:
+    - {glob: "tests/steps/**", kind: シナリオ}
+    - {glob: "apps/**", kind: 単体}
+  areas:
+    - {glob: "tests/**", area: common}
+figures: []
+```
+
+```yaml specs/unit/locker/fee.yaml
+items:
+  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}
+  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}
+  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}
+```
+
+```gherkin specs/features/locker/fee.feature
+# language: ja
+機能: 貸しロッカーの料金
+
+  @FN-001
+  シナリオ: 4 時間預けた料金を出す
+    もし 4 時間預けた料金を問い合わせる
+    ならば 料金は 400 円になる
+
+  @FN-001
+  シナリオ: 長く預けても上限を超えない
+    もし 11 時間預けた料金を問い合わせる
+    ならば 料金は 1000 円になる
+```
+
+```python tests/steps/locker/fee/test_fee.py
+"""貸しロッカーの料金のシナリオを、起動したアプリに外から問い合わせて確かめる。"""
+from pytest_bdd import parsers, scenarios, then, when
+
+scenarios("locker/fee.feature")
+
+
+@when(parsers.parse("{hours:d} 時間預けた料金を問い合わせる"), target_fixture="reply")
+def ask(outside, hours):
+    return outside.http("GET", f"/fee?hours={hours}")
+
+
+@then(parsers.parse("料金は {yen:d} 円になる"))
+def see(reply, yen):
+    assert reply.status == 200, reply.text
+    assert reply.json()["fee"] == yen
+```
+
+```ts apps/api/test/fee.test.ts
+/** 料金の単体の試験。番号は単体テスト仕様と対応する。 */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fee } from "../src/fee.ts";
+
+test("UT-001 3 時間ちょうどは基本の料金", () => {
+  assert.equal(fee(3), 300);
+});
+
+test("UT-002 3 時間を 1 時間超える", () => {
+  assert.equal(fee(4), 400);
+});
+
+test("UT-003 上限を超える", () => {
+  assert.equal(fee(11), 1000);
+});
+```
 
 ## 後で変えるとき
 

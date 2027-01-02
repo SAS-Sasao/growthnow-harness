@@ -15,7 +15,7 @@ name: ci
 # 目安: どの PR も 12 分以内。超えてきたら要約の表で重い組を見て、tools/ci_shard.py の SECONDS（目安の秒）と SHARDS（組の数）を見直す。
 # test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）。job を足したら test の needs にも足す
 # DB: PostgreSQL 17 をサービスで立て、接続先は PG* の環境変数で渡す（手元の compose.yaml の api と同じ名前）。表は db/schema.sql があれば流す。
-# 画面を通す結合（@e2e と tests/e2e/）はここでは回さない（CI_SKIP_E2E。飛ばした理由は -rs で出る）。毎晩の nightly が tests/e2e/ を回す
+# 画面を通す結合（@e2e と tests/e2e/）はここでは回さない（CI_SKIP_E2E。飛ばした理由は -rfEs で出る）。毎晩の nightly が tests/e2e/ を回す
 on:
   push:
     branches: [main]
@@ -82,7 +82,7 @@ jobs:
           files=$(python3 tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}")
           # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
           # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
+          uv run --with pytest-xdist==3.8.0 pytest -q -rfEs -n logical --dist worksteal --durations=0 --durations-min=1 $files
 
   app:
     runs-on: ubuntu-latest
@@ -139,7 +139,7 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           set -euo pipefail
-          uv run pytest -q -rs --durations=0 --durations-min=1 --ignore=tests/tools || [ $? -eq 5 ]   # 5 は案件のテストが無いとき
+          uv run pytest -q -rfEs --durations=0 --durations-min=1 --ignore=tests/tools || [ $? -eq 5 ]   # 5 は案件のテストが無いとき
       - name: 単体テストと単体テスト仕様の対応
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         env:

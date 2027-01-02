@@ -20,6 +20,7 @@ from test_test_lock import FAIL, LOCKS, PASSING, bash, git_in, put, read, tool, 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 UNLOCKS = "docs/00-project/test-unlocks.yaml"
+GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")   # 記録と承認の表は案件が書き足す物で、前に作った案件には無い
 A, B = "tests/unit/order/test_a.py", "tests/unit/order/test_b.py"
 TODAY = datetime.date.today().isoformat()
 RUN = "docs/00-project/runs/20270103-0100-build.yaml"
@@ -613,8 +614,8 @@ LEAD, LOOP = {"GROWTHNOW_LEAD": "1"}, {"GROWTHNOW_LOOP": "1"}
                                         ("biz-analyst", {}), ("pm-planner", {}), ("test-writer", {})])
 def test_人がいない間と担当は_承認の記録を書けない(tmp_path, agent, env):
     import shutil
-    for d in ("templates/standards", "docs/00-project"):
-        shutil.copytree(ROOT / d, tmp_path / d)
+    shutil.copytree(ROOT / "templates/standards", tmp_path / "templates/standards")
+    put(tmp_path, UNLOCKS, "unlocks: []\n")
     shutil.copytree(ROOT / "tools", tmp_path / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     assert write(tmp_path, agent, UNLOCKS, env) == "deny"
     for cmd in (f"echo x >> {UNLOCKS}", f"cp a.yaml {UNLOCKS}", f"sed -i s/a/b/ {UNLOCKS}"):
@@ -644,8 +645,8 @@ READ = [f"cat {UNLOCKS}", f"cp {UNLOCKS} /tmp/x", f"grep -n feature {UNLOCKS} | 
 def hooked(tmp_path_factory):
     import shutil
     root = tmp_path_factory.mktemp("hooked")
-    for d in ("templates/standards", "docs/00-project"):
-        shutil.copytree(ROOT / d, root / d)
+    shutil.copytree(ROOT / "templates/standards", root / "templates/standards")
+    put(root, UNLOCKS, "unlocks: []\n")
     shutil.copytree(ROOT / "tools", root / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     return root
 
@@ -682,6 +683,10 @@ def test_人がいる会話の統括は書ける(tmp_path):
 def test_リードは_承認の記録に触った依頼をマージしない():
     table = yaml.safe_load((ROOT / "templates/standards/lead-authority.yaml").read_text(encoding="utf-8"))
     assert UNLOCKS in table["merge_always_wait_paths"] and UNLOCKS in table["ops"]["W11"]["guard"]["write"]
+
+
+@GENERIC
+def test_ひな形の_CODEOWNERS_は_承認の記録を人に回す():
     assert f"/{UNLOCKS}" in (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8").split()
 
 
@@ -692,6 +697,7 @@ def test_手順と担当の定義が_同じ決まりを書く(path):
     assert "人が一覧を消す" not in text
 
 
+@GENERIC
 def test_ひな形の記録は空で_読める():
     import lock_release
     assert lock_release.FILE == test_lock.UNLOCKS == UNLOCKS

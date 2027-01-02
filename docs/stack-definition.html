@@ -236,6 +236,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-結果の読み取りの約束">結果の読み取りの約束</a></li>
 <li><a href="#s-確定の一覧の形">確定の一覧の形</a></li>
 <li><a href="#s-UT-と部品の対応">UT と部品の対応</a></li>
+<li><a href="#s-最小の案件">最小の案件</a></li>
 <li><a href="#s-後で変えるとき">後で変えるとき</a></li>
 <li><a href="#s-まだ決まっていないこと-見ていない物">まだ決まっていないこと・見ていない物</a></li>
 </ul>
@@ -1219,7 +1220,7 @@ def _(box, state):
 <li><code class="nw">db_reset</code> を打つ。<code class="nw">env.services</code> を書いた案件では、DB をそろえる道具（<code class="nw">tools/stacks/environment.py</code>）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる</li>
 <li>常駐する部品を全部 <code class="nw">start</code> し、どれも <code class="nw">alive.url</code> が <code class="nw">alive.expect</code> を返すまで待つ。上限は 120 秒。応えた相手が、起こした部品のプロセスかも見る</li>
 <li>シナリオを 1 本走らせる。次のシナリオの前に、また <code class="nw">db_reset</code> を打つ</li>
-<li>全部終わったら止める合図を送り、20 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない</li>
+<li>全部終わったら 0.5 秒だけ待ち、部品がまだ応えるかをもう一度見る。最後の返事の後に落ちた部品を見逃さないためである。その後に止める合図を送り、20 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない</li>
 </ol>
 <ul>
 <li>同じ案件を 2 つ同時に走らせることと、同じ番号を使う 2 つの作業場所を同時に走らせることはできない。後から始めた方が止まる。ほかのアプリに当たって合格と読まないことと、動いている側の DB を途中で消さないことのためである</li>
@@ -1407,6 +1408,127 @@ def _(box, state):
 <li><code class="nw">COBOL_CHECK_JAR</code> は <code class="nw">env.pass</code> に名前を書くか、<code class="nw">setup</code> が置いた場所を入口に書く</li>
 <li>形は公式のリポジトリ（github.com/openmainframeproject/cobol-check、2025-11-27 の版）の設定の説明と出力の部分を読んで決め、同じ形の結果を読めることを試験で見ている。COBOL Check と GnuCOBOL を実際に動かして通すことは、まだしていない</li>
 </ul>
+<h2 id="s-最小の案件">最小の案件</h2>
+<p>道具と CI の動きを、小さな案件で確かめるための物である。客先の案件は <code class="cc nw">/new-project</code> と <code class="cc nw">/pj</code> から始める。次の順に、書いてあるまま置けば、骨組みから緑まで CI に通る。汎用版の試験が、この順で動かしている。</p>
+<ol>
+<li>汎用版のリポジトリで <code>uv run python bin/new_project.py --repo &lt;持ち主&gt;/&lt;名前&gt; --dest &lt;置き場所&gt; --local</code> を打ち、案件を手元に作る。できた案件で <code class="nw">uv lock</code> を打ち、<code class="nw">uv.lock</code> も残す</li>
+<li>同梱の見本 <code class="nw">src/app/__init__.py</code> を消す（定義に <code class="nw">src/</code> を使う部品が無いため。残すと <code class="nw">S4</code> になる）</li>
+<li>定義と入口と依存の定義を置く。<code>.claude/skills/env-setup/references/components.md</code> の「例: TypeScript と Node」にある。入口には実行の印を付け、<code class="nw">package-lock.json</code> を作る</li>
+<li>下の原本を置く。要件 5 つ・技術スタック・モジュール・プログラムの分け方・単体テスト仕様・シナリオである</li>
+<li><code>uv run python tools/stacks/stack.py compile</code>、<code>uv run python tools/coding_std.py build</code>、<code>uv run python tools/program_list.py write</code> の順に打つ</li>
+<li><code>uv run python tools/stacks/stack.py check</code> と <code>uv run python tools/spec_check.py --build</code> が 0 で終わることを見て、main に入れる。ここまでが設計と環境である</li>
+<li>枝 <code class="nw">build/fee</code> を切り、1 つずつコミットする。順と題は <code class="cc nw">/build-loop</code> と同じである</li>
+</ol>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>置く物</th>
+<th>打つ命令</th>
+<th>コミットの題</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="置く物"><div class="cw">骨組み（<code class="nw">apps/api/src/</code>）。例は <code>.claude/skills/build-loop/references/skeleton.md</code></div></td>
+<td data-label="打つ命令"><div class="cw">なし</div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">feat: 骨組み locker/fee</code></div></td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="置く物"><div class="cw">シナリオの手順（<code>tests/steps/locker/fee/test_fee.py</code>）</div></td>
+<td data-label="打つ命令"><div class="cw"><code>uv run python tools/red_check.py tests/steps/locker/fee --trailer</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">test: 赤 シナリオ locker/fee</code>。命令の最後の行を本文に貼る</div></td>
+</tr>
+<tr>
+<td data-label="順">3</td>
+<td data-label="置く物"><div class="cw">単体の試験（<code class="nw">apps/api/test/fee.test.ts</code>）</div></td>
+<td data-label="打つ命令"><div class="cw"><code>uv run python tools/red_check.py apps/api/test/fee.test.ts --trailer</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">test: 赤 UT-001・UT-002・UT-003</code>。同じ</div></td>
+</tr>
+<tr>
+<td data-label="順">4</td>
+<td data-label="置く物"><div class="cw">確定の一覧</div></td>
+<td data-label="打つ命令"><div class="cw"><code>uv run python tools/test_lock.py lock --feature locker/fee</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">test: 確定 locker/fee</code></div></td>
+</tr>
+<tr>
+<td data-label="順">5</td>
+<td data-label="置く物"><div class="cw">実装（<code class="nw">apps/api/src/fee.ts</code> の中身）と、プログラム一覧</div></td>
+<td data-label="打つ命令"><div class="cw"><code>uv run python tools/program_list.py write</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">feat: 緑 UT-001・UT-002・UT-003</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>タグ <code class="nw">spec/v1</code> を打っていない間、単体テストの抜け（U3）は「見ていない」の知らせのまま通る</li>
+<li>最小なので、設計の凍結（<code class="nw">spec_check.py --release spec</code>）は通らない。足りない原本の名前が出る</li>
+</ul>
+<figure class="file"><div class="file-bar"><span>docs/01-requirements/00-input/rfp-items.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: RFP-001, text: 貸しロッカーの料金を、預けた時間から出す, kind: 要求, route: {to: [RQ-001]}}">  - {id: RFP-001, text: 貸しロッカーの料金を、預けた時間から出す, kind: 要求, route: {to: [RQ-001]}}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/01-requirements/01-requests/requests.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: RQ-001, text: 預けた時間を入れると料金が分かるようにしたい, source: [RFP-001], handling: 要件にした}">  - {id: RQ-001, text: 預けた時間を入れると料金が分かるようにしたい, source: [RFP-001], handling: 要件にした}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/01-requirements/02-business/stakeholders.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: SH-01, role: 受付係}">  - {id: SH-01, role: 受付係}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/01-requirements/02-business/business-requirements.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="processes:">processes:</span><span class="ln" data-text="  - {id: BP-01, name: 料金の案内}">  - {id: BP-01, name: 料金の案内}</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: BR-001, target_roles: [SH-01], process: BP-01, requests: [RQ-001], system_scope: [{step: 料金の計算, by: システム}]}">  - {id: BR-001, target_roles: [SH-01], process: BP-01, requests: [RQ-001], system_scope: [{step: 料金の計算, by: システム}]}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/01-requirements/03-system/functional-requirements.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: FN-001, name: 料金の計算, kind: 機能, br: [BR-001], inputs: [預けた時間], outputs: [料金], rules: [&quot;3 時間までは 300 円&quot;, &quot;3 時間を超えると 1 時間ごとに 100 円を足す&quot;, &quot;1,000 円を上限にする&quot;], volume: 1 日 100 件, roles: [受付係], exceptions: [預けた時間が無い]}">  - {id: FN-001, name: 料金の計算, kind: 機能, br: [BR-001], inputs: [預けた時間], outputs: [料金], rules: [&quot;3 時間までは 300 円&quot;, &quot;3 時間を超えると 1 時間ごとに 100 円を足す&quot;, &quot;1,000 円を上限にする&quot;], volume: 1 日 100 件, roles: [受付係], exceptions: [預けた時間が無い]}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/02-design/00-architecture/tech-stack.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: &quot;2&quot;}]}">meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: &quot;2&quot;}]}</span><span class="ln" data-text="fit_required: true">fit_required: true</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: TS-01, layer: 裏側, choice: Node.js 24 と TypeScript, status: 確定, version: &quot;24&quot;, fit: {tech: [node@24]}, nf: []}">  - {id: TS-01, layer: 裏側, choice: Node.js 24 と TypeScript, status: 確定, version: &quot;24&quot;, fit: {tech: [node@24]}, nf: []}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/02-design/05-modules/modules.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: MD-01, name: 料金, fn: [FN-001], component: api}">  - {id: MD-01, name: 料金, fn: [FN-001], component: api}</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>docs/02-design/05-modules/program-map.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="roots: [apps, script]">roots: [apps, script]</span><span class="ln" data-text="trim: [apps/]">trim: [apps/]</span><span class="ln" data-text="skip:">skip:</span><span class="ln" data-text="  - {glob: &quot;script/gn/**&quot;, reason: 開発の道具の入口}">  - {glob: &quot;script/gn/**&quot;, reason: 開発の道具の入口}</span><span class="ln" data-text="layers:">layers:</span><span class="ln" data-text="  - {name: 外とのつなぎ, column: API}">  - {name: 外とのつなぎ, column: API}</span><span class="ln" data-text="  - {name: 業務の中心, column: 業務の中心}">  - {name: 業務の中心, column: 業務の中心}</span><span class="ln" data-text="areas:">areas:</span><span class="ln" data-text="  - {id: fee, name: 料金, about: 預けた時間から料金を出す}">  - {id: fee, name: 料金, about: 預けた時間から料金を出す}</span><span class="ln" data-text="  - {id: common, name: 共通, about: 起動と受け口, common: true}">  - {id: common, name: 共通, about: 起動と受け口, common: true}</span><span class="ln" data-text="files:">files:</span><span class="ln" data-text="  - {glob: &quot;apps/api/**/*fee*&quot;, area: fee}">  - {glob: &quot;apps/api/**/*fee*&quot;, area: fee}</span><span class="ln" data-text="  - {glob: &quot;apps/**&quot;, area: common}">  - {glob: &quot;apps/**&quot;, area: common}</span><span class="ln" data-text="modules:">modules:</span><span class="ln" data-text="  - {glob: &quot;apps/api/src/main.ts&quot;, key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}">  - {glob: &quot;apps/api/src/main.ts&quot;, key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}</span><span class="ln" data-text="  - {glob: &quot;apps/api/src/fee.ts&quot;, key: fee, name: 料金, layer: 業務の中心, md: MD-01}">  - {glob: &quot;apps/api/src/fee.ts&quot;, key: fee, name: 料金, layer: 業務の中心, md: MD-01}</span><span class="ln" data-text="  - {glob: &quot;apps/**&quot;, key: null, reason: 図に出さない物}">  - {glob: &quot;apps/**&quot;, key: null, reason: 図に出さない物}</span><span class="ln" data-text="kinds:">kinds:</span><span class="ln" data-text="  - {glob: &quot;**/*.{json,txt}&quot;, kind: データ, count: false}">  - {glob: &quot;**/*.{json,txt}&quot;, kind: データ, count: false}</span><span class="ln" data-text="  - {glob: &quot;**&quot;, kind: プログラム, count: true}">  - {glob: &quot;**&quot;, kind: プログラム, count: true}</span><span class="ln" data-text="tests:">tests:</span><span class="ln" data-text="  kinds:">  kinds:</span><span class="ln" data-text="    - {glob: &quot;tests/steps/**&quot;, kind: シナリオ}">    - {glob: &quot;tests/steps/**&quot;, kind: シナリオ}</span><span class="ln" data-text="    - {glob: &quot;apps/**&quot;, kind: 単体}">    - {glob: &quot;apps/**&quot;, kind: 単体}</span><span class="ln" data-text="  areas:">  areas:</span><span class="ln" data-text="    - {glob: &quot;tests/**&quot;, area: common}">    - {glob: &quot;tests/**&quot;, area: common}</span><span class="ln" data-text="figures: []">figures: []</span></code></pre></figure>
+
+<figure class="file"><div class="file-bar"><span>specs/unit/locker/fee.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}">  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}</span><span class="ln" data-text="  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}">  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}</span><span class="ln" data-text="  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}">  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}</span></code></pre></figure>
+
+<p>```gherkin specs/features/locker/fee.feature</p>
+<h1 id="s-language-ja">language: ja</h1>
+<p>機能: 貸しロッカーの料金</p>
+<p>@FN-001
+  シナリオ: 4 時間預けた料金を出す
+    もし 4 時間預けた料金を問い合わせる
+    ならば 料金は 400 円になる</p>
+<p>@FN-001
+  シナリオ: 長く預けても上限を超えない
+    もし 11 時間預けた料金を問い合わせる
+    ならば 料金は 1000 円になる</p>
+<pre><code>
+```python tests/steps/locker/fee/test_fee.py
+&quot;&quot;&quot;貸しロッカーの料金のシナリオを、起動したアプリに外から問い合わせて確かめる。&quot;&quot;&quot;
+from pytest_bdd import parsers, scenarios, then, when
+
+scenarios(&quot;locker/fee.feature&quot;)
+
+
+@when(parsers.parse(&quot;{hours:d} 時間預けた料金を問い合わせる&quot;), target_fixture=&quot;reply&quot;)
+def ask(outside, hours):
+    return outside.http(&quot;GET&quot;, f&quot;/fee?hours={hours}&quot;)
+
+
+@then(parsers.parse(&quot;料金は {yen:d} 円になる&quot;))
+def see(reply, yen):
+    assert reply.status == 200, reply.text
+    assert reply.json()[&quot;fee&quot;] == yen
+</code></pre>
+<p>```ts apps/api/test/fee.test.ts
+/** 料金の単体の試験。番号は単体テスト仕様と対応する。 */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fee } from "../src/fee.ts";</p>
+<p>test("UT-001 3 時間ちょうどは基本の料金", () =&gt; {
+  assert.equal(fee(3), 300);
+});</p>
+<p>test("UT-002 3 時間を 1 時間超える", () =&gt; {
+  assert.equal(fee(4), 400);
+});</p>
+<p>test("UT-003 上限を超える", () =&gt; {
+  assert.equal(fee(11), 1000);
+});
+```</p>
 <h2 id="s-後で変えるとき">後で変えるとき</h2>
 <ul>
 <li>欄を足す: この形を配った後に足す欄は「任意」だけにする。必須や「書くか理由」の欄を足すと、今ある定義が全部誤りになる</li>

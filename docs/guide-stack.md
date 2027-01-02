@@ -85,11 +85,27 @@ uv run python tools/stacks/stack.py compile
 uv run python tools/stacks/stack.py check
 ```
 
-`compile` は、守りが読む `build-definition.json` を隣に作る。両方を残す。表の作成の文は、部品の中に置いて `other` と書く。`db/` の下に置くと、担当が書けない。`check` の誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけになればよい。
+`compile` は、守りが読む `build-definition.json` を隣に作る。両方を残す。表の作成の文は、部品の中に置いて `other` と書く。`db/` の下に置くと、担当が書けない。`check` の誤りは、次の 2 つだけになればよい。
+
+| 残る誤り | すること |
+|---|---|
+| `S2`（入口・DB のファイル・表の作成の文がまだ無い） | そのまま進む。環境の PR で置く |
+| `S4` の `src/app/__init__.py` | 案件を作った時に入る、同梱の見本である。定義に `src/` を使う部品（`bundle: python-api`）が無ければ消し、もう一度 `check` を打つ |
+
+定義が決まったら、担当が次の 2 つも作る。作らなくても CI は「見ていない」「まだ作っていない」と出して通るので、ここで済ませる。
+
+| 順 | 作る物 | 打つ命令 |
+|---|---|---|
+| 1 | コーディング規約。定義にある部品の拡張子と DB から、当たる決まりを選ぶ。技術か定義を変えたら作り直す | `uv run python tools/coding_std.py build` |
+| 2 | プログラム一覧の分け方。モジュールが決まった後に、`templates/program-map.yaml` を `docs/02-design/05-modules/program-map.yaml` に写し、`roots` と glob を定義の置き場所に合わせる | `uv run python tools/program_list.py write` |
+
+2 の `write` は、ソースを足すたびに打つ。最初の機能の PR からは、一覧とのずれで CI が止まる。
+
+手で小さく試すときは、そのまま写せる一式が[最小の案件](./stack-definition.md#s-最小の案件)にある。
 
 ## 3. 入口を書く
 
-設計の承認の後に、`/env-setup` を打つ。担当が、定義の `entry` に書いた入口を `script/gn/<部品>/` に作る。
+設計の承認の後に、`/env-setup` を打つ。担当が、定義の `entry` に書いた入口を `script/gn/<部品>/` に作る。Go と MySQL・PostgreSQL・TypeScript と Node の例が、案件の `.claude/skills/env-setup/references/components.md` にある。
 
 | 入口 | すること |
 |---|---|
@@ -137,7 +153,7 @@ uv run python tools/stacks/stack.py check
 - 後の機能で表が増えるときは、その機能を始める前に `/env-setup` を打ち、表の作成の文を環境の PR で承認する
 - 画面を自分で定義した案件では、共有の画面の部品にも、設計の段で UT を書く。無いと、最初の周（共通部品）で試験を確定できない
 
-骨組みには、業務の処理と値を書かない。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で `screens` を `absent` にした部品）では、共有の画面の部品を作る周は回らない。
+骨組みには、業務の処理と値を書かない。HTTP の部品の例は、案件の `.claude/skills/build-loop/references/skeleton.md` にある。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で `screens` を `absent` にした部品）では、共有の画面の部品を作る周は回らない。
 
 次は機械が見ない。PR で人が見る。
 

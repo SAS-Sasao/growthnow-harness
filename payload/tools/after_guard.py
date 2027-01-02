@@ -647,7 +647,7 @@ class Guard:
         for p in rows[:SHOWN]:
             inp = {"hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": str(self.root), "agent_type": agent, "agent_id": agent,
                    "tool_input": {"file_path": str(self.root / p), "content": (self.root / p).read_text(encoding="utf-8", errors="replace")}}
-            got = subprocess.run(["bash", str(HERE.parent / ".claude/hooks/run.sh"), "guard_write.py"], input=json.dumps(inp), capture_output=True, text=True)
+            got = subprocess.run(["bash", ".claude/hooks/run.sh", "guard_write.py"], cwd=HERE.parent, input=json.dumps(inp), capture_output=True, text=True)
             if got.returncode == 0 and '"deny"' not in got.stdout:
                 self.take(p)
                 ok.append(p)
@@ -799,7 +799,7 @@ class Guard:
             (new / p).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.root / p, new / p)
         try:
-            got = subprocess.run(["bash", str(new / ".claude/hooks/run.sh"), "after_bash.py"], input='{"hook_event_name": "Probe"}', capture_output=True, text=True,
+            got = subprocess.run(["bash", ".claude/hooks/run.sh", "after_bash.py"], cwd=new, input='{"hook_event_name": "Probe"}', capture_output=True, text=True,
                                  timeout=30, env=os.environ | {"CLAUDE_PROJECT_DIR": str(self.root)})
             works = got.returncode == 0 and got.stdout.startswith("{")
         except (OSError, subprocess.TimeoutExpired):

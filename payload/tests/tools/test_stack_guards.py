@@ -161,7 +161,7 @@ def test_移った先でも_正しい書き込みと読むだけは止めない(
 
 
 def test_リードも_移った先の契約の試験を動かせない(made):
-    for cmd in ("cd test/Order && mv OrderTests.cs ../../.claude/state/tmp/a", "git -C test/Order mv OrderTests.cs ../../.claude/state/tmp/a"):
+    for cmd in ("cd test/Order && mv OrderTests.cs .claude/state/tmp/a", "git -C test/Order mv OrderTests.cs .claude/state/tmp/a"):
         assert "契約の試験" in (H.bash(made("cs"), "", cmd, "GROWTHNOW_LEAD") or ""), cmd
     assert H.bash(made("cs"), "release-engineer", f"cd {DEF.rpartition('/')[0]} && mv build-definition.json /opt/a")
 
@@ -727,7 +727,7 @@ def test_試験の入口が無いのに確定した試験がある部品を知�
     c = d["components"][0]
     c["entry"].pop("test")
     c["red"].pop("skeleton")
-    c["absent"]["entry.test"] = "x"
+    c["absent"]["test"] = "x"
     root = project(tmp_path, "go", d)
     lock(root, "order")
     out = stop(root, "x")

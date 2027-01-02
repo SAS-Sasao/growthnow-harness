@@ -145,7 +145,7 @@ def test_どの場所から書いても_本当の場所で見る(tech, made):
     'cd "$D" && echo x > Order.cs', "cd $(cat a) && echo x > Order.cs", "cd `cat a` && rm Order.cs", "popd && echo x > Order.cs", "cd - && echo x > Order.cs", "cd src || echo x > Order.cs; rm Order.cs",
     "if a; then cd test/Order; fi; echo x > OrderTests.cs", "git --work-tree=test/Order rm Order.cs", "D=test/Order; echo x > $D/OrderTests.cs", "echo x > $D/Order.cs", "echo x > src/$D/Order.cs",
     "for f in Order ../test/Order/OrderTests; do echo x > src/$f.cs; done", "cd src && echo x > ../test/Order/OrderTests.cs", "x=$(cd test/Order && rm OrderTests.cs)", "cd /opt && echo x > Order.cs",
-    "{ cd test/Order; echo x; } > src/a.txt", "cd src && (cd ../test/Order && rm OrderTests.cs)", "cd test/Order && cat <<'E' > OrderTests.cs\nx\nE"])
+    "{ cd test/Order; echo x; } > src/a.txt", "cd src && (cd ../test/Order && rm OrderTests.cs)", "echo test/Order/OrderTests.cs | xargs rm", "ls test | xargs sed -i s/a/b/", "cat a | xargs git rm", "cd test/Order && cat <<'E' > OrderTests.cs\nx\nE"])
 def test_移った先の契約の試験と_読めない場所には書けない(cmd, made):
     why = H.bash(made("cs"), "implementer", cmd)
     assert why and not why.startswith("落ちた"), why
@@ -155,7 +155,7 @@ def test_移った先の契約の試験と_読めない場所には書けない(
     "cd src && sed -i s/a/b/ Order.cs", "cd src; (cd Stock && rm Stock.cs); echo x > Order.cs", "cd src/Stock && mv Stock.cs ../S.cs", "git -C src rm Order.cs", "git -C src mv Order.cs O.cs",
     "for f in Order Stock/Stock; do echo x > src/$f.cs; done", "cd src && for f in Order Stock/Stock; do sed -i s/a/b/ $f.cs; done", "cd test/Detail && echo x > RoundTests.cs", "cd test/Order && cat OrderTests.cs",
     'cd "$D" && ls', "cd test/Order && cp OrderTests.cs ../../.claude/state/tmp/a", "cd src && cat <<'E' > Order.cs\nclass A { } > test/a\nE", "cd test/Order && script/gn/app/test a > ../../.claude/state/tmp/a 2>&1",
-    "cd src && dotnet build 2>/dev/null"])
+    "cd src && dotnet build 2>/dev/null", "ln -s ../Order.cs src/Stock/O.cs"])
 def test_移った先でも_正しい書き込みと読むだけは止めない(cmd, made):
     assert H.bash(made("cs"), "implementer", cmd) is None
 
@@ -163,7 +163,8 @@ def test_移った先でも_正しい書き込みと読むだけは止めない(
 def test_リードも_移った先の契約の試験を動かせない(made):
     for cmd in ("cd test/Order && mv OrderTests.cs .claude/state/tmp/a", "git -C test/Order mv OrderTests.cs .claude/state/tmp/a"):
         assert "契約の試験" in (H.bash(made("cs"), "", cmd, "GROWTHNOW_LEAD") or ""), cmd
-    assert H.bash(made("cs"), "release-engineer", f"cd {DEF.rpartition('/')[0]} && mv build-definition.json /opt/a")
+    for cmd in (f"cd {DEF.rpartition('/')[0]} && mv build-definition.json .claude/state/tmp/a", f"git -C {DEF.rpartition('/')[0]} mv build-definition.json .claude/state/tmp/a"):
+        assert "ほかへ動かせない" in (H.bash(made("cs"), "release-engineer", cmd) or ""), cmd
 
 
 def test_確定した試験に効く走り方のファイルは_動かして無くすこともできない(made):

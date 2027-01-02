@@ -97,3 +97,21 @@ print(json.dumps([real, [[W.is_web_test(n) for n in names], W.web_tests(at)]]))
     assert p.returncode == 0, p.stderr[-800:]
     real, spare = json.loads(p.stdout)
     assert real == spare and len(real[1]) > 20
+
+
+@pytest.mark.parametrize("old", OLD, ids=lambda p: p.stem)
+def test_作り方の定義のある案件で_test_lockが前の版なら書かせない(old, tmp_path):
+    """前の版は定義の試験を確定しない。黙って動くと、守られない試験が残る。"""
+    import yaml
+    at = project(tmp_path / "case", None)
+    d = at / "docs/02-design/00-architecture/build-definition.yaml"
+    d.parent.mkdir(parents=True, exist_ok=True)
+    d.write_text(yaml.safe_dump({"schema": 1, "components": [{"id": n, "bundle": n, "stack": ["TS-01"]} for n in ("python-api", "react-web")]}), encoding="utf-8")
+    p = subprocess.run([sys.executable, str(at / "tools/stacks/stack.py"), "--root", str(at), "compile"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout + p.stderr
+    ask = ("import pathlib, sys; sys.path.insert(0, sys.argv[2]); import hook_batch as H; at = pathlib.Path(sys.argv[1]); h = at / '.claude/hooks';"
+           "print(H.write(at, 'implementer', 'src/app/a.py', '', h), H.bash(at, 'implementer', 'echo x > src/app/a.py', '', h), sep='\\n')")
+    run = lambda: subprocess.run([sys.executable, "-c", ask, str(at), str(PAYLOAD / "tests/tools")], capture_output=True, text=True).stdout.splitlines()  # noqa: E731
+    assert run() == ["None", "None"]
+    shutil.copy(old, at / "tools/test_lock.py")
+    assert ["前の版" in x for x in run()] == [True, True]

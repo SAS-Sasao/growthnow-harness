@@ -59,6 +59,7 @@ def carriers(tools: pathlib.Path) -> set[str]:
     return found
 
 
+@pytest.mark.listing
 def test_入口を走らせる道具は_全部が一覧にある():
     assert carriers(ROOT / "tools") <= set(listed()), "入口を走らせる道具を、.claude/hooks/_unattended.py の ENTRY_TOOLS に足す（入口を走らせない副命令だけを値に書く）"
 

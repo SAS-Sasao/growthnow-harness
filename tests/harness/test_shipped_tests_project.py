@@ -64,7 +64,7 @@ def test_配るテストは_案件の設定と原本を変えても通る(tmp_pa
     case = ship(tmp_path)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}       # 写しの中の依存で回す（案件の CI と同じ）
     subprocess.run(["uv", "run", "python", "-c", SETUP, str(FIRST_LISTS), *ADDED_LATER], cwd=case, env=env, check=True)
-    r = subprocess.run(["uv", "run", "--with", "pytest-xdist", "pytest", "-q", "-n", WORKERS, "-p", "no:cacheprovider", "-m", "not needs_office",
+    r = subprocess.run(["uv", "run", "pytest", "-q", "-n", WORKERS, "-p", "no:cacheprovider", "-m", "not needs_office",
                         *[f"tests/tools/{f}" for f in READS_PROJECT_ROOT]], cwd=case, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR")) or " passed" in x)
 

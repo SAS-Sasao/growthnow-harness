@@ -600,6 +600,7 @@ def build(out: pathlib.Path, items: list[dict], compose: pathlib.Path, project: 
     sent = [p["id"] for p in sftp if "受" not in p["direction"]]
     files |= {compose: ("# tools/partner_mock.py が作った（手で直さない）\n" + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)).encode("utf-8"),
               out / "toxiproxy.json": _json(tox), out / "README.md": (_readme(plans) + "\n").encode("utf-8"), out / "wiremock/mappings/.keep": b"",
+              out / "wiremock/__files/.keep": b"",        # 無いと、起こした WireMock が自分で作り、Git に入る置き場に余計な物が残る
               out / ".gitattributes": b"* -text\n",      # 改行も見本の中身なので、Git に変えさせない
               out / ".gitignore": "".join(["# 送る IF の置き場に、こちらのアプリが置いた物は入れない\n", *(f"/{i}/*\n!/{i}/.keep\n" for i in sent)]).encode("utf-8")}
     names = {f.relative_to(out).as_posix() for f in files if f.is_relative_to(out)}

@@ -96,11 +96,12 @@ def hit(req: dict, value: str = "v1") -> str:
     return _url(req, value, True)
 
 
-def miss(req: dict) -> str:
-    """当たらないはずの要求: ? の後が足りない・{…} に区切りが 2 つ入る・後ろに余分がある。"""
-    if req.get("queryParameters"):
-        return _url(req, "v1", False)
-    return _url(req, "v1/w", True) if "urlPathTemplate" in req else _url(req, "", True).rstrip("/") + "/x-other"
+def misses(req: dict) -> list[str]:
+    """当たらないはずの要求: ? の後が足りない・{…} に区切りが 2 つ入る・（どちらも無いパスは）後ろに余分がある。"""
+    out = [_url(req, "v1", False)] if req.get("queryParameters") else []
+    if "urlPathTemplate" in req:
+        out.append(_url(req, "v1/w", True))
+    return out or [_url(req, "", True).rstrip("/") + "/x-other"]
 
 
 def matches(req: dict, url: str) -> bool:
@@ -174,6 +175,16 @@ class Try:
         hosts = {b["HostIp"] for ln in p.stdout.splitlines() for bs in (json.loads(ln) or {}).values() for b in bs or []}
         self.see(f"{g.name}: 3 つとも起き、つながるのは 127.0.0.1 だけ", len(ids) == 3 and hosts == {"127.0.0.1"}, (len(ids), hosts))
 
+    def defaults(self, g: Group, project: str) -> None:
+        """環境変数を渡さないときの、組の名前と口（案件がふだん起こすときの形）。起こさずに compose に読ませる。"""
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("MOCK_", "COMPOSE_"))}
+        p = subprocess.run(["docker", "compose", "-f", str(g.root / PM.COMPOSE), "config", "--format", "json"], env=env, capture_output=True, text=True, timeout=60)
+        doc = json.loads(p.stdout) if p.returncode == 0 else {}
+        got = [(x.get("host_ip"), str(x.get("published"))) for s in doc.get("services", {}).values() for x in s.get("ports", [])]
+        want = {"8080", "2222", "8474", *(str(x["port"]) for x in g.plans if x["mock"] != "caller")}
+        self.see(f"環境変数が無ければ、組の名前は {project}、口は {'・'.join(sorted(want))}",
+                 doc.get("name") == project and {h for h, _ in got} == {"127.0.0.1"} and {n for _, n in got} == want, (doc.get("name"), got, p.stderr[-300:]))
+
     def files(self, g: Group, p: dict) -> None:
         iid, d, port = p["id"], g.root / PM.OUT / p["id"], g.port(PM.port_var(p["id"]))
         back = self.work / "back"
@@ -211,8 +222,9 @@ class Try:
             self.see(f"{iid}: {hit(req, v)} に正常の応答", st == "200" and json.loads(body) == maps["normal"]["response"]["jsonBody"], (st, body[:200]))
             if "urlPathTemplate" not in req:
                 break
-        if not any(matches(r, miss(req)) for r in apis):
-            self.see(f"{iid}: {miss(req)} には当たらない", (st := self.call(g, p, miss(req))[0]) == "404", st)
+        for url in misses(req):
+            if not any(matches(r, url) for r in apis):
+                self.see(f"{iid}: {url} には当たらない", (st := self.call(g, p, url)[0]) == "404", st)
         self.see(f"{iid}: 形の誤りは 400", (st := self.call(g, p, hit(req), "format")[0]) == "400", st)
         for case in ("charset", "many"):
             if case in maps:
@@ -267,6 +279,7 @@ class Try:
             if r.returncode or not self.ready(g):
                 self.see(f"{g.name}: {READY} 秒のうちに応える", False, g.compose("logs", "--tail", "40").stdout[-3000:])
                 return
+        self.defaults(a, a.name.split("-try-")[0])
         for g in (a, b):
             self.bound(g)
         for p in a.plans:

@@ -221,13 +221,14 @@ jobs:
   conform:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(vars.CONFORM_MINUTES || '30') }}   # 組み立てか試験の遅い技術は、GitHub の変数 CONFORM_MINUTES（分）で延ばす
     strategy:
       fail-fast: false   # 1 つの部品が落ちても、ほかの部品の結果を見る
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
       PART: ${{ matrix.part }}
+      MINUTES: ${{ vars.CONFORM_MINUTES || '30' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -239,7 +240,7 @@ jobs:
           set -euo pipefail
           base=()
           if [ -n "${GITHUB_BASE_REF:-}" ]; then git fetch --no-tags origin "$GITHUB_BASE_REF"; base=(--base FETCH_HEAD); fi
-          uv run python tools/stacks/conform.py run "$PART" "${base[@]}"
+          uv run python tools/stacks/conform.py run "$PART" "${base[@]}" --limit "$(( (MINUTES - 5) * 60 ))"   # job より先に時間切れにし、どこまで進んだかを出す
 
   test:
     needs: [plan, tools, app, web, parts, conform]
@@ -255,7 +256,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
-          LIMITS: '{"plan": 5, "tools": 30, "app": 30, "web": 10, "parts": 30, "conform": 30}'   # 上の timeout-minutes と同じ値（時間切れを見分ける）
+          LIMITS: '{"plan": 5, "tools": 30, "app": 30, "web": 10, "parts": 30, "conform": ${{ vars.CONFORM_MINUTES || ''30'' }}}'   # 上の timeout-minutes と同じ値（時間切れを見分ける）
         run: |
           set -euo pipefail
           jobs="$RUNNER_TEMP/jobs.json"

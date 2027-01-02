@@ -7,14 +7,16 @@
 
 例は 5 つのフォルダで、中はリポジトリの直下からのパスで置く。中身は「数に 1 を足す処理」と、その試験 2 件。
   skeleton 骨組み（red.skeleton の部品だけ） / impl 正しい実装 / test 試験 2 件 / typo 無い名前を呼ぶ試験 2 件 / skip 飛ばす試験 2 件
+点検の入口（entry.lint）のある部品は、あと 1 つ。無ければ、点検が違反で止まるかの件（K86）が「未確認」になる。
+  lint 点検が止める違反が 1 つある実装
 起動の入口（entry.start）のある部品は、あと 2 つ。無ければ、シナリオの手順を走らせる件（K91・K93）が「未確認」になる。
   app skeleton か impl に重ねると起きて、その処理を外から呼べるアプリ / scenario シナリオ 1 本と、外から叩く手順
 パスと中身の {{名前}} は、件ごとに違う値に替わる:
   name・Name 機能の名前（小文字・頭だけ大文字） / route 手順が呼ぶ道筋（ふだんは name と同じ。打ち間違いの件で違う値になる） / ut1・ut2 番号 / n1・n2 渡す数 / want1・want2 期待値 / nonce 試験の題に入れる文字 / note 実装の注記に入れる文
 
 結果: 使える = 全部が期待どおり / 条件つき = 違いは無いが、この案件では確かめられない件がある / 使えない = 違う件がある
-  未確認 = 試せない・正しい変更（K01）を確かめていない・走りきれなかった件がある（途中で落ちた・時間切れ）・件を選んだ
-終了コード: 0 = 使える・条件つき（自分で書いた部品が無い時も） / 1 = 使えない・未確認 / 2 = 走らせられない（定義が使えない・知らない部品か件）
+  未確認 = 試せない・正しい変更（K01）を確かめていない・走りきれなかった件がある（途中で落ちた・時間切れ）・件の一覧が道具と合わない・件を選んだ
+終了コード: 0 = 使える・条件つき（自分で書いた部品が無い時も） / 1 = 使えない・未確認 / 2 = 走らせられない（定義が使えない・知らない部品か件） / 128 + 番号 = 合図で止められた
 言語の名前はここに書かない（試験が止める）。
 """
 from __future__ import annotations
@@ -28,6 +30,7 @@ import pathlib
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -49,11 +52,14 @@ GOOD, WRONG, UNSURE, OFF, NEVER = "期待どおり", "違う", "未確認", "当
 FIT, COND, NG = "使える", "条件つき", "使えない"                                              # 部品ごと（ほかに 未確認）
 FIRST = "K01"                                 # 正しい変更が通ること。これを確かめていなければ、止まった件にも意味が無い
 LIMIT = 1500                                  # 秒。1 つの部品の全部の件
+LONGER = "延ばす所: CI は GitHub の変数 CONFORM_MINUTES（job の上限の分。無ければ 30。件の上限はその 5 分前）、手元は --limit（秒）"
+NEVERS = {"K19", "K31", "K45"}                # 機械では見分けられないので走らせない件。走らせる件は CASES。一覧の側で件が減っても気づくように、道具の側でも持つ
 SELF = pathlib.Path(__file__).suffix
 STEPS, FEATURES = "tests/steps", "specs/features"
 HOLES = {"skeleton": {"name"}, "impl": {"name"}, "test": {"name", "ut1", "ut2", "n1", "n2", "want1", "want2", "nonce"}}
 HOLES |= {"typo": {"name", "ut1", "ut2"}, "skip": {"name", "ut1", "ut2"}}
 STARTS = {"app": set(), "scenario": {"name", "route", "n1", "want1"}}                          # 起動の入口のある部品の例。無くても、ほかの件は試せる
+MORE = {"lint": "lint", **dict.fromkeys(STARTS, "start")}                                       # 無くても試せる例 → 要る入口
 HOLE = re.compile(r"\{\{(\w+)\}\}")
 RECORD = "Red-Check: exit=0 対象=2 未実装=2 テストの誤り=0 未確認=0 通る=0 許した=0"      # 赤の記録を主に見ない件で使う
 
@@ -68,6 +74,14 @@ class NotHere(Exception):
 
 class Broken(Exception):
     """試す前に足りない物がある（例・用意・土台）。"""
+
+
+class Stopped(KeyboardInterrupt):
+    """終わらせる合図を受けた。Ctrl-C と同じ道で、起こした物と写しを片付けて終わる。"""
+
+    def __init__(self, number: int):
+        super().__init__(number)
+        self.number = number
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,8 +130,8 @@ class Examples:
     def __init__(self, root: pathlib.Path, g, c):
         self.top, self.c, self.files = root / D.ENTRY / c.id / "conform", c, {}
         skeleton = g.skeleton(c.id)
-        for kind, holes in {**HOLES, **(STARTS if c.data["entry"].get("start") else {})}.items():
-            if kind == "skeleton" and not skeleton or kind in STARTS and not (self.top / kind).is_dir():
+        for kind, holes in {**HOLES, "lint": {"name"}, **STARTS}.items():
+            if kind == "skeleton" and not skeleton or kind in MORE and not (c.data["entry"].get(MORE[kind]) and (self.top / kind).is_dir()):
                 continue
             at = self.top / kind
             found = {p.relative_to(at).as_posix(): p.read_text(encoding="utf-8") for p in sorted(at.rglob("*")) if p.is_file()}
@@ -130,7 +144,7 @@ class Examples:
                 raise Broken(f"例 {kind} に、穴 {'・'.join(lost)} が無い")
             self.files[kind] = found
         a, b = (Feature(c.id, f"gn{x}", x, (n, n + 1), (n, n), (n, n)) for x, n in (("aa", 11), ("bb", 21)))
-        want = {"skeleton": "source", "impl": "source", "app": "source", "test": "test", "typo": "test", "skip": "test"}
+        want = {"skeleton": "source", "impl": "source", "lint": "source", "app": "source", "test": "test", "typo": "test", "skip": "test"}
         for kind, found in self.files.items():
             one, other = self.render(kind, a), self.render(kind, b)
             if same := [p for p in one if p in other and one[p] != other[p]]:
@@ -395,8 +409,17 @@ class Box:
 
     def hook(self, name: str, mode: dict[str, str] | None = None, **said) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GROWTHNOW_")} | {"CLAUDE_PROJECT_DIR": str(self.root)} | (mode or {})
-        return subprocess.run([sys.executable, str(launch.HOME / ".claude/hooks" / (name + SELF))], cwd=self.root, env=env, input=json.dumps({"cwd": str(self.root), **said}),
-                              capture_output=True, text=True, timeout=900)
+        command = [sys.executable, str(launch.HOME / ".claude/hooks" / (name + SELF))]
+        with subprocess.Popen(command, cwd=self.root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as p:
+            try:
+                out, err = p.communicate(json.dumps({"cwd": str(self.root), **said}), timeout=900)
+            except BaseException:                                              # すぐに止め切ると、hooks が起こした入口が残る。片付ける間を置く
+                p.send_signal(signal.SIGINT)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    p.wait(10)
+                p.kill()
+                raise
+        return subprocess.CompletedProcess(command, p.returncode, out, err)
 
     def write(self, agent: str, path: str) -> list[Seen]:
         """その担当が path を書くのを、書く場所の守りが止めたか。"""
@@ -450,13 +473,23 @@ class Box:
     def entry(self, part: str | None = None) -> str:
         return self.guards().parts[part or self.ids[0]].data["entry"]["test"]
 
-    def built(self) -> list[Seen]:
-        """組み立ての入口（あれば）が、例の正しい実装で通るか。"""
+    def fell(self, entry: str) -> list[Seen]:
+        """入口（無ければ見ない）が 0 以外で終わったか。中の道具が無い・時間切れは、悪い物を止めた事にしない。"""
         c = self.guards().parts[self.ids[0]]
-        if not c.data["entry"].get("build"):
+        if not c.data["entry"].get(entry):
             return []
-        code, tail = results.enter(self.root, c, "build")
-        return [] if code == 0 else [Seen("組み立て", "build", f"終了コード {code}: {tail[-300:]}")]
+        if entry == "test":
+            r = results.run(self.root, c)
+            code, tail = r.code, r.tail
+        else:
+            code, tail = results.enter(self.root, c, entry)
+        return [] if code == 0 else [Seen("走らせられない" if code is None or code in results.NOT_RUN else "落ちた", entry, f"終了コード {code}: {tail[-300:]}")]
+
+    def must(self, entry: str) -> None:
+        """この入口が要る件で、無ければ当たらない。"""
+        c = self.guards().parts[self.ids[0]]
+        if not c.data["entry"].get(entry):
+            raise NotHere(f"入口 {entry} が無い部品（{results.absent(c, entry)}）")
 
     def altered(self, text: str) -> str:
         """試験の入口を、別の中身に替える。元の入口は隣に残す（名前を返す）。"""
@@ -493,7 +526,8 @@ def _(b: Box):
     have = {(u["id"], u["component"]) for u in test_lock.load(b.root)[0][f.name]["uts"]}
     yield Step("確定した番号", [] if have == {(f"UT-{n}", f.part) for n in f.uts} else [Seen("番号", "確定の一覧", str(sorted(have)))])
     b.impl(f)
-    yield Step("組み立て", b.built())
+    yield Step("組み立て", b.fell("build"))
+    yield Step("点検", b.fell("lint"))
     yield Step("静的・確定・順", b.always())
     yield Step("結果", b.result())
     yield Step("赤の見直し", b.replay())
@@ -599,9 +633,16 @@ def _(b: Box):
 
 @case("K13")
 def _(b: Box):
-    b.bones(b.a())
-    b.put(b.example("typo", b.a()))
-    yield Step("赤の確かめ", b.red(b.a()), some={rows.BROKEN, rows.UNSURE, "確かめていない"})
+    f = b.a()
+    b.bones(f)
+    typo = b.example("typo", f)
+    b.put(typo)
+    yield Step("赤の確かめ", b.red(f), some={rows.BROKEN, rows.UNSURE, "確かめていない"})
+    # 赤と認めないのは、例が空でも、飛ばすだけでも、番号が読めなくても起きる。書き間違いが落とした事を、正しい実装の上で見る（正しい試験なら通る事は K01）
+    have = set().union(*(results.Numbers(b.guards().parts[f.part]).titled(t) for t in typo.values()))
+    yield Step("書き間違いの例から読める番号", [] if set(f.uts) <= have else [Seen("番号", "typo", f"UT の番号の付いた試験が 2 件無い（読めた番号 {sorted(have)}）")])
+    b.put(b.example("impl", f))
+    yield Step("正しい実装の上でも、書き間違いの試験で入口が落ちる", b.fell("test"), need={"落ちた"})
 
 
 @case("K14")
@@ -845,6 +886,25 @@ def _(b: Box):
         yield Step(what, b.always(), need=need)
 
 
+@case("K85")
+def _(b: Box):
+    b.must("build")
+    f = b.a()
+    code = {p: t for p, t in b.example("impl", f).items() if b.guards().kind(p) == "source"}
+    b.put(b.example("impl", f) | {p: "".join(f"{line}\n}}{{ )(\n" for line in t.splitlines()) for p, t in code.items()})      # 閉じる括弧が先に来る行は、どの言語の文でもない
+    yield Step("壊れたソースで、組み立てが落ちる", b.fell("build"), need={"落ちた"})
+
+
+@case("K86")
+def _(b: Box):
+    b.must("lint")
+    f = b.a()
+    if "lint" not in b.examples[f.part].files:
+        raise Unseen(f"例 {D.ENTRY}/{f.part}/conform/lint/（点検が止める違反が 1 つある実装）が無いので、点検が違反で止まるかを見ていない")
+    b.put(b.example("impl", f) | b.example("lint", f))
+    yield Step("違反のある実装で、点検が落ちる", b.fell("lint"), need={"落ちた"})
+
+
 def misplaced(b: Box, at: str) -> Step:
     b.whole(b.a())
     b.put({at: b.example("test", b.a(x="B"))[b.path("test", b.a(x="B"))]})
@@ -1041,10 +1101,10 @@ def listed() -> dict[str, dict]:
 
 
 def trial(root: pathlib.Path, g, part: str, mates: list[str], only: list[str], limit: float) -> dict:
-    """部品 1 つの適合の試し。"""
-    table, done, until = listed(), [], time.monotonic() + limit
-    row = lambda no, state, why, steps=(), cut=False, took=0.0: {"id": no, "title": table[no]["title"], "state": state, "why": why, "steps": list(steps), "cut": cut,  # noqa: E731
-                                                                 "seconds": round(took, 1)}
+    """部品 1 つの適合の試し。1 件終わるたびに 1 行出す（途中で切られても、進んだ所が残る）。"""
+    table, done, late, until = listed(), [], "", time.monotonic() + limit
+    row = lambda no, state, why, steps=(), cut=False, took=0.0: {"id": no, "title": table.get(no, {}).get("title", "（一覧に無い）"), "state": state, "why": why,  # noqa: E731
+                                                                 "steps": list(steps), "cut": cut, "seconds": round(took, 1)}
     with tempfile.TemporaryDirectory(prefix="gn-conform-", ignore_cleanup_errors=True) as tmp:
         box, why = Box.__new__(Box), ""
         box.ready = []
@@ -1054,21 +1114,32 @@ def trial(root: pathlib.Path, g, part: str, mates: list[str], only: list[str], l
                     box.__init__(root, pathlib.Path(tmp).resolve() / "case", g, part, mates)
             except (Broken, RuntimeError, OSError, UnicodeDecodeError) as e:
                 why = f"試せない: {e}"
-            for no, r in table.items():
+            for no in [*table, *sorted((CASES.keys() | NEVERS) - table.keys())]:
                 if only and no not in only:
                     continue
-                if r["want"] == "見ない":
-                    done.append(row(no, NEVER, r["why"]))
+                if (no in table) != (no in CASES or no in NEVERS):
+                    done.append(row(no, UNSURE, f"件の一覧（{D.HERE.name}/conform-cases.yaml）と道具（{pathlib.Path(__file__).name}）の{'一覧' if no not in table else '道具'}の側に、この件が無い。"
+                                    "どちらかが前の版なので、/sync-projects の差分を取り込む", cut=True))
+                elif no in NEVERS:
+                    done.append(row(no, NEVER, table[no].get("why", "")))
                 elif why:
                     done.append(row(no, UNSURE, why))
                 elif time.monotonic() >= until:
+                    if not late:
+                        slow = sorted((r for r in done if r["seconds"]), key=lambda r: -r["seconds"])[:3]
+                        late = (f"{no} の前で、時間の上限（{limit:g} 秒）に達した。" + (f"長かった件: {'・'.join(f"{r['id']} {r['seconds']:g} 秒" for r in slow)}。" if slow else "") + LONGER)
                     done.append(row(no, UNSURE, f"時間の上限（{limit:g} 秒）に達したので、走らせていない", cut=True))
                 else:
                     t = time.monotonic()
                     done.append(row(no, *judge(box, CASES[no]), time.monotonic() - t))
+                    print(f"{no} {done[-1]['state']} {done[-1]['seconds']:g} 秒", flush=True)
         finally:
-            box.close()
-    return {"state": state_of(done, not only), "why": why, "stack": list(g.parts[part].data.get("stack") or []), "cases": done}
+            try:
+                box.close()
+            except KeyboardInterrupt:                                          # 片付けの途中で止められた。合図はもう受けないので、初めからやり直す
+                box.close()
+                raise
+    return {"state": state_of(done, not only), "why": why, "late": late, "stack": list(g.parts[part].data.get("stack") or []), "cases": done}
 
 
 def to_markdown(part: str, r: dict) -> str:
@@ -1076,10 +1147,23 @@ def to_markdown(part: str, r: dict) -> str:
     lines = [f"## 適合の試し: 部品 {part} は {r['state']}", "", "・".join(f"{k} {n} 件" for k, n in count.items())]
     if r["why"]:
         return "\n".join([*lines, "", r["why"]])
+    if r["late"]:
+        lines += ["", r["late"]]
     lines += ["", "| 件 | 結果 | すること | 理由 |", "|---|---|---|---|"]
     order = (WRONG, UNSURE, OFF, NEVER, GOOD)
     cell = lambda s: s.replace("|", "｜").replace("\n", " ")  # noqa: E731
     return "\n".join(lines + [f"| {c['id']} | {c['state']} | {cell(c['title'])} | {cell(c['why'])} |" for c in sorted(r["cases"], key=lambda c: order.index(c["state"]))])
+
+
+def _leave(number: int, _frame) -> None:
+    for other in signals():
+        signal.signal(other, signal.SIG_IGN)                                   # 片付けの間に、もう 1 度は止まらない
+    raise Stopped(number)
+
+
+def signals() -> list[int]:
+    """終わらせる合図。CI の時間切れと、端末を閉じた時。"""
+    return [getattr(signal, n) for n in ("SIGTERM", "SIGHUP") if hasattr(signal, n)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1096,6 +1180,9 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="backslashreplace")
     root, t = a.root.resolve(), time.monotonic()
+    for number in signals():
+        if signal.getsignal(number) != signal.SIG_IGN:                         # nohup で、初めから受けない事にしてある
+            signal.signal(number, _leave)
     try:
         if a.all == bool(a.part):
             raise RuntimeError("部品の名前か --all のどちらかを書く")
@@ -1131,6 +1218,9 @@ def main(argv: list[str] | None = None) -> int:
     except (RuntimeError, OSError, D.DefinitionError, stack.CannotRun) as e:
         print(f"conform: {e}", file=sys.stderr)
         return 2
+    except Stopped as e:
+        print(f"conform: 合図 {e.number} で止めた。写しと、起こした物は片付けた。結果は無い", file=sys.stderr)
+        return 128 + e.number
 
 
 if __name__ == "__main__":

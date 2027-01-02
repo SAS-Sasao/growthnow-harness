@@ -74,3 +74,26 @@ def test_前の版のtest_lockが残っても_順と終わりの確かめは動�
     env = {k: v for k, v in os.environ.items() if k != "GROWTHNOW_LEAD"} | {"GROWTHNOW_LOOP": "1", "CLAUDE_PROJECT_DIR": str(at)}
     p = subprocess.run([sys.executable, ".claude/hooks/stop_check.py"], cwd=at, input="{}", capture_output=True, text=True, env=env)
     assert "AttributeError" not in p.stdout and "作り方の定義" not in p.stdout, p.stdout
+
+
+def test_画面の試験の見分けは_前の版のtest_lockでも同じ(tmp_path):
+    """hooks が前の版のために持つ見分けが、今の test_lock.py の決めとずれない。"""
+    names = [f"src/web/{d}{n}" for d in ("", "a/", "dist/", "a/dist/", "coverage/", "node_modules/x/", "a/node_modules/", "__tests__/", "a/__tests__/b/") for n in ("a.ts", "a.test.ts", "a.spec.tsx", "a.test.mjs", "a.snap", "a.css")]
+    names += ["src/app/a.test.ts", "src/web", "tests/unit/a.test.ts"]
+    for n in names:
+        if n != "src/web":
+            (tmp_path / n).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / n).write_text("x", encoding="utf-8")
+    ask = """
+import json, pathlib, sys
+sys.path[:0] = [sys.argv[1], sys.argv[2]]
+import _web_tests as W, test_lock as T
+at, names = pathlib.Path(sys.argv[3]), json.loads(sys.argv[4])
+real = [[T.is_web_test(n) for n in names], T.web_tests(at)]
+W.test_locks = lambda: object()
+print(json.dumps([real, [[W.is_web_test(n) for n in names], W.web_tests(at)]]))
+"""
+    p = subprocess.run([sys.executable, "-c", ask, str(PAYLOAD / ".claude/hooks"), str(PAYLOAD / "tools"), str(tmp_path), json.dumps(names)], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr[-800:]
+    real, spare = json.loads(p.stdout)
+    assert real == spare and len(real[1]) > 20

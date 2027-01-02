@@ -219,7 +219,7 @@ class Box:
         for p in self.examples:
             self.prepare(p)
         self.git("add", "-A")
-        if self.git("status", "--porcelain"):                                  # 道具を入れると増えるファイル（無視していない物）も、土台に入れる
+        if self.git("status", "--porcelain", "-z"):                                  # 道具を入れると増えるファイル（無視していない物）も、土台に入れる
             self.commit("docs: 道具")
             self.base = self.head()
 

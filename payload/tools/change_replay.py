@@ -257,10 +257,11 @@ def number_of(c: dict, ids: dict[str, str] | None) -> str:
 
 
 # ---------------------------------------------------------------- 原本のどの文が、どの層か
-def place(items: list[Item], have: list[str], live: set[str], seen: set[str], hope: bool = False, only: set[str] | None = None) -> dict[Item, int]:
+def place(items: list[Item], have: list[str], live: set[str], seen: set[str], hope: bool = False, only: set[str] | None = None, share: set[Item] = frozenset()) -> dict[Item, int]:
     """欄の文 have に、Item を 1 つずつ割り当てる {Item: 層の位置か LOST}。1 つの文は 1 つの Item にだけ使う。
     全部の割り当てから、行方の分からない文が無い物・確かめの記録（seen）と合う物・記録の無い件をまだとみる物の順に選ぶ。
-    hope なら、記録の無い件を、入っているとみる（記録を書く前の確かめ。本当に入ったかは、この後に履歴で見る）。only は、その時点までに入った件の番号（ほかの件の層には割り当てない）。"""
+    hope なら、記録の無い件を、入っているとみる（記録を書く前の確かめ。本当に入ったかは、この後に履歴で見る）。only は、その時点までに入った件の番号（ほかの件の層には割り当てない）。
+    share は、後の版に入れる件が上にある Item。期待する文が、ほかの Item の文と同じでよい（原本に同じ文は 1 つしか残らないので、待つ間は両方がその 1 つを指す）。"""
     out: dict[Item, int] = {}
     for group in _groups(items):
         pool = collections.Counter(x for x in have if any(x in it.texts() for it in group))
@@ -285,6 +286,8 @@ def place(items: list[Item], have: list[str], live: set[str], seen: set[str], ho
                     go(n + 1, cost + fee(i), {**got, it: i}, pool)
                 elif pool[x.text] > 0:
                     go(n + 1, cost + fee(i), {**got, it: i}, pool - collections.Counter([x.text]))
+                if x.text in have and it in share and i == it.top(live):
+                    go(n + 1, cost + fee(i), {**got, it: i}, pool)
             go(n + 1, cost + 100, {**got, it: LOST}, pool)
 
         go(0, 0, {}, pool)
@@ -350,13 +353,15 @@ class View:
     def defer(self, late: set[str]) -> None:
         """後の版に入れる件 late のうち、反映を待ってよい件を除いて、期待する文と今の形を見直す（上に重なって、下の層の食い違いを隠さないように）。
         待ってよいのは、今の原本にも main にも、見えている行が無い件。見えている行とは、待つ件を除いて当て直した文と違う、その件の後の文である。
+        消す行は、消す文がその欄に 1 つも無いときに見えている（同じ文を別の件が足していれば、原本では区別できない）。
         1 行でも見えていれば待たない（承認した中身の一部だけを凍結しない）。待たない件が見つかれば、その件は入れた形で、残りをもう一度見る。"""
         def seen(cid: str, line: int, late: set[str]) -> bool:
             it = self.replay.where.get((cid, line))
             if it is None or it.key[1] != "name" and self._gone(it.key[0]):
                 return False
-            text = it.layers[self.replay_layer(it, cid, line)].text
-            return text != it.layers[it.top(self.replay.live - late)].text and any(i != LOST and it.layers[i].text == text for i in (self.states[it].now, self.states[it].main))
+            text, plain = it.layers[self.replay_layer(it, cid, line)].text, it.layers[it.top(self.replay.live - late)].text
+            return text != plain and any(i != LOST and it.layers[i].text == text and (text or plain not in map(_flat, src.at(*it.key)))
+                                         for src, i in ((self.now, self.states[it].now), (self.main, self.states[it].main)))
         while hit := {c for c in late if any(seen(c, i, late) for i, *_ in lines_of(self.replay.docs.get(c)))}:
             late = late - hit
         self.waits = late
@@ -400,7 +405,8 @@ class View:
     def _slot(self, key: tuple[str, str], items: list[Item]) -> dict[Item, State]:
         live = self.replay.live - self.waits
         now, main = ([_flat(x) for x in src.at(*key)] for src in (self.now, self.main))
-        pos, was = place(items, now, live, self.seen, self.hope), place(items, main, live, self.seen)
+        share = {it for it in items if it.layers[it.top(self.replay.live)].cid in self.waits}
+        pos, was = place(items, now, live, self.seen, self.hope, share=share), place(items, main, live, self.seen, share=share)
         if key[1] == "name":
             pos, was = ({it: self._named(it, got[it], have) for it in items} for got, have in ((pos, now), (was, main)))
         gone = self._gone(key[0])
@@ -518,10 +524,10 @@ class View:
         if then is None and not made or key[0] not in self.now.recs:
             return None
         then = then or self.base
-        delta = len(set(map(_flat, self.now.at(*key)))) - self._shown(items)
+        delta = len(set(map(_flat, self.now.at(*key)))) - len({text(it, self.states[it].now) for it in items} - {None})
         # 終わった文は、小さな直しで別の文に替わるか消えてよい。その数までは、減ってもよい
         spare = sum(1 for it in done if text(it, self.states[it].main) and text(it, self.states[it].main) != text(it, self.states[it].now))
-        delta -= len(set(map(_flat, then.at(*key)))) - (sum(1 for it in items if text(it, self.states[it].main)) if then is self.main else self._held(items, [_flat(x) for x in then.at(*key)], self.sealed))
+        delta -= len(set(map(_flat, then.at(*key)))) - (len({text(it, self.states[it].main) for it in items} - {None}) if then is self.main else self._held(items, [_flat(x) for x in then.at(*key)], self.sealed))
         top = wait[0].layers[want[wait[0]]]
         last = top if top.cid else next(x for x in reversed(wait[0].layers) if x.cid)
         return Gap("数が違う", last.cid, last.line, True) if not -spare <= delta <= 0 else None

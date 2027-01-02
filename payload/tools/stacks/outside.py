@@ -587,8 +587,8 @@ def up(root: pathlib.Path) -> int:
     logs.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=logs, prefix="up-", suffix=".log", delete=False) as f:      # 同時に打たれた up と、同じファイルに書かない
         os.replace(f.name, logs / KEEP)
-        # 見張りは部品でなく道具なので、環境変数を全部渡す。部品には、見張りが選んで渡す
-        p = launch.start(root, {"id": "up"}, sys.executable, [str(HERE), "--root", str(root), "keep"], values=dict(os.environ), stdout=f, stderr=f)
+        # 見張りには手元の環境変数が全部渡り、部品には、見張りが選んで渡す。見張りが入口を起こすのは、ここで待っている間だけ（この後は、人がいない処理と見られる）
+        p = launch.start(root, {"id": "up"}, "@outside", ["--root", root, "keep"], stdout=f, stderr=f)
         try:
             while p.poll() is None and not ((now := _record(root)).get("ready") and now["running"][0]["pid"] == p.pid):
                 time.sleep(0.1)

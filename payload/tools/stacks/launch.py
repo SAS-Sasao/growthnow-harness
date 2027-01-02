@@ -66,7 +66,8 @@ class Tool:
 
 
 # 道具を足すときは、ここに 1 行足す。中で起こす入口は、その道具が launch で起こす時に照らす
-TOOLS = {"environment": Tool("tools/stacks/environment", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",))}
+TOOLS = {"environment": Tool("tools/stacks/environment", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",)),
+         "outside": Tool("tools/stacks/outside", ("keep",), ("--root",))}
 
 
 class CannotStart(Exception):

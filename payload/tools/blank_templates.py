@@ -515,6 +515,32 @@ def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict
     return made
 
 
+# 公的な様式が持つ、元の機関の機密ラベルの情報と、印刷の足の「Confidential」（空の見本は公開する物なので持ち込まない）
+MARKS = ((rb'<Relationship [^>]*Target="/?docMetadata/LabelInfo\.xml"[^>]*/>', "_rels/.rels"),
+         (rb'<Override PartName="/docMetadata/LabelInfo\.xml"[^>]*/>', "[Content_Types].xml"),
+         (rb'<property [^>]*name="MSIP_[^>]*>.*?</property>', "docProps/custom.xml"),
+         (rb"&amp;LConfidential(?=&amp;|<)", "xl/worksheets/"))
+
+
+def strip_marks(path: pathlib.Path) -> None:
+    """Office のファイルから MARKS の物を落とす。ほかの中身と zip の中の時刻は変えない。"""
+    with zipfile.ZipFile(path) as z:
+        items = [(i, z.read(i.filename)) for i in z.infolist()]
+    kept = []
+    for info, data in items:
+        if info.filename == "docMetadata/LabelInfo.xml":
+            continue
+        for pattern, where in MARKS:
+            if info.filename.startswith(where):
+                data = re.sub(pattern, b"", data, flags=re.S)
+        kept.append((info, data))
+    if [d for _, d in kept] == [d for _, d in items]:
+        return
+    with zipfile.ZipFile(path, "w") as z:
+        for info, data in kept:
+            z.writestr(info, data)
+
+
 def build(root: pathlib.Path, out: pathlib.Path) -> dict:
     """雛形の一式を out に作る。返すのは {"documents": [(目録の文書, [ファイル], 原本から作れたか)], "errors": [...]}。"""
     catalog = R.render_forms.load_catalog(root)[0]
@@ -525,6 +551,8 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
         ev_made = evidence_blanks(catalog, tmp, out)
+    for x in [p for p in out.rglob("*") if p.suffix in (".docx", ".xlsx")]:
+        strip_marks(x)
     for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
         shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)

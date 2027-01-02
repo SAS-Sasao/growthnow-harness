@@ -2,6 +2,7 @@
 import http.server
 import json
 import re
+import subprocess
 import threading
 from pathlib import Path
 
@@ -131,6 +132,8 @@ PAGES = {
     "/old-prev": (200, '{"commit": "1111111", "previous": "abc1234"}'), "/old-two": (200, '{"app": {"commit": "abc1234"}, "api": {"commit": "1111111"}}'),
     "/old-text": (200, '{"commit": "1111111", "status": "database: ok"}'), "/now-git": (200, '{"gitSha": "abc1234567", "spec": "spec/v3"}'),
     "/now-prev": (200, '{"commit": "abc1234", "previousCommit": "1111111", "previous_sha": "1111111"}'), "/now-html": (200, "<p>commit: <b>abc1234</b></p>"),
+    "/alembic": (200, '{"commit": "abc1234", "db": {"revision": "1975ea83b712"}}'), "/alembic-only": (200, '{"revision": "1975ea83b712"}'),
+    "/other-commit": (200, '{"gitCommit": "1111111", "note": "abc1234"}'), "/build-sha": (200, '{"buildSha": "1111111", "status": "database: ok"}'),
     "/dated": (200, '{"revision": "20261231", "status": "database: ok"}'),
     "/short": (200, '{"commit": "abc12345", "text": "database: ok"}'),
 }
@@ -197,8 +200,8 @@ def test_smoke_unreachable_is_failure(tmp_path):
     ("/now-prev", {}, "通った", ""),
     ("/now-html", {}, "通った", ""),
     ("/full", {}, "通った", ""),                                                     # コミットを省かずに書いた本文
-    ("/json", {"health_text": "稼働中"}, "通った", ""),                              # JSON が日本語を番号で書いていても読む
-    ("/made", {"health_status": 201, "health_text": "rev-2"}, "通った", ""),
+    ("/json", {"health_text": "稼働中"}, "確かめていない", "コミット"),              # 語は合ったが、本番では出したコミットを必ず見る
+    ("/made", {"health_status": 201, "health_text": "rev-2"}, "確かめていない", "コミット"),
     ("/made", {"health_text": "rev-2"}, "落ちた", "201"),
     ("/login", {"health_text": "稼働中"}, "落ちた", "稼働中"),                       # 番号は合うが、別の頁が返っている
     ("/rev20", {"health_text": "rev-2"}, "落ちた", "rev-2"),
@@ -225,7 +228,10 @@ def test_smoke_unreachable_is_failure(tmp_path):
     ("/old-prev", {}, "落ちた", "1111111"),
     ("/old-two", {}, "落ちた", "1111111"),
     ("/old-text", {"health_text": "database: ok"}, "落ちた", "1111111"),            # 語が合っていても、別のコミットなら前の版
-    ("/dated", {"health_text": "database: ok"}, "通った", ""),                       # 日付の版は、コミットと読まない
+    ("/dated", {"health_text": "database: ok"}, "確かめていない", "コミット"),       # 日付の版は、コミットと読まない
+    ("/alembic", {}, "通った", ""),                                                  # DB の改版の番号（revision）は、正しいコミットがあれば見ない
+    ("/alembic-only", {}, "落ちた", "revision が 1975ea83b712"),                     # ほかに無ければ、revision もコミットの名前と読む
+    ("/other-commit", {}, "落ちた", "gitCommit が 1111111"),                         # 当たった名前を注記に出す
     # 転送されたら、行き先の本文が合っていても落とす
     ("/moved", {}, "落ちた", "/login"),
     ("/moved", {"health_text": "試し"}, "落ちた", "/login"),
@@ -264,13 +270,32 @@ def test_省く長さの違うコミットは_同じ版と読む(tmp_path, serve
     assert dg.smoke(tmp_path, "poc", url=server + "/short")["result"] == "通った"
 
 
-def test_手がかりの語だけで通ったときは_前の版かを見ていないと書く(tmp_path, server):
+@pytest.mark.parametrize("path, extra, want, code", [
+    ("/health", {}, "通った", 0),
+    ("/json", {"health_text": "稼働中"}, "通った（版は未確認）", 3),                  # JSON が日本語を番号で書いていても読む
+    ("/made", {"health_status": 201, "health_text": "rev-2"}, "通った（版は未確認）", 3),
+    ("/dated", {"health_text": "database: ok"}, "通った（版は未確認）", 3),
+    ("/build-sha", {"health_text": "database: ok"}, "通った（版は未確認）", 3),       # 知らない名前の古いコミットは見分けられないので、通ったと言い切らない
+    ("/health", {"health_text": "稼働中"}, "通った", 0),                              # 語も、出したはずのコミットもある
+    ("/login", {"health_text": "稼働中"}, "落ちた", 1),
+    ("/old-text", {"health_text": "database: ok"}, "落ちた", 1),
+    ("/name", {}, "確かめていない", 1),
+])
+def test_手がかりの語だけで通ったときは_版は未確認と分け_終了コードも分ける(tmp_path, server, path, extra, want, code):
     project(tmp_path)
-    record(tmp_path, [{**AWS_READY, "url": server, "health": "/json", "health_text": "稼働中"}])
-    ev = dg.smoke(tmp_path, "aws")
-    assert ev["result"] == "通った" and "前の版" in ev["note"]
-    record(tmp_path, [{**AWS_READY, "url": server, "health": "/health", "health_text": "稼働中"}])
-    assert dg.smoke(tmp_path, "aws")["note"] == ""                     # 出したはずのコミットも本文にある
+    record(tmp_path, [{**AWS_READY, "name": "poc", "url": server, "health": path, **extra}])
+    ev = dg.smoke(tmp_path, "poc")
+    assert ev["result"] == want and (code != 3 or "前の版が動いたままか" in ev["note"]) and (code or not ev["note"]), ev
+    assert dg.main(["--root", str(tmp_path), "smoke", "--target", "poc"]) == code
+
+
+def test_デプロイの流れは_版は未確認を警告にして_緑のまま黙らない():
+    runs = {job: next(s["run"] for s in _wf("deploy.yml")["jobs"][job]["steps"] if "smoke" in s.get("run", "")) for job in ("poc", "aws")}
+    fake = "uv() { echo out; return $CODE; }; GITHUB_STEP_SUMMARY=/dev/null; "
+    for job, code, want in (("poc", 0, 0), ("poc", 3, 0), ("poc", 1, 1), ("aws", 0, 0), ("aws", 3, 3), ("aws", 1, 1)):
+        text = re.sub(r"\$\{\{.*?\}\}", "x", runs[job])
+        p = subprocess.run(["bash", "-c", fake.replace("$CODE", str(code)) + text], capture_output=True, text=True)
+        assert p.returncode == want and ("::warning" in p.stdout) == (job == "poc" and code == 3), (job, code, p)
 
 
 def test_記録の説明に_異常のときの返し方を書く():

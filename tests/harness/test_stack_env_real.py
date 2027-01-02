@@ -1,7 +1,7 @@
 """部品の道具と DB をそろえる道具を、本物の Docker と道具で動かす。案件に配る手本（env-setup の references/components.md）の例を、書いてあるまま使う。
 
 汎用版が決め打ちで持たない技術（Go と MySQL）と、PostgreSQL の例の 2 つ。見るのは、決めた版の道具が入ること・DB が起きること・
-前の試験が入れた行が、次の試験に残らないこと。イメージと道具を取るので、GitHub の実行環境だけで回す（手元で回すときは STACK_ENV_REAL=1）。
+前の試験が入れた行が、次の試験に残らないこと・既定の番号が別の物に使われていても、そちらに触らないこと。イメージと道具を取るので、GitHub の実行環境だけで回す（手元で回すときは STACK_ENV_REAL=1）。
 """
 import os
 import pathlib
@@ -66,9 +66,22 @@ def ok(p: subprocess.CompletedProcess) -> str:
 QUERY = {"Go と MySQL": "mysql -N -uapp -pci-only-password app -e", "PostgreSQL": "psql -X -q -t -A -U app -d app -c"}
 
 
+USUAL = {"Go と MySQL": 3306, "PostgreSQL": 5432}
+
+
+@pytest.fixture
+def taken(name):
+    """既定の番号を、開発用の DB の代わりに先に使っておく。つながれたら数える。"""
+    with socket.create_server(("127.0.0.1", USUAL[name]), backlog=8) as s:
+        s.settimeout(0.2)
+        yield s
+        with pytest.raises(TimeoutError):
+            s.accept()
+
+
 @pytest.mark.skipif(os.environ.get("GITHUB_ACTIONS") != "true" and not os.environ.get("STACK_ENV_REAL"), reason=WHY)
 @pytest.mark.parametrize("name", QUERY)
-def test_手本の例で_道具と_DB_がそろい_前の試験の行が残らない(name, tmp_path):
+def test_手本の例で_道具と_DB_がそろい_前の試験の行が残らない(name, taken, tmp_path):
     root = project(tmp_path / "pj", examples()[name])
     tool, later = "uv run python tools/stacks/environment.py", tmp_path / "github_env"
     ok(sh(root, "uv run python tools/stacks/stack.py compile"))
@@ -78,18 +91,28 @@ def test_手本の例で_道具と_DB_がそろい_前の試験の行が残ら�
         assert ("go 1.27" in said) == ("MySQL" in name), said
         values = dict(x.split("=", 1) for x in later.read_text(encoding="utf-8").splitlines())
         port = next(v for k, v in values.items() if k.endswith("PORT"))
+        assert int(port) != USUAL[name]
         socket.create_connection(("127.0.0.1", int(port)), timeout=5).close()
         mine = ok(sh(root, "docker compose ls --format json"))
         (group,) = set(re.findall(r'"Name":"(gn-env-[0-9a-f]+)"', mine))
 
         def ask(sql: str) -> str:
-            return ok(sh(root, f'docker compose -p {group} -f docker/services.compose.yaml exec -T db {QUERY[name]} "{sql}"')).strip()
+            return ok(sh(root, f'docker compose -p {group} exec -T db {QUERY[name]} "{sql}"')).strip()
 
         for _ in range(2):                                                   # 前の試験が残した行があれば、2 度目の INSERT か数で落ちる
             ok(sh(root, f"{tool} reset"))
             assert ask("SELECT COUNT(*) FROM customers") == "1"
             ask("INSERT INTO customers VALUES (2, 'x')")
             assert ask("SELECT COUNT(*) FROM customers") == "2"
+        far = sh(root, f"{tool} reset", DOCKER_HOST="tcp://127.0.0.1:1")
+        assert far.returncode == 2 and "この機械" in far.stderr, far
+        file = root / "docker/services.compose.yaml"                         # 起こした後に番号を書き換えた形
+        kept = file.read_text(encoding="utf-8")
+        file.write_text(kept.replace(f'ports: ["{USUAL[name]}"]', 'ports: ["3999"]'), encoding="utf-8")
+        moved = sh(root, f"{tool} reset")
+        assert moved.returncode == 2 and "3999" in moved.stderr, moved
+        file.write_text(kept, encoding="utf-8")
+        assert ask("SELECT COUNT(*) FROM customers") == "2"                  # 止めた 2 回は、何も消していない
     finally:
         down = sh(root, f"{tool} down")
     ok(down)

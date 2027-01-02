@@ -135,6 +135,8 @@ jobs:
           else
             uv run python tools/program_list.py check
           fi
+      - name: コーディング規約（足したファイルと変えたファイルの違反・作った物と元のずれ。前からある違反は件数だけ）
+        run: uv run python tools/coding_std.py check ${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || '' }}
 
   web:
     runs-on: ubuntu-latest

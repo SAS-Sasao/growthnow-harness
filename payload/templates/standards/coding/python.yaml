@@ -1,0 +1,353 @@
+# Python の決まりと例。when の拡張子の実装を持つ部品があれば当たる（決め方は tools/coding_std.py の techs）
+tech: Python
+language: true      # 共通の決まりを道具が見るかを、この言語ごとに確かめる
+when: {ext: [py]}
+names_in_stack: [Python]
+tests_free: [N802, PLR2004, S105, S106, S107, ANN001, ANN002, ANN003, ANN201, ANN202, ANN204, ANN205, ANN206]      # 試験のファイルでは見ない検査（試験の名前は日本語で長く、期待する値は数のまま書くため）
+outside: [fastapi, flask, django, starlette, sqlalchemy, psycopg, psycopg2, requests, httpx, boto3]      # いちばん外の層だけが読み込んでよい部品（CS-101）
+places:      # 置き場所の表（1 章）。[区分, 場所, 置く物, 例, 読み込んでよい相手]
+  - [業務の決まり, src/（案件の名前）/domain/業務の名前/, 単価の選び方・期限の判定・状態の移り方など、業務の決まりだけ, domain/order/shipping_date.py（出荷日の決め方）, 同じ業務の決まりだけ]
+  - [処理の流れ, src/（案件の名前）/application/業務の名前/, 1 つの操作の始めから終わりまで。読む・判定する・更新する・記録する, application/order/confirm_order.py（受注確定）, 業務の決まり・処理の共通]
+  - [外部との接続, src/（案件の名前）/adapter/, データベースの読み書き・API の入口・ファイルとメールの受け渡し, adapter/web_api/order_routes.py（受注の API）, 処理の流れ・業務の決まり]
+  - [テスト, tests/unit/業務の名前/, 単体テスト。テスト仕様書の番号を名前に付ける, tests/unit/order/（受注）, 全部]
+names:
+  - [Python のファイルと関数, 小文字を下線でつなぐ。関数は動詞で始める, approve_contract_price, ContractPriceProc, CS-202]
+  - [Python のクラス, 単語の頭だけ大文字, ShippingOrder（出荷指示）, shipping_order_class, CS-202]
+  - [変わらない値（定数）, 全部大文字を下線でつなぐ, NOTICE_DAYS = 60（知らせる日数）, noticeDays, CS-202]
+  - [テスト, test・番号・場面と結果の順につなぐ, test_UT_101_版が違えば更新しない, test_approve2, CS-701]
+rules:
+  - id: CS-101
+    name: 3 つの層
+    title: 業務の決まり・処理の流れ・外部との接続を、3 つの層に分けて置く
+    level: 必須
+    quality: 保守性
+    why: 業務の決まりをデータベースや通信から離しておくと、単価や期限の決まりが変わったときに直す所が 1 か所で済み、決まりだけを短い時間でテストできる。
+    see: 層の向きと、業務の層での外部の部品の読み込み
+    basis: モジュール設計書のモジュール構成（層）
+    check: {tool: import-linter, codes: [layers, outside]}
+    human: 業務の決まり（単価の選び方・期限の判定など）を、外部との接続の層に書いていないか。設計に層の依存の向きが書かれていないときは、読み込みの向きの全部
+    lang: python
+    prelude: "import datetime as dt"
+    good: |
+      # domain/order/shipping_date.py
+      LEAD_DAYS = 2
+
+
+      def shipping_date(ordered_on: dt.date) -> dt.date:
+          return ordered_on + dt.timedelta(days=LEAD_DAYS)
+    bad: |
+      # domain/order/shipping_date.py
+      from sqlalchemy import text
+
+
+      def shipping_date(session, order_no):
+          sql = text("SELECT ... FROM order_header")
+          return session.execute(sql, {"no": order_no}).one()
+  - id: CS-102
+    name: 業務どうしの独立
+    title: ほかの業務のフォルダを直接読み込まない。要る値は共通の窓口で受け取る
+    level: 必須
+    quality: 保守性
+    why: 受注の処理が単価のプログラムを直接使うと、単価の直しで受注が止まる。窓口を 1 つにすると、直しの影響を窓口で止められる。
+    see: 同じ層の中の、業務のフォルダどうしの読み込み
+    basis: モジュール設計書のモジュール構成（依存の向き）
+    check: {tool: import-linter, codes: [modules]}
+    human: 違う層をまたぐ読み込みと、外部との接続の中で、ほかの業務を直接使っていないか
+    lang: python
+    good: |
+      # application/order/apply_price.py
+      class ApplyPrice:
+          def __init__(self, prices: PriceReader) -> None:
+              self.prices = prices
+    bad: |
+      # application/order/apply_price.py
+      from ..master.unit_price import UnitPriceLookup
+
+
+      class ApplyPrice:
+          def __init__(self) -> None:
+              self.prices = UnitPriceLookup()
+  - id: CS-202
+    name: Python の名前
+    title: Python の名前は、関数と変数は小文字を下線でつなぎ、クラスは単語の頭だけ大文字、定数は全部大文字にする
+    level: 必須
+    quality: 保守性
+    why: 形を見ただけで、変わらない値か、処理か、ものの型かが分かる。
+    see: 名前の形
+    basis: PEP 8（Python の標準の書き方）
+    check: {tool: Ruff, codes: [N801, N802, N803, N806, N815, N816]}
+    human: 変わらない値の名前が、全部大文字になっているか
+    lang: python
+    good: |
+      SCREEN_LIMIT = 1000
+
+
+      class ShippingOrder:
+          def latest_date(self) -> str: ...
+    bad: |
+      class shipping_order:
+          def LatestDate(self) -> str: ...
+  - id: CS-307
+    name: 金額の計算
+    title: 金額と単価は Decimal で計算し、端数の扱いは 1 つの部品に置く
+    level: 必須
+    quality: 信頼性
+    why: 普通の小数（float）は 0.1 を正しく持てず、請求書の合計が 1 円ずれる。切り捨てか四捨五入かは業務の決めなので、計算の部品に 1 つだけ置く。
+    see: 小数から作った Decimal
+    basis: 業務ルールの一覧（端数の扱い）
+    check: {tool: Ruff, codes: [RUF032]}
+    human: 金額と単価を小数（float）のまま計算していないか。端数の扱いが 1 つの部品にあるか
+    lang: python
+    prelude: "from decimal import ROUND_DOWN, Decimal"
+    good: |
+      YEN = Decimal(1)
+      unit_price = Decimal("1200.55")
+      amount = (unit_price * quantity).quantize(
+          YEN, rounding=ROUND_DOWN
+      )
+    bad: |
+      unit_price = Decimal(1200.55)
+      amount = round(float(unit_price) * quantity)
+  - id: CS-401
+    name: 型
+    title: 関数の引数と戻り値に型を書く（テストのプログラムは除く）
+    level: 必須
+    quality: 信頼性
+    why: 得意先コードと商品コードの渡し違いや、値が無い場合の考え漏れを、動かす前に見つけられる。
+    see: 型の書き漏れ
+    basis: Google の Python の規約（型の書き方の節）
+    check: {tool: Ruff, codes: [ANN001, ANN002, ANN003, ANN201, ANN202, ANN204, ANN205, ANN206]}
+    lang: python
+    prelude: |
+      import datetime as dt
+      from decimal import Decimal
+    good: |
+      def standard_price_on(
+          product_code: str, on: dt.date
+      ) -> Decimal | None: ...
+    bad: |
+      def standard_price_on(product_code, on): ...
+  - id: CS-403
+    name: 例外の受け方
+    title: 起きた例外を黙って捨てない。受けるのは、その場で対処できる種類だけにする
+    level: 必須
+    quality: 信頼性
+    why: 取り込みの失敗を黙って捨てると、在庫と請求が合わなくなってから気づく。全部の種類を受けてよいのは、処理の入口で記録を残す所だけとする。
+    see: 全部を受ける書き方と、何もしない受け方
+    basis: Google の Python の規約（例外の節）
+    check: {tool: Ruff, codes: [BLE001, E722, S110]}
+    human: 種類を決めて受けた後に、記録も対処もせずに続けていないか
+    lang: python
+    good: |
+      try:
+          stocks.add(row)
+      except AlreadyExists as error:
+          raise DuplicateStock(row.stock_no) from error
+    bad: |
+      try:
+          stocks.add(row)
+      except Exception:
+          pass
+examples:    # 共通の決まりの、Python の例と自動の検査
+  CS-201:
+    lang: python
+    good: |
+      def approve_contract_price(
+          customer_code: str,
+          product_code: str,
+      ) -> None: ...
+    bad: |
+      def shonin_kyk_tnk(tks_cd: str, shn_cd: str) -> None: ...
+  CS-203:
+    lang: python
+    good: |
+      if lot.shipping_stopped:
+          exclude_from_allocation(lot)
+      if product.is_lot_managed:
+          require_lot_no(line)
+    bad: |
+      if lot.flag:
+          exclude_from_allocation(lot)
+      if product.lot_check != 0:
+          require_lot_no(line)
+  CS-301:
+    lang: python
+    check: {tool: Ruff, codes: [format]}
+    see: 保存のときに整え、整っていなければ検査で止める
+    good: |
+      amount = calculate_amount(price=unit_price, quantity=12)
+    bad: |
+      amount=calculate_amount( price = unit_price,
+                  quantity = 12 )
+  CS-302:
+    lang: python
+    good: |
+      # 期限の切れた契約も載せる。更新の漏れを営業が追うため
+      # （業務ルール RL-02 契約の期限）
+      expiring = contracts.latest_expiring(limit, None)
+    bad: |
+      # 期限の近い契約を取得する
+      expiring = contracts.latest_expiring(limit, None)
+  CS-303:
+    lang: python
+    check: {tool: Ruff, codes: [F]}
+    human: コメントにして残した古い処理が無いか
+    see: 使っていない名前
+    prelude: "from decimal import Decimal"
+    good: |
+      def choose(
+          contract: Decimal | None, standard: Decimal
+      ) -> Decimal:
+          return standard if contract is None else contract
+    bad: |
+      def choose(
+          contract: Decimal | None, standard: Decimal
+      ) -> Decimal:
+          rate = 1.1
+          # if contract == 0:
+          #     return standard
+          return standard if contract is None else contract
+  CS-304:
+    lang: python
+    check: {tool: Ruff, codes: [PLR2004]}
+    human: 計算の式や引数に、業務の意味がある数を直接書いていないか
+    see: 比べる式の中の数
+    good: |
+      NOTICE_DAYS = 60  # 契約の期限を知らせる日数
+
+      if remaining_days <= NOTICE_DAYS:
+          notify(contract)
+    bad: |
+      if remaining_days <= 60:
+          notify(contract)
+  CS-305:
+    lang: python
+    check: {tool: Ruff, codes: [S105, S106, S107]}
+    also: {tool: 文字の照合, codes: [秘密の値の直書き]}
+    human: 接続先の名前と番地・名前から秘密と分からない値を、直接書いていないか
+    see: 秘密の値らしい名前の変数と引数、よくある鍵の形、接続先の文字の中のパスワード
+    prelude: "import os"
+    good: |
+      password = os.environ["PGPASSWORD"]
+    bad: |
+      password = "order-db-2027"
+  CS-306:
+    lang: python
+    check: {tool: Ruff, codes: [DTZ]}
+    human: 時計の部品を通さずに今の日時を取っていないか。日付を日本時間で決めているか
+    see: 時差を決めていない日時の作り方
+    prelude: "import datetime as dt"
+    good: |
+      order_date = business_date(self.clock())
+    bad: |
+      order_date = dt.date.today()
+      received_at = dt.datetime.now()
+  CS-308:
+    lang: python
+    check: {tool: Ruff, codes: [C901]}
+    human: 入れ子が深くないか。当てはまらない場合を先に返しているか
+    see: 分岐の数
+    good: |
+      def contract_state(row: Contract, on: dt.date) -> str:
+          if row.suspended:
+              return "停止中"
+          if row.valid_to < on:
+              return "期限切れ"
+          return "有効"
+    bad: |
+      def contract_state(row: Contract, on: dt.date) -> str:
+          if not row.suspended:
+              if row.valid_to >= on:
+                  result = "有効"
+              else:
+                  result = "期限切れ"
+          else:
+              result = "停止中"
+          return result
+  CS-404:
+    lang: python
+    good: |
+      with transaction() as tx:
+          tx.contracts.update(contract)
+          tx.operations.record("承認", contract.contract_no)
+    bad: |
+      with transaction() as tx:
+          tx.contracts.update(contract)
+      with transaction() as tx:
+          tx.operations.record("承認", contract.contract_no)
+  CS-405:
+    lang: python
+    good: |
+      changed = contracts.update(contract, expected_version=version)
+      if changed == 0:
+          raise AlreadyChanged(contract.contract_no)
+    bad: |
+      contracts.update(contract)
+  CS-407:
+    lang: python
+    check: {tool: Ruff, codes: [G004, T201]}
+    human: 氏名・連絡先・入力された値が、記録の中身に入っていないか
+    see: 文への値の埋め込みと print
+    prelude: "import logging\n\nlog = logging.getLogger(__name__)"
+    good: |
+      log.error("受注登録に失敗した（%s）", request_id)
+    bad: |
+      log.error(f"失敗: {contact_name} {mail_address}")
+      print(order)
+  CS-409:
+    lang: python
+    good: |
+      with transaction() as tx:
+          tx.orders.confirm(order_no)
+          tx.send_queue.add("出荷指示", order_no)
+    bad: |
+      with transaction() as tx:
+          tx.orders.confirm(order_no)
+          warehouse.send(order_no)
+  CS-410:
+    lang: python
+    good: |
+      contracts.search(conditions, scope=scope_of(user))
+    bad: |
+      contracts.search(conditions)
+  CS-701:
+    lang: python
+    see: テスト仕様書の番号の書き漏れと、仕様書に無い番号
+    check: {tool: 仕様との照合}
+    human: 番号の後が、場面と結果の順になっているか
+    file: tests/unit/test_price.py
+    good: |
+      def test_UT_101_版が違えば更新しない(contracts):
+          result = contracts.approve("C-001", version=1)
+          assert result.code == "VERSION_CONFLICT"
+    bad: |
+      def test_approve2(contracts):
+          assert contracts.approve("C-001", version=1)
+  CS-702:
+    lang: python
+    check: {tool: Ruff, codes: [DTZ], where: tests}
+    human: 並び順やほかのテストの結果に頼っていないか
+    see: 今日の日付の利用
+    file: tests/unit/test_contract.py
+    prelude: "import datetime as dt"
+    good: |
+      def test_UT_102_60日後に切れる契約を知らせる(env):
+          env.clock.set("2030-10-01")
+          env.contract(valid_to="2030-11-30")
+          assert env.notice_count() == 1
+    bad: |
+      def test_UT_102_60日後に切れる契約を知らせる(env):
+          env.contract(valid_to=dt.date.today())
+          assert env.notice_count() == 1
+  CS-703:
+    lang: python
+    file: tests/unit/test_amount.py
+    prelude: "from decimal import Decimal"
+    good: |
+      def test_UT_103_円未満を切り捨てる():
+          amount = line_amount(Decimal("1200.55"), 3)
+          assert amount == Decimal("3601")
+    bad: |
+      def test_UT_103_円未満を切り捨てる():
+          price = Decimal("1200.55")
+          assert line_amount(price, 3) == int(price * 3)

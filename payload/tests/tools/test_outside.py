@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import pathlib
@@ -418,6 +419,7 @@ def database(monkeypatch, root: pathlib.Path, **wrong) -> list[str]:
     fake = types.ModuleType("stacks.environment")
     fake.Environment, fake.Failed, fake.CannotRun = Environment, Failed, type("CannotRun", (Exception,), {})
     monkeypatch.setitem(sys.modules, "stacks.environment", fake)
+    monkeypatch.setattr(importlib.import_module("stacks"), "environment", fake, raising=False)
     return calls
 
 
@@ -444,17 +446,19 @@ def test_DB_をそろえる道具が断るか無ければ_何も消さず起こ�
     if have:
         database(monkeypatch, tmp_path, why="先に prepare を打つ")
     else:
+        monkeypatch.delattr(importlib.import_module("stacks"), "environment", raising=False)
         monkeypatch.setitem(sys.modules, "stacks.environment", None)
     with pytest.raises(outside().StackError, match="先に prepare を打つ" if have else "environment"), outside().Apps(tmp_path).scenario():
         pass
     assert not (tmp_path / "wiped").exists() and not used(port)
 
 
-def test_DB_をそろえる道具に_ここで使う名前がある():
-    if not (TOOLS / "stacks/environment.py").is_file():
-        pytest.skip("tools/stacks/environment.py がまだ無い（入った後に照らす）")
-    from stacks import environment as e
-    assert callable(e.Environment.reset) and isinstance(e.Environment.values, property) and issubclass(e.Failed, Exception) and issubclass(e.CannotRun, Exception)
+def test_DB_をそろえる道具に_ここで使う名前がある(tmp_path):
+    """上の代わりの道具が、実物と違う形にならないように照らす。"""
+    with_db(tmp_path)
+    e = importlib.import_module("stacks.environment")
+    made = e.Environment(tmp_path)
+    assert callable(made.reset) and made.values == {} and issubclass(e.Failed, Exception) and issubclass(e.CannotRun, Exception)
 
 
 def test_つなぐ値は_起こすたびに読む(tmp_path, monkeypatch):
@@ -635,21 +639,30 @@ def test_最後のシナリオの要求の後に落ちた部品も_見逃さな�
     assert "1 error" in p.stdout and "終了コード 3" in p.stdout, p.stdout
 
 
-def test_部品に_試験の道具の環境変数を渡さない(apps, monkeypatch):
-    """実装から結果の置き場所や、試験の中かどうかが見えると、試験のときだけ違う動きができる。"""
-    for k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E"):
+def test_部品に渡す環境変数は_動くのに要る物と定義に書いた物だけ(tmp_path, monkeypatch):
+    """実装から結果の置き場所や、試験の中かどうかが見えると、試験のときだけ違う動きができる。手元の接続の値と鍵も渡さない。"""
+    hidden = ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E", "GITHUB_TOKEN", "GITHUB_ENV", "GH_TOKEN", "ACTIONS_RUNTIME_TOKEN", "DATABASE_URL", "PYTHONPATH", "OTHER_MODE")
+    for k in (*hidden, "APP_MODE"):
         monkeypatch.setenv(k, "x")
-    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(TOOLS), "/opt/lib"]))
-    monkeypatch.setenv("APP_MODE", "stub")
-    monkeypatch.setenv("GITHUB_TOKEN", "x")
-    monkeypatch.setenv("GITHUB_ENV", "x")
-    monkeypatch.setenv("GH_TOKEN", "x")
-    monkeypatch.setenv("ACTIONS_RUNTIME_TOKEN", "x")
-    a, _ = apps()
+    port = project(tmp_path)
+    part = component(port) | {"env": {"pass": ["APP_MODE"]}}
+    del part["absent"]["env"]
+    define(tmp_path, [part])
+    a = outside().Apps(tmp_path)
     with a.scenario():
         seen = a.http("GET", "/env").json()
-    assert not [k for k in seen if k.startswith("PYTEST_") or k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E", "GITHUB_TOKEN", "GITHUB_ENV", "GH_TOKEN", "ACTIONS_RUNTIME_TOKEN")]
-    assert seen["APP_MODE"] == "stub" and seen["PATH"] == os.environ["PATH"] and seen["PYTHONPATH"] == "/opt/lib"
+    a.stop()
+    assert not [k for k in seen if k.startswith("PYTEST_") or k in hidden]
+    assert seen["APP_MODE"] == "x" and seen["PATH"] == os.environ["PATH"]
+
+
+@pytest.mark.parametrize("name", ["build", "start"])
+def test_入口が落ちたら_渡さなかった環境変数の名前を言い_値は出さない(tmp_path, monkeypatch, name):
+    monkeypatch.setenv("TOOL_MODE", "himitsu")
+    project(tmp_path, **{name: "#!/bin/sh\n[ -n \"$TOOL_MODE\" ] || exit 3\n"})
+    with pytest.raises(outside().StackError, match="(?s)終了コード 3.*env.pass.*TOOL_MODE") as e, outside().Apps(tmp_path).scenario():
+        pass
+    assert "himitsu" not in str(e.value)
 
 
 # ---------------------------------------------------------------- 叩く
@@ -711,12 +724,12 @@ def batch(root: pathlib.Path, text: str) -> None:
     define(root, [component(None, "daily")])
 
 
-def test_終わる部品は_引数と入力を渡して走らせ_終了コードと出力を返す(tmp_path):
-    batch(tmp_path, 'read x\necho "$1:$2:$x"\necho 警告 >&2\nexit "$2"\n')
+def test_終わる部品は_引数を渡して走らせ_終了コードと出力を返す(tmp_path):
+    batch(tmp_path, 'echo "$1:$2"\necho 警告 >&2\nexit "$2"\n')
     a = outside().Apps(tmp_path)
     with a.scenario():
-        r = a.run("daily", "締め 1", 0, input="伝票\n")
-        assert (r.code, r.out, r.err, r.ok) == (0, "締め 1:0:伝票\n", "警告\n", True)
+        r = a.run("daily", "締め 1", 0)
+        assert (r.code, r.out, r.err, r.ok) == (0, "締め 1:0\n", "警告\n", True)
         r = a.run("daily", "締め", 5)
         assert (r.code, r.ok) == (5, False)
         with pytest.raises(outside().StackError, match="daily"):
@@ -915,6 +928,16 @@ def test_up_が途中で止め切られても_down_が起こした物を止め�
     p.wait()
     assert used(port)
     assert cli(tmp_path, "down").returncode == 0 and gone(port)
+
+
+def test_up_を途中でやめれば_起こした物を止める(tmp_path):
+    port = with_db(tmp_path, seed="#!/bin/sh\n: > seeding\nsleep 30\n")
+    p = subprocess.Popen(up_command(tmp_path, "up"), env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.monotonic() + 30
+    while not (tmp_path / "seeding").exists() and time.monotonic() < end:
+        time.sleep(0.1)
+    p.send_signal(signal.SIGINT)
+    assert p.wait(30) != 0 and gone(port, 0)
 
 
 def test_見本データの入口が無ければ知らせ_落ちれば_起こした物を止めて落ちる(tmp_path):

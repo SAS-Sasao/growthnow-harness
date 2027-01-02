@@ -883,7 +883,7 @@ def _(box, state):
 <td><div class="cw xl">常駐する部品に送る。返り値は <code class="nw">status</code>・<code class="nw">headers</code>・<code class="nw">text</code>・<code class="nw">body</code>・<code class="nw">json()</code>。4xx と 5xx も返り値で受ける。転送（3xx）は追わない。常駐する部品が 1 つなら <code class="nw">component</code> は要らない</div></td>
 </tr>
 <tr>
-<td><div class="cw"><code class="nw">outside.run(部品, 引数…, input=)</code></div></td>
+<td><div class="cw"><code class="nw">outside.run(部品, 引数…)</code></div></td>
 <td><div class="cw xl">終わる部品に引数を渡して走らせる。返り値は <code class="nw">code</code>・<code class="nw">out</code>・<code class="nw">err</code>・<code class="nw">ok</code>（<code class="nw">alive.exit</code> と同じ終了コードか）</div></td>
 </tr>
 <tr>
@@ -900,14 +900,14 @@ def _(box, state):
 <li><code class="nw">db_reset</code> を打つ。<code class="nw">env.services</code> を書いた案件では、DB をそろえる道具（<code class="nw">tools/stacks/environment.py</code>）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる</li>
 <li>常駐する部品を全部 <code class="nw">start</code> し、どれも <code class="nw">alive.url</code> が <code class="nw">alive.expect</code> を返すまで待つ。上限は 120 秒。応えた相手が、起こした部品のプロセスかも見る</li>
 <li>シナリオを 1 本走らせる。次のシナリオの前に、また <code class="nw">db_reset</code> を打つ</li>
-<li>全部終わったら止める合図を送り、15 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない</li>
+<li>全部終わったら止める合図を送り、5 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない</li>
 </ol>
 <ul>
 <li>同じ案件を 2 つ同時に走らせることと、同じ番号を使う 2 つの作業場所を同時に走らせることはできない。後から始めた方が止まる。ほかのアプリに当たって合格と読まないことと、動いている側の DB を途中で消さないことのためである</li>
 <li>番号を開いたプロセスを見分けられないとき（入れ物で動かす入口・<code class="cc nw">/proc</code> の無い OS）は、そう出して鍵だけで守る</li>
 <li>シナリオの途中で部品が落ちれば、そのシナリオが落ちる。どのシナリオの終わりにも、部品が応えるかを見る。合間に落ちていれば、次のシナリオが落ちる。どちらも、その次の前に起こし直す</li>
 <li><code class="nw">db_reset</code> が戻すのは DB だけである。アプリのメモリーやファイルに残る物は戻らない</li>
-<li>部品には、試験の道具の環境変数（結果の置き場所など）を渡さない</li>
+<li>部品に渡る環境変数は「入口の約束」のとおりで、手元の接続の値・鍵・試験の道具の物（結果の置き場所など）は渡らない</li>
 </ul>
 <h3 id="s-未実装と-誤りの見分け">未実装と、誤りの見分け</h3>
 <div class="tbl stack">
@@ -968,19 +968,19 @@ def _(box, state):
 <tbody>
 <tr>
 <td><div class="cw"><code class="nw">bash tools/stacks/e2e-up.sh</code></div></td>
-<td><div class="cw"><code class="nw">docker/e2e-up.sh</code> があれば、それを打つ。無ければ次の <code class="nw">up</code> を打つ。<code class="nw">--check</code> を付けると、起こし方があるかだけを見る</div></td>
+<td><div class="cw xl"><code class="nw">docker/e2e-up.sh</code> があれば、それを打つ。無ければ次の <code class="nw">up</code> を打つ。<code class="nw">--check</code> を付けると、起こし方があるかだけを見る</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/outside.py up</code></div></td>
-<td><div class="cw"><code class="nw">build</code> → <code class="nw">db_reset</code> → <code class="nw">start</code> → <code class="nw">seed</code> の順に打ち、部品を起こしたまま終わる。途中で落ちたら、起こした物を止めて 0 以外で終わる</div></td>
+<td><div class="cw xl"><code class="nw">build</code> → <code class="nw">db_reset</code> → <code class="nw">start</code> → <code class="nw">seed</code> の順に打ち、部品を起こしたまま終わる（見張りのプロセスが 1 つ残る）。途中で落ちるかやめたら、起こした物を止めて 0 以外で終わる</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/outside.py down</code></div></td>
-<td><div class="cw"><code class="nw">up</code> が起こした部品だけを止める。DB は止めない。番号（ポート）が空かなければ 1 で終わり、記録を残す</div></td>
+<td><div class="cw xl"><code class="nw">up</code> が起こした部品だけを止める。DB は止めない。番号（ポート）が空かなければ 1 で終わり、記録を残す</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/outside.py url 部品</code></div></td>
-<td><div class="cw">部品の URL の頭を出す</div></td>
+<td><div class="cw xl">部品の URL の頭を出す</div></td>
 </tr>
 </tbody>
 </table>
@@ -989,7 +989,7 @@ def _(box, state):
 <li>DB を使う案件では、先に <code>uv run python tools/stacks/environment.py prepare</code> で道具と DB をそろえる</li>
 <li><code class="nw">up</code> は <code class="nw">db_reset</code> を打つので、<code class="nw">env.services</code> の DB の中身は消える</li>
 <li><code class="nw">db_reset</code> と <code class="nw">seed</code> は、道具が起こした DB（<code class="nw">env.services</code>）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである</li>
-<li>部品の記録は <code class="nw">out/nightly/app/</code> に残る</li>
+<li>部品の記録は <code class="nw">out/nightly/app/</code> に残る。<code class="nw">up</code> の記録は <code class="nw">up.log</code></li>
 <li>起動の入口が無い部品（同梱の <code class="nw">python-api</code> と <code class="nw">react-web</code> など）は起こさず、名前と理由を出す。その部品も要る画面の試験は、今までどおり <code class="nw">docker/e2e-up.sh</code> を書く</li>
 </ul>
 <h2 id="s-結果の読み取りの約束">結果の読み取りの約束</h2>

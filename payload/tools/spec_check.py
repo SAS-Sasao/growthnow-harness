@@ -2662,7 +2662,7 @@ def check_customer_words(repo: Repo, rep: Report):
     changed = pr_changed(repo.root, DP.OUT)   # PR で変えた文書の分は、仕様の確定を待たずに止める（前からある分は警告のまま）
     for rel, words in customer_words.scan(out, internal, repo.root).items():
         where = f"{DP.OUT}/{rel}"
-        say, why = (rep.err, "この PR で変えた文書。") if where in changed else (rep.warn, "")
+        say, why = (rep.err, "この変更で直した文書。") if where in changed else (rep.warn, "")
         if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
             say("N5", where, f"{why}案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
                              "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")

@@ -12,6 +12,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import time
 
 import hook_batch as H
 import loop_check as LC
@@ -736,6 +737,31 @@ def test_承認の前の入口は_終わりの確かめも走らせない(tmp_pa
     out = stop(root, "#!/bin/sh\ntouch ran\n" + RESULT + " > \"$1/a.xml\"\n", approve=False)
     assert out["decision"] == "block" and "承認を待っている" in out["reason"] and "! script/gn/api/test" in out["reason"]
     assert not (root / "ran").exists()
+
+
+def test_mainの入口が先に進んだだけなら_承認でなく取り込みを求める(tmp_path):
+    """手元の入口が、main が前に指した版のままの時。人の承認は要らない。"""
+    root = project(tmp_path, "go")
+    lock(root, "order")
+    ok = "#!/bin/sh\n" + RESULT + " > \"$1/a.xml\"\n"
+    assert stop(root, ok) == {}
+    git(root, "switch", "-q", "-c", "ahead")
+    put(root, {"script/gn/api/test": ok + "# 次の版\n"})
+    git(root, "commit", "-qam", "y")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(root, "switch", "-q", "-")
+    env = {k: v for k, v in os.environ.items() if k not in H.MODES} | {"CLAUDE_PROJECT_DIR": str(root), "GROWTHNOW_LOOP": "1"}
+    p = subprocess.run([sys.executable, str(root / ".claude/hooks/stop_check.py")], input="{}", capture_output=True, text=True, env=env)
+    out = json.loads(p.stdout)
+    assert out["decision"] == "block" and "main を取り込んで" in out["reason"] and "承認を待っている" not in out["reason"]
+
+
+@pytest.mark.parametrize("n,stop_it", [(10, False), (11, True), (50, True)])
+def test_重ねたforは_掛けた数が1000を超えたら止める(made, n, stop_it):
+    root, names = made("go"), " ".join(f"v{i}" for i in range(n))
+    t = time.monotonic()
+    why = H.bash(root, "implementer", f"for a in {names}; do for b in {names}; do for c in {names}; do echo x > .claude/state/tmp/$a$b$c; done; done; done")
+    assert (why is not None) == stop_it and not (why or "").startswith("落ちた") and time.monotonic() - t < 5, why
 
 
 def test_試験の入口が無いのに確定した試験がある部品を知らせる(tmp_path):

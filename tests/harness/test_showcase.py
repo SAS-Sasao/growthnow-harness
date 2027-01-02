@@ -13,9 +13,9 @@ HOOKS = ROOT / "payload/.claude/hooks"
 # 頁に引いた文のうち、守りの道具が持つ決まった部分 → 持っている道具
 QUOTED = {
     "テストの期待値は確定している（": "guard_write.py",
-    "を変えるには人の承認が要る（loop:blocked）": "guard_write.py",
+    "を変えるには人の承認が要る": "guard_write.py",
     "フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ": "guard_bash.py",
-    "直してから終える。テストと仕様は直さない（直したくなったら loop:blocked で人を呼ぶ）": "stop_check.py",
+    "直してから終える。テストと仕様は直さない": "stop_check.py",
 }
 
 
@@ -86,7 +86,8 @@ def test_この先の改善は_Coming_soon_とだけ書き_版と時期を書か
     assert "Coming soon" in re.search(r"(?s)<h2>(.*?)</h2>", section)[1]
     items = re.findall(r"(?s)<li>(.*?)</li>", re.search(r'(?s)<ol class="route".*?</ol>', section)[0])
     assert 5 <= len(items) <= 6
-    assert re.findall(r"\d+\.\d+\.\d+|これから|20\d\d|月|四半期|予定", visible()) == ["月"]     # 「月」は数えた日だけ
+    day = re.search(r"<!--T-->([^<]*)<!--/T-->", page())[1]          # 数えた日だけは書く
+    assert re.findall(r"\d+\.\d+\.\d+|これから|20\d\d|\d ?月|四半期|予定", visible().replace(day, "", 1)) == []
     assert len(re.search(r"PLAN = \[([\d., ]+)\]", page())[1].split(",")) == len(items)
 
 

@@ -770,9 +770,9 @@ attributes:
 マスタの名前・住所・入数は後から変わる。伝票がマスタの番号だけを持つと、済んだ取引の画面と帳票まで、今の値に変わる。どちらにするかを、伝票の、マスタを指す項目に書く。
 
 ```yaml
-  - {name: 商品, …, master_values: [{keep: [商品名], into: [確定時の商品名], when: 受注が確定した時, reason: 済んだ受注を当時の名前で確かめるため}, {live: [分類], reason: 探すときにだけ使うため}]}
-  - {name: 倉庫, …, master_values: {live: true, reason: 名前が変わっても同じ倉庫を指すため}}
-  - {name: 受注番号, …, master_values: {master: 納品先, keep: [納品先名], into: [指示時の納品先名], when: 出荷を指示した時, reason: 送り状と同じ名前を後から出すため}}
+  - {name: 商品, column: item_code, fk: EN-004.item_code, master_values: [{keep: [商品名], into: [確定時の商品名], when: 受注が確定した時, reason: 済んだ受注を当時の名前で確かめるため}, {live: [分類], reason: 探すときにだけ使うため}]}
+  - {name: 倉庫, column: warehouse_code, fk: EN-008.warehouse_code, master_values: {live: true, reason: 名前が変わっても同じ倉庫を指すため}}
+  - {name: 受注番号, column: order_no, fk: EN-001.order_no, master_values: {master: 納品先, keep: [納品先名], into: [指示時の納品先名], when: 出荷を指示した時, reason: 送り状と同じ名前を後から出すため}}
 ```
 
 | 欄 | 書くこと |

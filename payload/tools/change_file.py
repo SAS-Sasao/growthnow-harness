@@ -175,7 +175,6 @@ def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str
             out.append(f"{head}は、keep（残す）か live（今の値を出す）のどちらか 1 つに項目を書く")
         if not masters:
             out.append(f"{head}に、マスタ（fk）の名前が無い")
-        out += _unlinked(doc, m, head, masters, src)
         have = {}
         for name in masters:
             e = src.entity(name)
@@ -197,20 +196,32 @@ def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str
     return out
 
 
-def _unlinked(doc: dict, m: dict, head: str, masters: list[str], src: Source) -> list[str]:
-    """残す先のデータが、そのマスタを指していない（外部キーとマスタの番号を、ほかのデータを通してたどっても着かない）。指す項目もこの件で足すなら見ない。"""
-    at = s(m.get("at"))
-    if not _list(m.get("keep")) or any(s(c.get("at")) == at and s(c.get("field")) == "attributes" for c in _dicts(doc.get("changes"))):
-        return []
+def _unlinked(doc: dict, src: Source, legit: list[dict]) -> list[str]:
+    """残す先のデータが、そのマスタを指していない（外部キーとマスタの番号を、ほかのデータを通してたどっても着かない）残す値。
+    指す項目は後から足せるので、起票では知らせるだけにする。この件か、承認した別の件（legit）がそのデータに項目を足すなら見ない。"""
+    grows = {s(c.get("at")) for d in (doc, *legit) for c in _dicts(d.get("changes")) if s(c.get("field")) == "attributes"}
     ents = {i: row for i, fs in src.recs.items() if i.startswith("EN-") for row in fs.values() if isinstance(row.get("attributes"), list)}
-    ids = [next((i for i, e in ents.items() if s(e.get("name")) == n), "") for n in masters]
-    return [f"{head}の残す先「{src.name(at)}」は、マスタ「{n}」を指していない（外部キーをたどっても着かない）。残す先（at）を直す。指す項目もこの件で足すなら、その変更（field: attributes）も書く"
-            for n, i in zip(masters, ids) if i and at in ents and not MV.reaches(ents, at, i)]
+    ids, out = {s(e.get("name")): i for i, e in ents.items()}, []
+    for i, m in enumerate(_dicts(doc.get("master_values")), 1):
+        at = s(m.get("at"))
+        if _list(m.get("keep")) and at in ents and at not in grows:
+            out += [f"値 {i} の残す先「{src.name(at)}」は、マスタ「{n}」を指していない（外部キーをたどっても着かない）"
+                    for n in s(m.get("fk")).split("・") if n in ids and not MV.reaches(ents, at, ids[n])]
+    return out
+
+
+def _cut_values(root: pathlib.Path, cid: str) -> list[str]:
+    """変更の中身のファイルで、引用符の無い値が読点で切れた所（spec_check の Y5 と同じ見方）。切れた文は、承認の後は直せない。"""
+    import spec_check
+    p = root / path_of(cid)
+    return [f"{c.line} 行: {c.key or '値'}が「{c.head}」で切れている（書いた字は「{c.value}」）。読点のある値は、全体を引用符で囲む"
+            for c in (spec_check.flow_cuts(p.read_text(encoding="utf-8-sig", errors="replace")) if p.exists() else [])]
 
 
 def _nameless(doc: dict, src: Source) -> list[str]:
     """残す先の項目の名前（into）が無い、残す項目。候補の名前も言う。"""
-    out = []
+    sizes = [(len(_list(m.get("into"))), len(_list(m.get("keep")))) for m in _dicts(doc.get("master_values")) if _list(m.get("keep"))]
+    out = [f"残す先の項目の名前（into）が {n} 個で、残す項目（keep）の {k} 個と合わない。名前に読点があるなら、引用符で囲む" for n, k in sizes if n and n != k]
     for at, v, masters, name in keeps_of(doc):
         if not name:
             short = next((v[len(n) + 1:] for n in masters if v.startswith(f"{n}の")), v)
@@ -589,6 +600,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
         if k.here and not k.settled and not off:
             errors = _target_errors(doc, src, view)
             fixed = [f"やめる変更 {s(x) or '（空）'} が台帳に無い" for x in _list(doc.get("withdraws")) if s(x) not in book or s(x) == cid]
+            fixed += _cut_values(root, cid)
             fixed += [f"変更 {i} は、前と後が同じ文である。変わる所を書くか、この行を消す" for i, c in enumerate(_dicts(doc.get("changes")), 1)
                       if _flat(c.get("before")) and _flat(c.get("before")) == _flat(c.get("after"))]
             was = {*_target_errors(doc, view.main, view), *fixed} if errors + fixed and known else set()      # main に前からある誤りは、関係の無い依頼を止めない
@@ -596,6 +608,8 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                 add("warn" if msg in was else "error", "CH10", at, cid, msg)
             if errors + fixed:
                 continue
+            for msg in _unlinked(doc, src, legit):
+                add("warn", "CH10.残す先", at, cid, f"{msg}。残す先（at）を直すか、指す項目を足す変更（field: attributes）を書く")
         if not ok:
             early, old = {}, {}
             for d in (doc, k.draft):

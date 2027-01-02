@@ -19,6 +19,7 @@ import datetime
 import pathlib
 import re
 
+import person_name
 import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -126,6 +127,8 @@ def load_waivers(root: pathlib.Path, table: dict, today: datetime.date) -> tuple
             problems.append(("C3", f"{head}に知らない項目 {'・'.join(unknown)} がある（使える項目: {'・'.join(WAIVER_KEYS)}）"))
         elif lack:
             problems.append(("C3", f"{head}に {'・'.join(lack)} が無い"))
+        elif why := person_name.problem(r["approved_by"], pathlib.Path(root), roles=True):
+            problems.append(("C3", f"{head}の approved_by「{_s(r['approved_by'])}」は承認した人にならない（{why}）。承認した人の名前か役割を書く"))
         elif until is None:
             problems.append(("C3", f"{head}の期限（until）「{_s(r.get('until'))}」が日付（YYYY-MM-DD）でない"))
         elif _s(r.get("code")) not in mids:

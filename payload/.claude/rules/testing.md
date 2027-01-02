@@ -17,8 +17,10 @@ paths:
 - DB を使うテストは、接続先を環境変数で読み、値を直書きしない。作り方の定義で `env.services` を書いた部品では、そのファイルの `x-env` の名前で読む。同梱の組み合わせでは、接続先を環境変数 `PGHOST`・`PGPORT`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` で読み、値を直書きしない。手元は `compose.yaml` の DB、案件の CI（workflow `ci`）は PostgreSQL 17 のサービス（表は `db/schema.sql`。初期のデータはテストの側で入れる）
 - 画面を通す結合（`@e2e` のシナリオと `tests/e2e/`）は PR の CI では回らない（理由つきで飛ぶ）。手元で回し、結果を PR に書く。`tests/e2e/` は毎晩の `nightly` が main で全部を回し、落ちたら Issue になる。何度回しても同じ結果になるように書く
 - 期待値は仕様から写し、テストの側で変えない。確定したテストは feature ごとの一覧（`docs/00-project/test-locks/`。`tools/test_lock.py` が書く）に載り、hooks が書き換えを止め、`spec_check.py --build`（U5）がファイルとの一致を見る
+- 確定した試験を外せるのは人だけで、AI は理由を書いて申し出るだけである。外れるのは、仕様の改訂を人が凍結したときと、人が承認の記録（`docs/00-project/test-unlocks.yaml`。名前・日付・理由・外す試験）を書いて main に入れたときだけ。申し出は `tools/lock_release.py ask`。一覧のファイルを消す・名前を変える・別の一覧へ移すのも外したのと同じで、順の検査（DL9）と PR の検査が止める
+- 確定の一覧に載るのは、渡した feature の試験だけ（フォルダの名前か、UT の番号の受け持ちで決める）。ほかの feature のフォルダにあるデータや補助のファイルを読む試験を書かない（その feature を確定するまで、後から変えられる）。共有の物は feature の名前の無いフォルダに置く
 - 契約のテスト（同梱の組み合わせでは `tests/unit/` の internal 以外と `tests/steps/`）は、skip・xfail・選別での除外・収集の失敗を 0 件にする（`spec_check.py --build` の U4。案件の CI が飛ばす `tests/steps/` の `@e2e` だけは数えない。手元では数える）
 - 同梱の組み合わせでは、確定の時点で `tests/` の下にあったファイル（期待値のデータ・補助のモジュール・golden も）は、全部一覧に入り、後から変えられない（`tests/unit/internal/`・`tests/tools/` と Git が無視する出力は除く）。新しいファイルは足せる
 - 同梱の組み合わせでは、契約のテストに効く `conftest.py`・`__init__.py` も一覧に入る。確定したテストに効くもの（テストの名前でない `.py` も。import の先を横取りできる）は後から足せないので、新しい feature の分は下の階層（`tests/unit/<feature>/` など）に置く。`tests/conftest.py` は汎用版が持ち、担当は書けない
-- 二重の輪で書く（Skill `build-loop` の 2.5 節）: シナリオのステップ定義を先に書いて赤を見る → 単体テストを書いて赤を見る → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。赤は `tools/red_check.py … --trailer` の行をテストのコミットの本文に残し、テストと実装は別のコミットにする（PR の CI の `tools/loop_check.py` が DL1〜DL6 で見る）
+- 二重の輪で書く（Skill `build-loop` の 2.5 節）: シナリオのステップ定義を先に書いて赤を見る → 単体テストを書いて赤を見る → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。赤は `tools/red_check.py … --trailer` の行をテストのコミットの本文に残し、テストと実装は別のコミットにする（PR の CI の `tools/loop_check.py` が DL1〜DL9 で見る）
 - テストを消す・飛ばす（`skip`）・期待値を緩めるのは人だけが決める

@@ -35,6 +35,7 @@ import func_design as FD
 import line_breaks as LB
 import mig_books as MIG
 import tailor
+import unit_title
 import common_scan as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章・画面詳細設計書）
 import people
 
@@ -359,8 +360,7 @@ class Model:
         """単体テスト仕様を機能ごとに束ねる（機能に付かないケースはモジュールごと）。並びは機能の ID の順。"""
         groups: dict[str, dict] = {}
         for u in self.units:
-            fn = next((s(x) for x in as_list(u.get("fn")) if s(x)), "")
-            key = fn or s((u.get("target") or {}).get("module") if isinstance(u.get("target"), dict) else "") or "共通"
+            key = unit_title.book_key(u)          # 題の重なり（spec_check の U7）も同じ分け方で見る
             g = groups.setdefault(key, {"id": key, "name": self.name(key) if key != "共通" else "機能に付かないケース", "units": []})
             g["units"].append(u)
         return [groups[k] for k in sorted(groups)]

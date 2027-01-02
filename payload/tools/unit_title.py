@@ -1,0 +1,82 @@
+"""unit_title — 単体テスト仕様のケースの題（name）の決まり（backlog 639）。
+
+題は単体テスト仕様書の「ケース」の欄に出る。書き方（条件とどうなるかを 1 文で）は Skill test-plan の「ケースの題（name）」。
+機械で見るのは次だけで、文として条件と結果が書けているかは人が読んで確かめる。
+  止める: 題が無い・文でない（並び・改行）・40 字を超える・同じ冊で重なる・番号やエラーの記号や部品の名前だけ
+  知らせる: 題の中に番号やエラーの記号・部品の名前が混ざる
+止めるのは project.yaml の checks.unit_case_title が error の案件だけ（spec_check の U7）。
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+import id_shapes
+
+KEY = "unit_case_title"          # project.yaml の checks の欄。error = 止める / warn（書かないときも）= 件数を知らせる
+LIMIT = 40
+MISSING, SHAPE, LONG, CODES, SAME = "無い", "形", "長い", "記号", "重なる"
+SAYS = {MISSING: "題が無い", SHAPE: "文でない", LONG: f"{LIMIT} 字を超える", CODES: "記号や部品の名前だけ", SAME: "重なる"}
+ID_IN_TITLE = re.compile(rf"(?<![A-Za-z0-9-])(?:{id_shapes.of(*id_shapes.KINDS)})(?![A-Za-z0-9])")
+ERROR_CODE = re.compile(r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])")
+
+
+def _s(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def book_key(ut: dict) -> str:
+    """単体テスト仕様書の 1 冊の鍵: fn の最初の値。無ければ対象のモジュール。どちらも無ければ「共通」。"""
+    fn = ut.get("fn")
+    fn = next((_s(x) for x in (fn if isinstance(fn, (list, tuple)) else [fn]) if _s(x)), "")
+    target = ut.get("target")
+    return fn or (_s(target.get("module")) if isinstance(target, dict) else "") or "共通"
+
+
+def normalized(title: str) -> str:
+    """重なりを比べる形（全角・半角と空白の違いは同じ題と数える）。"""
+    return "".join(unicodedata.normalize("NFKC", title).split())
+
+
+def _parts(ut: dict, module_name: str) -> list[str]:
+    """このケースの部品の名前（呼ぶ所の関数とその区切り・モジュールの名前）。長いものから外す。"""
+    target = ut.get("target") if isinstance(ut.get("target"), dict) else {}
+    function = _s(target.get("function"))
+    names = {function, module_name, *(p for p in function.split(".") if len(p) >= 4)}
+    return sorted((n for n in names if n), key=len, reverse=True)
+
+
+def faults(ut: dict, module_name: str = "") -> list[str]:
+    """この題を止める理由の種類。重なりは 1 件では分からないので duplicates で見る。"""
+    title = ut.get("name")
+    if title is None or (isinstance(title, str) and title.strip() in ("", "TBD")):
+        return [MISSING]
+    if not isinstance(title, str) or "\n" in title.strip():
+        return [SHAPE]
+    title = title.strip()
+    out = [LONG] if len(title) > LIMIT else []
+    rest = ERROR_CODE.sub(" ", ID_IN_TITLE.sub(" ", title))
+    for name in _parts(ut, module_name):
+        rest = rest.replace(name, " ")
+    if not any(c.isalpha() for c in rest):
+        out.append(CODES)
+    return out
+
+
+def mentions(ut: dict, module_name: str = "") -> list[str]:
+    """題の中の番号・エラーの記号・部品の名前（混ざるだけなら止めずに知らせる）。"""
+    title = ut.get("name")
+    if not isinstance(title, str):
+        return []
+    found = ID_IN_TITLE.findall(title) + ERROR_CODE.findall(title)
+    return found + [n for n in _parts(ut, module_name) if n != module_name and n in title]
+
+
+def duplicates(units: list[tuple[str, dict]]) -> list[list[tuple[str, dict]]]:
+    """同じ冊で題が重なるケースの組。units は [(原本のパス, ケース)]。"""
+    seen: dict[tuple[str, str], list[tuple[str, dict]]] = {}
+    for where, ut in units:
+        title = ut.get("name")
+        if isinstance(title, str) and title.strip() not in ("", "TBD"):
+            seen.setdefault((book_key(ut), normalized(title)), []).append((where, ut))
+    return [rows for rows in seen.values() if len(rows) > 1]

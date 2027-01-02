@@ -169,7 +169,8 @@ def unit_shas(root: pathlib.Path) -> dict[str, str]:
     for p in sorted((root / "specs/unit").rglob("*.yaml")) if (root / "specs/unit").is_dir() else []:
         for ut in (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("items") or []:
             if isinstance(ut, dict) and ut.get("id"):
-                out[str(ut["id"])] = "" if str(ut["id"]) in out else _digest(ut)
+                # 題（name）は確かめる中身ではないので控えに入れない（題の直しで、実施済みを「仕様が変わった」にしない）
+                out[str(ut["id"])] = "" if str(ut["id"]) in out else _digest({k: v for k, v in ut.items() if k != "name"})
     return out
 
 

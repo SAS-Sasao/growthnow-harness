@@ -3,6 +3,8 @@ import datetime
 import json
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -297,3 +299,70 @@ def test_対話の記録でない分と前の版の記録は_新しい欄の対�
     assert collect(tmp_path / "records", "--stream", str(FIX / "stream.jsonl")) == 0
     _, data = page(tmp_path, tmp_path / "records")
     assert data["rows"] and all(r["v"] == 0 and r["t5"] == 0 and r["t1"] == 0 for r in data["rows"])
+
+
+# ---------------------------------------------------------------- 大きい記録でもメモリを食わない
+BIG_BYTES = 100 * 1024 * 1024
+PEAK_MB = 200
+# 取り込みを別のプロセスで回し、使ったメモリの山（VmHWM。exec で数え直される）を最後の行に出す
+MEASURE = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import usage_report as ur
+code = ur.main(sys.argv[2:])
+peak = next(int(x.split()[1]) for x in open("/proc/self/status") if x.startswith("VmHWM"))
+print("peak_kb", peak)
+sys.exit(code)
+"""
+
+
+def _big_records(main: Path, stream: bool) -> int:
+    """大きい記録を 1 行ずつ書き出す（試験の側もためない）。道具の結果は、細かい値がたくさん入る形にする。応答の数を返す。"""
+    sid_key = "session_id" if stream else "sessionId"
+    names = [f"f{i}" for i in range(700)]
+    count, size = 0, 0
+    main.parent.mkdir(parents=True, exist_ok=True)
+    sub = main.with_suffix("") / "subagents"
+    files = [main]
+    if not stream:
+        sub.mkdir(parents=True)
+        (sub / "agent-a1.meta.json").write_text('{"agentType": "req-elicitor"}', encoding="utf-8")
+        files.append(sub / "agent-a1.jsonl")
+    for path in files:
+        with open(path, "w", encoding="utf-8") as f:
+            part = 0
+            while part < BIG_BYTES // len(files):
+                resp = _resp(count, f"msg-{count}", read=20_000, w5=100)
+                result = _notice(count, content=[{"type": "tool_result", "tool_use_id": f"t{count}", "content": "x" * 500}])
+                result["toolUseResult"] = {"filenames": names}
+                for row in (resp, result):
+                    row.pop("sessionId")
+                    row[sid_key] = SID
+                    line = json.dumps(row) + "\n"
+                    part += len(line)
+                    f.write(line)
+                count += 1
+            size += part
+    assert size >= BIG_BYTES
+    return count
+
+
+@pytest.mark.parametrize("stream", [False, True], ids=["対話の記録", "stream-json"])
+def test_大きい記録でも_使うメモリは_200MB_を超えない(tmp_path, stream):
+    resource = pytest.importorskip("resource")
+    if not Path("/proc/self/status").exists():
+        pytest.skip("メモリの山を読めない OS")
+    src = tmp_path / "src" / f"{SID}.jsonl"
+    count = _big_records(src, stream)
+
+    def limit():   # 直っていないときに、PC のメモリを使い切らない
+        resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
+
+    flag = "--stream" if stream else "--transcripts"
+    done = subprocess.run([sys.executable, "-c", MEASURE, str(ROOT / "tools"), "collect", "--root", str(ROOT),
+                           "--records", str(tmp_path / "records"), flag, str(src)],
+                          capture_output=True, text=True, preexec_fn=limit)
+    assert done.returncode == 0, done.stderr[-2000:]
+    peak = int(done.stdout.split()[-1]) / 1024
+    assert peak <= PEAK_MB, f"{peak:.0f}MB"
+    assert sum(r["n"] for r in ur.load_records(tmp_path / "records")) == count   # 読み飛ばしていない

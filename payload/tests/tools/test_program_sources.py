@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import itertools
 import json
 
 import program_scan as S
@@ -33,22 +34,70 @@ def classes_of(m: dict, path: str) -> list[str]:
     return [k for k, some in m["sources"].items() if path in some]
 
 
-@pytest.mark.parametrize("place", PLACES)
-def test_どのソースも_5_つのどれか_1_つに入るか_名前を出して止まる(tmp_path, place):
-    root = project(tmp_path)
-    here = {f"{place}/{n}".lstrip("/"): t for n, t in NAMES.items()}
+# 正しい分け。数え方の側の関数は使わず、決まりの文から書く
+TEST_LIKE = ("test_price.py", "Price.test.tsx", "price_test.go", "PriceTest.java")                 # 名前の形で試験と分かる物
+READ = ("price.py", "price.ts", "price.sh", "price.sql", "price.css")                              # 同梱の読み手が読める物
+TOOL_PLACES = ("docs/", "deliverables/", "tools/", ".github/", ".devcontainer/", "script/gn/")     # 文書・設計・開発の道具のフォルダ
+ROOTS = {"いつもの形": ["src", "db"], "狭い形": ["src/app", "db"], "apps を足した形": ["src", "db", "apps"], "1 つだけ": ["src/app/domain"]}
+KINDS = {"ひな形のまま": None, "場所を名指しした形": ["src/**", "src/web/**", "apps/**", "scripts/**"], "広い形": ["**"], "試験の置き場所だけ": ["tests/**"]}
+STOP = "名前を出して止まる"
+
+
+def right_class(path: str, roots: list[str], tests_at: str | None) -> str:
+    """そのファイルの正しい分け。tests.kinds の書き方は、答えに影響しない。"""
+    place, name = f"{path.rpartition('/')[0]}/".lstrip("/"), path.rpartition("/")[2]
+    if place.startswith("tests/tools/"):
+        return "外すと決めた物"
+    if place.startswith("db/migrations/"):
+        return "自動で作った物"
+    if place.startswith("tests/") or tests_at and place.startswith(tests_at) or name in TEST_LIKE or "__tests__/" in place:
+        return "試験"
+    if any(place.startswith(f"{r}/") for r in roots):
+        return "実コード" if name in READ else "数えられない"
+    return "外すと決めた物" if place.startswith(TOOL_PLACES) else STOP
+
+
+@pytest.mark.parametrize("roots,kinds,defined", itertools.product(ROOTS, KINDS, (False, True)))
+def test_正しい分けの表のとおりに入る(tmp_path, roots, kinds, defined):
+    """置き場所 × 名前 × roots の書き方 × tests.kinds の書き方 × 作り方の定義。実コードが別の分けに入ったら赤になる。"""
+    from test_program_list import ROOT
+    rows_ = yaml.safe_load((ROOT / "templates/program-map.yaml").read_text(encoding="utf-8"))["tests"]["kinds"] if KINDS[kinds] is None else [{"glob": g, "kind": "単体"} for g in KINDS[kinds]]
+    root = project(tmp_path, {"roots": ROOTS[roots], "tests.kinds": [*rows_, {"glob": "**/*", "kind": "単体"}], "tests.areas": [{"glob": "**/*", "area": "common"}],
+                              "files": [{"glob": "**", "area": "common"}], "modules": [{"glob": "**", "key": None, "reason": "図に出さない"}],
+                              "kinds": [{"glob": "**", "kind": "プログラム", "count": True}], "figures": []})
+    put(root, {p: None for p in SPEC["base"]["files"] if p.startswith(("src/", "db/", "tests/"))})
+    if defined:
+        define(root, ["apps/**/*.py"], test=["apps/checks/**"])
+    here = {f"{place}/{n}".lstrip("/"): t for place in (*PLACES, "apps/checks") for n, t in NAMES.items()}
+    want = {p: right_class(p, ROOTS[roots], "apps/checks/" if defined else None) for p in here}
     put(root, here)
-    m = None
-    while m is None:                                                   # 止まった物は、名前が出たことを確かめて外し、残りをもう一度測る
-        try:
-            m = S.measure(root)
-        except S.CannotMeasure as e:
-            lost = [p for p in here if any(w.startswith(f"{p}: ") for w in e.why)]
-            assert lost, e.why
-            put(root, {p: None for p in lost})
-            here = {p: t for p, t in here.items() if p not in lost}
-    assert tuple(m["sources"]) == CLASSES
-    assert {p: classes_of(m, p) for p in here if len(classes_of(m, p)) != 1} == {}
+    stop = {p for p, c in want.items() if c == STOP}
+    if stop:
+        with pytest.raises(S.CannotMeasure) as e:
+            S.measure(root)
+        assert e.value.code == 2 and {w.split(": ")[0] for w in e.value.why} == stop
+        put(root, {p: None for p in stop})
+    m = S.measure(root)
+    assert {p: (classes_of(m, p), c) for p, c in want.items() if c != STOP and classes_of(m, p) != [c]} == {}
+    code, out = tool(root, "check")
+    for c in CLASSES[1:]:                                                # 実コードでない分けは、どれも本数と理由が出る
+        why = m["sources"][c]
+        assert all(why.values()), (c, why)
+        for w in set(why.values()) if c != "数えられない" else ():
+            assert f"{w} {sum(1 for v in why.values() if v == w):,}" in next(x for x in out.splitlines() if f"{c}の理由: " in x), (c, w)
+    assert all(p in out for p in list(m["sources"]["数えられない"])[:1]), out
+
+
+def test_roots_の外の_種類の分からないファイルは_本数と名前を知らせ_止めない(tmp_path):
+    root = project(tmp_path)
+    odd = ["apps/Main.xaml", "apps/job.sas", "apps/map.xslt", "apps/view.hbs", "prisma/schema.prisma", "zoo/a.qqq"]
+    plain = ["README.md", "apps/a.json", "apps/logo.svg", "apps/b.yaml", ".gitignore", "LICENSE", "docs/02-design/x.bpmn", "scripts/given.hbs"]
+    put(root, {**dict.fromkeys([*odd, *plain], "x\n"), ".harness/lock.yaml": "files:\n  scripts/given.hbs: abc\n"})
+    assert tool(root, "write")[0] == 0
+    code, out = tool(root, "check")
+    line = next(x for x in out.splitlines() if "種類の分からないファイル" in x)
+    assert code == 0 and "種類の分からないファイル 6 本" in line and [p in line for p in odd] == [True] * 5 + [False] and "ほか 1 本" in line, line
+    assert [p for p in plain if p in line] == []
 
 
 def test_全部のソースは_5_つの和になり_検査と本の両方に出る(tmp_path):

@@ -128,6 +128,7 @@ items:
     what: at で、行ごとに置く場所を絞る
     rows: [{fit: {tech: [node@24], at: [edge]}}, {fit: {tech: [java@21], at: [fn]}}, {fit: {place: [edge, fn]}}]
     expect: [node 24 @ edge = 使える, java 21 @ fn = 使える]
+    notices: [recheck]
   - id: TF-UT-57
     what: 表に無い技術は other と名前で書き、必ず未確認になる
     rows: [{fit: {tech: [other], name: COBOL 2014}}, {fit: {place: [fn]}}]

@@ -178,7 +178,7 @@ def test_TF_UT_103_行は_どれも結果か誤りか置き場所のどれかに
     fits += [{"tech": ["other"], "name": "知らない製品"}, {"place": ["other"], "name": "知らない場所"}, {"tech": ["x"]}, {}, {"none": "対象外"}]
     for a, b in itertools.product(fits, fits):
         rep = tool().check_stack({"items": rows_of([{"fit": a}, {"fit": b}])}, t, {}, conform=None)
-        shown = {i for r in rep.results for i in r.rows} | {i for i, _ in rep.places} | {i for i, _ in rep.nones} | {p.split(":")[0] for p in rep.problems}
+        shown = {i for r in rep.results for i in r.rows} | {i for i, _ in rep.places + rep.away + rep.nones} | {p.split(":")[0] for p in rep.problems}
         assert shown == {"TS-01", "TS-02"}, (a, b)
 
 
@@ -492,7 +492,7 @@ def test_TF_UT_136_原本のどこを書き間違えても_落ちない():
 
 
 def over(**kw):
-    row = own_row(tech="sqlite", at="vercel", **kw)
+    row = own_row(tech="sqlite", at="vercel", evidence=[{"url": OFFICIAL, "quote": "SQLite files are kept between requests."}], **kw)
     return {k: v for k, v in row.items() if k != "versions"}
 
 
@@ -508,7 +508,7 @@ def test_TF_UT_137_案件の表で公式の使えないを弱めるには_決定
     got = tool().spec_findings(tmp_path, TODAY)
     assert codes(tmp_path) == [] and any("SQLite × Vercel" in m and "DC-001" in m for *_, m in got), got
     # 「ほかの版は使えない」の行も同じ。強める行・同じ強さの行には要らない
-    pg = own_row(tech="postgresql", at="neon", versions={"20": None})
+    pg = own_row(tech="postgresql", at="neon", versions={"20": None}, evidence=[{"url": OFFICIAL, "quote": "PostgreSQL 18 and 20 are supported."}])
     for row, bad in ((pg, True), ({**pg, "versions": {"18": None}}, True), ({**pg, "versions": {"18": None}, "others": "使えない"}, False),
                      ({**pg, "state": "使えない", "condition": "x"}, False), ({**pg, "decision": "DC-001"}, False)):
         put(tmp_path, OWN, {"rows": [row]})
@@ -589,3 +589,22 @@ def test_TF_UT_144_引用の途中を省ける_離れすぎた文には当てな
     t.data["rows"] = [{"tech": "java", "at": "fn", "evidence": [{"url": "https://e/1", "quote": "Java 25 (LTS) … Sep 2033"}]}]
     near, far = "Java 25 (LTS) Sep 2025 jdk-25.0.6 At least Sep 2033", "Java 25 (LTS) Sep 2025 jdk-25.0.6 At least Sep 2031 | Java 21 (LTS) Sep 2023 jdk-21.0.14 At least Sep 2033"
     assert list(tool().recheck(t, lambda url: near)) == [] and len(list(tool().recheck(t, lambda url: far))) == 1
+
+
+def test_TF_UT_145_照らす欄は_客先の文書に出ない(tmp_path):
+    """fit と fit_required は、道具が読む値。文書の表の列が増え、読む人に要る列（捨てた案など）が押し出される。"""
+    import render
+    row = {"id": "TS-01", "layer": "RDB", "choice": "MySQL 8.4", "reason": "理由", "rejected": ["捨てた案の文"]}
+    shown = []
+    for rel in (STACK, DRAFT):
+        for doc in ({"items": [row]}, {"fit_required": True, "items": [{**row, "fit": {"tech": ["other"], "name": "fit の中の名前"}}]}):
+            put(tmp_path, rel, doc)
+            shown.append(render.body_html(rel, render.sources(tmp_path)[rel]))
+        assert shown[-1] == shown[-2] and "捨てた案の文" in shown[-1], rel
+
+
+def test_TF_UT_146_空の原本の_fit_は_番号と版で書くと分かる():
+    for rel in (STACK, DRAFT):
+        row = yaml.safe_load((ROOT / "templates/blank/原本" / rel).read_text(encoding="utf-8"))["items"][0]["fit"]
+        text = str(row)
+        assert "java@21" in text and "日時" not in text and "none を" not in text, (rel, row)

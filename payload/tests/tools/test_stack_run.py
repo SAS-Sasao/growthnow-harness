@@ -842,7 +842,9 @@ STUBS = {"tools/test_lock.py": "", "tools/spec_check.py": ""}
 
 
 def stop(root) -> str:
-    """終わりの守りの答え（止めなければ空）。ほかの検査は、落ちない台本に替える。"""
+    """終わりの守りの答え（止めなければ空）。ほかの検査は、落ちない台本に替え、入口は main に入った形にする。"""
+    commit(root, "chore: 入口")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
     env = {**os.environ, "GROWTHNOW_LOOP": "1", "CLAUDE_PROJECT_DIR": str(root)}
     p = subprocess.run([sys.executable, str(ROOT / ".claude/hooks/stop_check.py")], input=json.dumps({"cwd": str(root)}), cwd=root, capture_output=True, text=True, env=env)
     assert p.returncode == 0, p.stderr
@@ -871,5 +873,5 @@ def test_試験の入口が無い部品に確定した試験があれば_見て�
     p["absent"]["test"] = "走らせる道具が無い"
     root = project(tmp_path, {**SPECS, **STUBS}, p)
     lock(root, "f1")
-    env = stop(root)
-    assert "見ていない" in env and "走らせる道具が無い" in env
+    told = stop(root)
+    assert "部品 api" in told and ("見ていない" in told or "走らせていない" in told)

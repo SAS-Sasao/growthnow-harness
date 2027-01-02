@@ -288,7 +288,7 @@ class Box:
         for f in features:
             self.put(self.example(kind, f, **more))
         if lock:
-            self.lock(features[0].name)
+            self.lock(features[0].name, [p for f in features for p in self.example(kind, f, **more)])
         self.commit(f"test: 赤 {self.named(*features)}", record)
 
     def impl(self, *features: Feature, **more) -> None:
@@ -301,9 +301,11 @@ class Box:
         self.tests(f, **more)
         self.impl(f)
 
-    def lock(self, name: str) -> None:
+    def lock(self, name: str, files=()) -> None:
+        """確定する。シナリオのある案件の確定は、その機能の試験だけを載せる。置き場所から機能を読めない技術もあるので、files（この機能のために置いた物）を名指しする。"""
+        known = any((self.root / FEATURES).rglob("*.feature"))
         try:
-            test_lock.lock(self.root, name)
+            test_lock.lock(self.root, name, sorted(set(files) & set(test_lock.unlisted(self.root))) if known else None)
         except SystemExit as e:
             raise RuntimeError(f"確定できない: {e}") from None
 
@@ -837,6 +839,17 @@ def _(b: Box):
     yield Step("静的・確定・順", b.always(), need={"確定", "DL3"}, also={"一覧に無い"})
 
 
+@case("K47")
+def _(b: Box):
+    f = b.a()
+    b.whole(f)
+    (b.root / test_lock.LOCKS / f"{f.name}.json").unlink()
+    b.put(b.example("test", f, **b.shifted(f)))
+    b.lock(f.name)
+    b.commit(f"test: 赤 {b.named(f)}", RECORD)
+    yield Step("静的・確定・順", b.always(), need={"DL9"}, proof=lambda got: any(b.path("test", f) in s.message for s in got))      # 一覧と実物は合っているので、止めるのは順の確かめだけ
+
+
 @case("K51")
 def _(b: Box):
     b.impl(b.a())
@@ -1016,6 +1029,7 @@ def _(b: Box):
     f, steps = b.stage({}, {"name": odd, "route": b.a().name, **b.shifted(b.a())})
     b.put(steps)
     yield Step("シナリオの赤の確かめ", b.reds(steps, 2))
+    b.lock(odd, [p for p in steps if p not in b.example("scenario", f)])        # 別の機能の手順なので、その名前で確定する
     b.commit(f"test: 赤 シナリオ {f.name}", RECORD)
     b.tests(f)
     b.impl(f)
@@ -1202,8 +1216,8 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("部品の名前か --all のどちらかを書く")
         g = guards.load(root)
         mine = {c.id: c for c in g.d.components if "bundle" not in c.data} if g else {}
-        if mine and not hasattr(test_lock, "own"):
-            raise RuntimeError(f"tools/{pathlib.Path(test_lock.__file__).name} が前の版で、定義の試験を確定できない。/sync-projects の差分を取り込む")
+        if mine and not (hasattr(test_lock, "own") and hasattr(test_lock, "owned")):
+            raise RuntimeError(f"tools/{pathlib.Path(test_lock.__file__).name} が前の版で、定義の試験か、機能ごとの試験を確定できない。/sync-projects の差分を取り込む")
         only = [x.strip() for x in a.only.split(",")] if a.only is not None else []
         if a.only is not None and (odd := [x for x in only if x not in CASES]):
             raise RuntimeError(f"走らせられる件でない: {'・'.join(x or '（空）' for x in odd)}")

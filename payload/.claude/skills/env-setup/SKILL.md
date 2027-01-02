@@ -19,6 +19,7 @@ model: opus
 ## 0. 前提
 
 - 確定した技術スタック `docs/02-design/00-architecture/tech-stack.yaml` が無ければ止める（設計の凍結を待つ）。PoC のときは要件の案（`docs/01-requirements/03-system/tech-stack.yaml`）でよい
+- 作り方の定義 `docs/02-design/00-architecture/build-definition.yaml` があれば、部品ごとの道具と DB は定義のとおりに用意する（下の 1.1）。無ければ 1 の表だけを作る
 - 実行のモードは `/pj` から受け取るか `.claude/skills/lead/references/qa.md` の Q&A。実行の記録 `docs/00-project/runs/YYYYMMDD-HHMM-env.yaml`
 
 ## 1. 作るもの（env-engineer）
@@ -33,11 +34,24 @@ model: opus
 
 既定は `.claude/rules/tech-stack.md`（Ubuntu + Docker・PostgreSQL）。
 
+### 1.1 作り方の定義のある案件
+
+`env-engineer` に [references/components.md](references/components.md) を渡し、そのとおりに作らせる。対象は、同梱（`bundle`）でない部品だけ。
+
+| ファイル | 中身 |
+|---|---|
+| `script/gn/<部品>/setup` | 道具を `env.tools` の版で入れ、入った版を書く |
+| `script/gn/<部品>/db_reset` | DB を、表と決まった初期の値だけがある状態に戻す |
+| `env.services` のファイル（`docker/services.compose.yaml` など） | 試験の間だけ起こす DB。開発用の `compose.yaml` とは分ける |
+
+定義そのもの・残りの入口（`build`・`test`・`lint`・`start`）の約束は、定義の `entry` と `absent` に書いてある物だけを満たす。定義が足りない・技術スタックと合わないときは、直さずに設計の担当（`system-architect`）へ返す。`script/gn/` は人の承認が要る場所なので、実装とは別の PR にする。
+
 ## 2. 確かめる
 
 1. `docker compose config`（書き方の誤り）
 2. `docker compose up -d` → アプリのヘルスチェック・DB への接続 → `docker compose down`
-3. 動かせない環境（Docker が無いなど）なら、確かめていないこととして返す
+3. 作り方の定義のある案件は、`uv run python tools/stacks/environment.py prepare` → `reset` → `down` が全部 0 で終わる。`prepare` は、道具の版の照らし・DB の起動・`db_reset` を 2 度まで行う
+4. 動かせない環境（Docker が無いなど）なら、確かめていないこととして返す
 
 ## 3. 終わり方
 

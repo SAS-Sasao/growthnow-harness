@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""実行の後に結果で見る守り — 命令の書き方は読まず、守る物の指紋で見る。本体は tools/after_guard.py。
+
+動く時: Bash の後（失敗した命令の後も）・次の Bash と Edit と担当を起こす前・終わる時・設定の読み直し。
+ここは速い道だけを持つ: 前に見た時から、守る物の stat（ctime を含む）が 1 つも変わっていなければ、中身を読まずに通す。
+落ちたとき・何も出さずに終わったときは、起動口の run.sh と settings.json の文が止める。通すときも必ず {} を出す。"""
+import json
+import os
+import stat
+import sys
+import time
+
+KEPT = "growthnow-after"                     # 控えの置き場（.git の下。担当が書く場所の外）
+SEAL = 680
+
+
+def place(root: str) -> str:
+    """控えの置き場。settings.json の文（git rev-parse --absolute-git-dir）と同じ所。Git の無い場所では .claude/state の下。"""
+    at = root
+    while True:
+        git = os.path.join(at, ".git")
+        if os.path.isdir(git):
+            return os.path.join(git, KEPT)
+        if os.path.isfile(git):
+            with open(git, encoding="utf-8") as f:
+                return os.path.join(os.path.normpath(os.path.join(at, f.read().partition("gitdir:")[2].strip())), KEPT)
+        if os.path.dirname(at) == at:
+            return os.path.join(root, ".claude/state", KEPT)
+        at = os.path.dirname(at)
+
+
+def look(path: str) -> tuple:
+    """リンクそのものの stat。リンクなら、先の stat も足す。"""
+    try:
+        s = os.lstat(path)
+    except OSError:
+        return (-1,)
+    out = (s.st_mtime_ns, s.st_ctime_ns, s.st_size, s.st_ino, s.st_mode, s.st_nlink)
+    if stat.S_ISLNK(s.st_mode):
+        try:
+            s = os.stat(path)
+            return out + (s.st_mtime_ns, s.st_ctime_ns, s.st_size, s.st_ino, s.st_mode)
+        except OSError:
+            pass
+    return out
+
+
+def total(paths: list[str]) -> str:
+    """今の場所（案件の直下）からの相対で、全部の stat を 1 つの数にする。"""
+    return str(hash((SEAL, *map(look, paths))))
+
+
+def same(kept: str) -> bool:
+    try:
+        with open(os.path.join(kept, "quick"), encoding="utf-8", errors="surrogateescape", newline="") as f:
+            want, *paths = f.read().split("\0")
+    except OSError:
+        return False
+    return bool(paths) and total(paths) == want
+
+
+def note(kept: str, inp: dict, start: bool) -> None:
+    """動いている命令と書き込みの印（run/）。前に置き、後で消す。"""
+    path = os.path.join(kept, "run", "".join(c for c in str(inp.get("tool_use_id") or "none") if c.isalnum() or c in "_-")[:80])
+    if not start:
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"agent": inp.get("agent_id") or "", "at": time.time(), "tool": inp.get("tool_name"),
+                   "path": (inp.get("tool_input") or {}).get("file_path") or (inp.get("tool_input") or {}).get("notebook_path") or ""}, f)
+
+
+def main() -> int:
+    inp = json.load(sys.stdin)
+    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or inp.get("cwd") or os.getcwd())
+    os.chdir(root)
+    kept, event = place(root), inp.get("hook_event_name")
+    acts = inp.get("tool_name") not in ("Agent", "Task")
+    if same(kept):
+        out = {}
+    else:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools"))
+        import after_guard
+        out = after_guard.handle(inp, root, kept)
+    stopped = (out.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
+    if event == "PreToolUse" and acts and not stopped:
+        note(kept, inp, True)
+    elif event in ("PostToolUse", "PostToolUseFailure"):
+        note(kept, inp, False)
+    print(json.dumps(out))
+    if event == "TaskCompleted" and out.get("reason"):            # この時だけは、終了コード 2 と標準エラーで止める（公式の決まり）
+        print(out["reason"], file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+    sys.exit(main())

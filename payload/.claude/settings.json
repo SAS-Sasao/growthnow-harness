@@ -95,6 +95,15 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh guard_mcp.py"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -115,6 +124,26 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh mask_mcp.py"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -124,6 +153,14 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh stop_check.py",
             "timeout": 900
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
           }
         ]
       }
@@ -137,6 +174,14 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh reviewer_stop.py"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+          }
+        ]
       }
     ],
     "TaskCompleted": [
@@ -148,6 +193,14 @@
             "timeout": 120
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -156,6 +209,17 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh session_end.py"
+          }
+        ]
+      }
+    ],
+    "ConfigChange": [
+      {
+        "matcher": "project_settings|local_settings",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
           }
         ]
       }

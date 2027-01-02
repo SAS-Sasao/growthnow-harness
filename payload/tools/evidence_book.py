@@ -185,6 +185,39 @@ def fn_names(root: pathlib.Path) -> dict[str, str]:
 
 
 NO_RECORD = "記録が無い"
+REASONS = "docs/00-project/test-results.yaml"   # 未実施の理由（not_run: [{id: IT-18 P3, reason: …}]）。人が書く
+REASON_KEYS = ("id", "reason")
+
+
+def not_run(root: pathlib.Path, known: set[str]) -> tuple[dict[str, str], list[str]]:
+    """未実施の理由 {「IT-18 P3」: 理由} と、欄の誤り。判定には使わない（備考に出すだけ）。欄が無ければ、どちらも空。"""
+    try:
+        y = _yaml(root / REASONS)
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        return {}, [f"読めないので、未実施の理由を出せない（{type(e).__name__}）"]
+    rows = y.get("not_run") if isinstance(y, dict) else None
+    out: dict[str, str] = {}
+    bad = [] if rows is None or isinstance(rows, list) else ["not_run が一覧でない"]
+    for n, r in enumerate(rows if isinstance(rows, list) else [], 1):
+        odd = sorted(map(str, set(r) - set(REASON_KEYS))) if isinstance(r, dict) else []
+        if odd or not isinstance(r, dict):
+            bad.append(f"not_run の {n} 行目は {{id, reason}} で書く" + (f"（知らないキー {'・'.join(odd)}）" if odd else ""))
+            continue
+        k, why = str(r.get("id") or ""), str(r.get("reason") or "").strip()
+        if k not in known:
+            bad.append(f"not_run の {n} 行目の {k or '（id が無い）'} は結合テスト仕様に無いパターン")
+        elif not why:
+            bad.append(f"not_run の {k} は理由が空")
+        elif k in out:
+            bad.append(f"not_run に {k} の行が 2 つある")
+        else:
+            out[k] = why
+    return out, bad
+
+
+def _undone(r: dict) -> bool:
+    """未実施か、記録が足りない保留か（理由を書ける物）。"""
+    return r["verdict"] == "未実施" or r["verdict"] == "保留" and ("記録が無い" in r["note"])
 
 
 def load_runs(evdir: pathlib.Path) -> list[dict]:
@@ -281,6 +314,10 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict], found: list[
                   "steps": _by_no(recs, "step"), "expects": _by_no(recs, "expect"),
                   "runs": len(per[k]), "previous": judged[at - 1][0] if at > 0 else "", "tz": tz,
                   "defects": sorted({str(r["defect"]) for r in recs if r.get("defect")})}   # 記録の任意のキー defect（不具合の管理の番号）
+    for k, why in not_run(root, {" ".join(k) for k in idx})[0].items():
+        r = out[tuple(k.split(" ", 1))]
+        if _undone(r):
+            r["note"] = "。".join(x for x in (r["note"], f"理由: {why}") if x)
     return out
 
 
@@ -426,6 +463,17 @@ def when(v, tz: dt.tzinfo = JST) -> str:
         return f"{t.astimezone(tz):%Y-%m-%d %H:%M:%S}"
     m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)", str(v or ""))
     return f"{m.group(1)} {m.group(2)}" if m else str(v or "")
+
+
+ISO_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$")
+
+
+def db_time(v, tz: dt.tzinfo = JST):
+    """DB の値が ISO 8601 の日時なら「日付 時刻」（秒の下は元の桁のまま）。時差が付いていれば案件の時間帯に直す。ほかの値はそのまま。"""
+    m = ISO_RE.match(v) if isinstance(v, str) else None
+    if m and m.group(4) and (t := EC.started_at({"started": v})):
+        return f"{t.astimezone(tz):%Y-%m-%d %H:%M:%S}{m.group(3) or ''}"
+    return f"{m.group(1)} {m.group(2)}{m.group(3) or ''}" if m and not m.group(4) else v
 
 
 def first_at(r: dict) -> str:
@@ -1069,6 +1117,10 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
                 out.append(("error" if used == n else "warn", w,
                             f"{k[0]} {k[1]} の手順 {lack_text(gap)} に求める記録が無い（手順を通した証跡の無い判定にしない）"
                             + ("" if used == n else "。後の回で取り直してあるので判定には使わない") + _screen_hint(gap)))
+    why, bad = not_run(root, {" ".join(k) for k in idx})
+    out += [("error", REASONS, m) for m in bad]
+    out += [("warn", REASONS, f"not_run の {k} は、もう未実施でない（{res[tuple(k.split(' ', 1))]['verdict']}）。行を消す") for k in why
+            if not _undone(res[tuple(k.split(" ", 1))])]
     for p in stale_books(root, root / OUT):
         out.append(("error" if strict else "warn", _where(root, p.parent), f"前の名前の成績書 {p.name} が残っている（今の原本に無い名前。古い判定の冊が混ざるので片付ける）"))
     for it in spec:   # 直した後の取り直しで版が分かれるのは普通なので、止めずに知らせる
@@ -1102,9 +1154,11 @@ def _short_toc(bk: "Book", n_sheet: int, n_none: int, form: bool = False) -> Non
     first = next((sheet for label, sheet, _ in bk.toc if label.startswith("2-1.")), None)
     rows = [t for t in bk.toc if not t[0].startswith("2-")]
     if first:
+        words = [w for k, w in (("img", "画面"), ("log", "ログ"), ("db", "DB の前後")) if form or k in bk.shown]   # 無い物を「示す」と言わない
+        shows = f"と、{'・'.join(words)}を示す" if words else "を示す"
         span = f"2-1〜2-{n_sheet}" if n_sheet > 1 else "2-1"
         rest = f"。記録の無い {n_none} 件は結果の一覧だけに載せる" if n_none else ""
-        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果と、画面・ログ・DB の前後を示す{rest}。"))
+        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果{shows}{rest}。"))
     bk.toc = rows
 
 
@@ -1169,6 +1223,17 @@ class Book(DB.Book):
         def cut(v, w):
             return DB.Link(_clip(v.text, w, "元の文書"), v.target) if isinstance(v, DB.Link) else _clip(v, w, "元の文書と記録のファイル") if isinstance(v, (str, list)) else v
         super().table(name, _val(lead), cols, [[cut(v, c[1]) for v, c in zip(r, cols)] for r in rows], *args, **kw)
+        self.lists.append(self.toc[-1][1])
+
+    def __init__(self, *args, **kw) -> None:
+        super().__init__(*args, **kw)
+        self.lists: list[str] = []      # 表のシート（一覧）の名前
+        self.shown: set[str] = set()    # パターンのシートに実際に載せた証跡の種類（img・log・db）
+
+    def _before_save(self) -> None:
+        for name in self.lists:
+            ws = self.wb[name]
+            DL.keep_table_tail(ws, 4, ws.max_row, DL.page_room_pt(ws))
 
     def _cover(self, extra: list[str]) -> None:   # 保存の前に必ず通る（finish が表紙を最後に書く）
         self.cover = [(k, _val(v)) for k, v in self.cover]
@@ -1661,6 +1726,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
             for t in _read_db(evidence_file(d, rec, "db"), ent):
                 e = ent.get(str(t.get("table")), {})
                 t = {**t, "name": t.get("name") or e.get("name", ""), "labels": t.get("labels") or e.get("labels") or {}}
+                t |= {side: [{k: db_time(v, tz) for k, v in x.items()} for x in t[side]] for side in ("before", "after")}
                 cond = f"、条件 {t['where']}" if t.get("where") else ""
                 if t.get("newest"):
                     cond += f"、新しい {t['newest']} 行だけ（全体 {t.get('total_after')} 行）"
@@ -1688,6 +1754,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     row = _paged_grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
     width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 表の幅いっぱい。右端は越えない（越えると隣の空の列まで刷る範囲に入り、シート全体が縮む）
     groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
+    bk.shown.update(b[0] for b in shots)
     for b in shots:
         start = row
         if b[0] == "log":

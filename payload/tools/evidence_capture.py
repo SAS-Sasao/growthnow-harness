@@ -267,7 +267,8 @@ def unit_shas(root: pathlib.Path) -> dict[str, str]:
     for p in sorted((root / "specs/unit").rglob("*.yaml")) if (root / "specs/unit").is_dir() else []:
         for ut in (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("items") or []:
             if isinstance(ut, dict) and ut.get("id"):
-                out[str(ut["id"])] = "" if str(ut["id"]) in out else _digest(ut)
+                # 題（name）は確かめる中身ではないので控えに入れない（題の直しで、実施済みを「仕様が変わった」にしない）
+                out[str(ut["id"])] = "" if str(ut["id"]) in out else _digest({k: v for k, v in ut.items() if k != "name"})
     return out
 
 
@@ -438,7 +439,7 @@ SHAPES[0] = (re.compile(SHAPES[0][0].pattern, re.S), MASK)
 # 名前と値の組（JSON・k=v・URL の問合せ・見出し・YAML）。名前が伏せる物なら値を伏せ、違えば値の中をもう一度見る（入れ子の JSON）
 _KEY = r"((?:(?:api|access|private|secret|pass|credit|session|(?:ログイン|サインイン|ユーザー?|利用者|社員|従業員|職員|スタッフ|担当者)の?)[ 　])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
 PAIR_RE = re.compile(_KEY + r"([ \t]*(?:=>|:=|[:=：＝])[ \t]*)", re.I)
-VALUE_RE = re.compile(r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\"|$)|\"(?:\\.|[^\"\\\n])*(?:\"|$)|'(?:''|\\.|[^'\\\n])*(?:'|$)|\[[^\]\n]*\]?|\{[^{}\n]*\}?|(?:[^\s,;&\"'}\])、。・]|・(?![\w.\-]{1,60}[=:]))+)", re.I | re.M)
+VALUE_RE = re.compile(r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\"|$)|\"(?:\\.|[^\"\\\n])*(?:\"|$)|'(?:''|\\.|[^'\\\n])*(?:'|$)|\[[^\]\n]*\]?|\{[^{}\n]*\}?|(?:[^\s,;&\"'}\])、。・（]|（(?!(?:新しい行|変わった行|消えた行)）(?:\n|$))|・(?!\s|[\w.\-]{1,60}[=:]|(?:[\w.\-]{1,30} )?[\w.\-]{1,30}=))+)", re.I | re.M)
 SQL_RE = re.compile(r"([\w.]{1,60})([ \t]+(?:not[ \t]+)?(?:i?like|in|~~?\*?|<>|!=)[ \t]*)(\((?:'(?:[^'\n]|'')*'|[^)'\n])*\)|'(?:[^'\n]|'')*')", re.I)
 MORE_RE = re.compile(r"(?:[ 　](?![\w.\-]{1,60}[ \t]*[=:])[^\s,;&\"'}\])、。]+){1,3}")   # 氏名・住所の、空白の後の続き
 DONE_RE = re.compile(r"^[\\\"']*＊伏せ＊(（[^）]{0,12}）?)?[\\\"']*$")
@@ -717,6 +718,17 @@ def request_id(it: str, pattern: str, no: int, kind: str = "S") -> str:
     return f"{it}_P{p:02d}_{kind}{no:02d}" if kind == "S" else f"{it}_P{p:02d}_{kind}{no}"
 
 
+# PostgreSQL の予約語（列の名前にそのまま書けない物と、書くと別の意味になる物）。ほかの名前は囲まずに出す
+RESERVED = frozenset("all analyse analyze and any array as asc asymmetric both case cast check collate column constraint create current_catalog current_date "
+                     "current_role current_time current_timestamp current_user default deferrable desc distinct do else end except false fetch for foreign from grant "
+                     "group having in initially intersect into lateral leading limit localtime localtimestamp not null offset on only or order placing primary "
+                     "references returning select session_user some symmetric system_user table then to trailing true union unique user using variadic when where window with".split())
+
+
+def sql_name(name: str) -> str:
+    return f'"{name.lower()}"' if name.lower() in RESERVED else name
+
+
 class Recorder:
     """1 回の実施（out/evidence/<回>/）の記録係。run.json を書き、手順ごとに results.jsonl に 1 行足す。"""
 
@@ -750,16 +762,16 @@ class Recorder:
         if where and BAD_WHERE_RE.search(where):
             raise ValueError(f"条件に SELECT 以外の字がある: {where!r}")
         key = self.ent.get(table, {}).get("key") or []
-        order = ", ".join(f"{k} desc" for k in key) if key else "1"
+        order = ", ".join(f"{sql_name(k)} desc" for k in key) if key else "1"
+        name = ".".join(f'"{x}"' for x in table.lower().split("."))   # 予約語（user・order など）の表でも取れる。囲まない時と同じ名前になるよう小文字にする
         cond = f" where ({where})" if where else ""
         limit = int(newest) if newest else ROW_LIMIT
-        sql = (f"select json_build_object('rows', coalesce(json_agg(t), '[]'), 'total', (select count(*) from {table}{cond})) "
-               f"from (select * from {table}{cond} order by {order} limit {limit}) t")
+        sql = (f"select json_build_object('rows', coalesce(json_agg(t), '[]'), 'total', (select count(*) from {name}{cond})) "
+               f"from (select * from {name}{cond} order by {order} limit {limit}) t")
         out = self.run(self.compose + ["exec", "-T", self.db, "sh", "-c",
                                        'psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
                                        '-c "set default_transaction_read_only = on" -c "$0"', sql])
-        text = out.strip().splitlines()[-1] if out.strip() else "[]"
-        got = json.loads(text)
+        got = json.loads(out.strip() or "[]")   # json_agg は行の間に改行を入れるので、全部をつないだまま読む
         if isinstance(got, dict):
             rows = got.get("rows") if isinstance(got.get("rows"), list) else []
             return rows, int(got.get("total") or len(rows))

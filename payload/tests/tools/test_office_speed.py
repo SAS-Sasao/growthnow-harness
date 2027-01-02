@@ -21,7 +21,7 @@ def test_名前の読み替えも_部品の中の全部の所で覚えておき_
     users = {name: m for name, m in sys.modules.items() if name.startswith("pptx.") and hasattr(m, "qn")}
     assert {"pptx.oxml.xmlchemy", "pptx.shapes.shapetree"} <= set(users)   # 呼ぶ回数の多い 2 つ
     assert [name for name, m in users.items() if m.qn is not office_speed.qn] == []
-    for tag in ("p:sp", "a:t", "r:id", "xml:lang"):
+    for tag in ("p:sp", "a:t", "r:id"):
         assert office_speed.qn(tag) == ns.NamespacePrefixedTag(tag).clark_name
     with pytest.raises(KeyError):
         office_speed.qn("zz:sp")

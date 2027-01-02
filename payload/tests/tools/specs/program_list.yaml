@@ -51,6 +51,11 @@ counts:
   - {name: "html script の // と style の /* */ は、それぞれの言語の注", path: a.html, code: 6, text: "<script>\n// 注\nlet a = \"<!--\";\n</script>\n<style>\n/* 注 */\na {}\n</style>\n"}
   - {name: "Shift_JIS の字は読めない", path: a.py, code: null, hex: "78203d20312023928d0a"}
   - {name: "中身がバイナリ", path: a.ts, code: null, hex: "0001ff00"}
+  - {name: "ts 閉じないテンプレートは、数え違えずに読めないとする", path: a.ts, code: null, text: "const a = `x;\n// 注\n"}
+  - {name: "css 閉じない注", path: a.css, code: null, text: "/* 注\na {}\n"}
+  - {name: "tsx 閉じない要素", path: a.tsx, code: null, text: "const a = <p>x;\n"}
+  - {name: "sql 閉じない引用符", path: a.sql, code: null, text: "SELECT 'a;\n"}
+  - {name: "sh 閉じない読み込み", path: a.sh, code: null, text: "cat <<EOF\nx\n"}
 reads:
   - name: 読み込みの文は、実在するファイルに当たる分だけを、書いた名前の数だけ返す
     of: src/app/main.py
@@ -129,6 +134,11 @@ reads:
     scenarios: [受注を登録する, 受注を取り消す, 受注を探す]
     want: {tests: [{name: test_UT_001_x}, {name: test_in_class}, {scenario: 受注を登録する}, {scenario: 受注を探す}]}
     files: {tests/steps/test_a.py: "def test_UT_001_x(): ...\nclass TestA:\n    def test_in_class(self): ...\n@scenario(\"a.feature\", \"受注を登録する\")\ndef test_b(): ...\nfor n in [\"受注を探す\", \"無い題\"]:\n    bind(n)\ndef helper(): ...\n"}
+  - name: 自前の印で結び付けた関数は、シナリオ 1 本とだけ数える
+    of: tests/e2e/test_a.py
+    scenarios: [受注を登録する]
+    want: {tests: [{scenario: 受注を登録する}]}
+    files: {tests/e2e/test_a.py: "@bind(\"受注を登録する\")\ndef test_b(): ...\n"}
   - name: feature をまとめて結び付けた物は、その中の題の全部を返す
     of: tests/steps/test_a.py
     features: {specs/features/main/a.feature: [受注を登録する, 受注を取り消す]}

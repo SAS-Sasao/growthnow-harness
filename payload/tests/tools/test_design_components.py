@@ -131,6 +131,8 @@ def test_HTTP_の無い案件の_API_一覧の1文(tmp_path, case):
     assert want in re.sub(r"\s", "", re.sub(r"<[^>]+>", "", first))
     ws = load_workbook(books[0])["1.API 一覧"]
     assert [c.value for c in ws[4]] == ["No.", "API", "操作", "受け持つ機能", "業務のエラー", "ID"]
+    assert ws["A5"].value == "該当なし" and "A5:F5" in [str(x) for x in ws.merged_cells.ranges]   # 細い No. の列で折り返さない
+    assert re.search(r'<td[^>]*colspan="6"[^>]*>該当なし</td>', first)
 
 
 # ---------------------------------------------------------------- 検査

@@ -2,7 +2,7 @@
 #   column  … モジュール設計書（DOC-D02）1 章の「構成要素」の列。containers は方式設計書の構成要素、modules は各モジュールの container の欄。
 #             expect はモジュールの順のセル。null は列そのものが無い
 #   agreement … IF 詳細設計書（DOC-D25）の概要。fields は interfaces.yaml の 1 行に足す欄。expect は足される行（項目と内容の順）。空は何も足されない
-#   no_http … API 一覧（DOC-D16）1 章の表の下の 1 文。http_api は architecture.yaml の欄、ops は OpenAPI の操作の有無、interfaces は外部 IF の有無。note は 1 文が出るか
+#   no_http … API 一覧（DOC-D16）1 章の表の下の 1 文。http_api は architecture.yaml の欄、ops は OpenAPI の操作の有無、interfaces は外部 IF の有無。note は 1 文が出るか。出る案件の表は、全部の列をまたぐ 1 行に「該当なし」（見本の空の行）
 #   check   … spec_check の指摘。level は作業中の重さ（error・warn・info）。code が無ければ指摘しない。
 #             プログラムを置く構成要素は、方式の図（diagram）の要素のうち kind が screen・app・api・batch・queue の物（名前からは推し量らない）
 target: tools/design_books.py

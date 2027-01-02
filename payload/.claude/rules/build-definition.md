@@ -17,7 +17,7 @@ paths:
 |---|---|
 | 裏側が Python でないか、置き場所が `src/` でない | その部品の全部の欄 |
 | 画面が React と TypeScript でないか、置き場所が `src/web/` でない | その部品の全部の欄 |
-| DB が PostgreSQL でない | 使う部品の `env.services` と入口 `db_reset`。表の作成の文は、部品の根の下に置いて分類 `other` に当て、`own_ddl` でも指す（根に書いていない `db/` に置くと、どの担当も書けない） |
+| DB が PostgreSQL でない | 使う部品の `env.services` と入口 `db_reset`。表の作成の文は、部品の根の下に置いて分類 `other` に当て、`own_ddl` でも指す（根に書いていない `db/` に置くと、どの担当も書けない）。表と列の名前の標準 `templates/standards/data.yaml` の `reserved_words`・`max_bytes` は PostgreSQL の値なので、テーブルの名前を決める前に、その DB の値に人が直す |
 | 画面だけ、または裏側だけが同梱の組み合わせと同じ | 同じ側は `bundle: react-web` か `bundle: python-api` の 1 行 |
 
 迷ったら書く。定義の無いまま別の技術のファイルを置くと、守りも試験もそのファイルを見ない。
@@ -35,11 +35,11 @@ paths:
 | `uv run pytest` の単体テスト・`npm test` | `script/gn/<部品>/test <空のフォルダの絶対パス> [UT-001 …]` |
 | `npm run build`・型の確かめ | `script/gn/<部品>/build` |
 | 整形と点検の道具（ruff など） | `script/gn/<部品>/lint` |
-| `docker compose up -d` でアプリを起こす | `script/gn/<部品>/start` |
+| `docker compose up -d` でアプリを起こす | シナリオの試験は、頼んだ部品を道具が起こす（`outside`）。画面の試験の前は `bash tools/stacks/e2e-up.sh` |
 | `uv add`・`npm install` | 定義の `dependency_commands`。打てるのは `env-engineer` だけ |
 | 名前 `test_UT_001_…` | その言語の書き方で、名前の中に `UT-001`・`UT_001`・`UT001` のどれか |
 | `PGHOST` などの接続の値 | `env.services` のファイルの `x-env` に書いた名前 |
-| `src/web/shared/`・`internal/`・`portal/` | 定義の `screens` の 3 つの場所 |
+| `src/web/shared/`・`internal/`・`portal/` | 定義の `screens` の 3 つの場所。既存の画面をそのまま使う部品は `screens` を `absent` にし、共有の部品を新しく作らず、今ある画面の作りに合わせる |
 
 - **変わらない物**: シナリオの手順（`tests/steps/`）・画面を通す試験（`tests/e2e/`）・外部結合（`tests/external/`）は、どの技術でも同じ場所に Python で書く。`uv run python tools/…` は検査の道具で、アプリの技術によらない
 - **確定の後に変えられない物**: その機能の `test`、全部の部品の `control`、`tests/steps/`・`tests/e2e/`・`tests/external/`・`tests/golden/`
@@ -51,18 +51,32 @@ paths:
 1. `system-architect` が定義を書き、`uv run python tools/stacks/stack.py compile` で隣の `build-definition.json` を作る。両方を残す
 2. `uv run python tools/stacks/stack.py check` を打つ。この時点で残ってよい誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけである
 3. 人が設計の承認で定義を見て、main に入れる
-4. `env-engineer` が入口と DB のファイルを書き、`check` の誤りを 0 件にする。実装とは別の PR で承認を得る
-5. main に入ってから、実装のループを始める。定義・入口の変更を、実装と同じ PR に入れない
+4. `env-engineer` が、入口・DB のファイル・表の作成の文を書き、`check` の誤りを 0 件にする。環境の PR にまとめ、実装（骨組みも）を入れない
+5. 適合の例と**適合の試し**で、守りがこの技術で本当に止めるかを見る（**道具が入るまで、この順は飛ばす**。PR に「適合の試しはしていない」と書く）
+6. 人が環境の PR を承認し、main に入れる
+7. 実装のループを始める。`implementer` が骨組みを置き、外の輪の赤・単体の赤・確定まで、同じ PR で進める。定義・入口の変更は、この PR に入れない
+
+### 骨組み
+
+骨組みは、組み立てが通り、起動し、業務の操作には未実装の印（`red.marker`）を返すだけの実装である。アプリが起きないと、シナリオの失敗が「まだ作っていない」なのか「環境の誤り」なのかを見分けられない。
+
+- シナリオが外から叩く部品は、どの技術でも定義に `red.skeleton: true` と書く
+- 書くのは `implementer`。起動して `alive` に答える所は、部品ごとに初めの 1 回だけ作る。次の機能からは、その機能の操作と関数の署名に印を付けて足すだけにする
+- 業務の処理と値を書かない。中身は、試験の確定の後に `implementer` が 1 件ずつ入れる
+- どの道筋にも印を返す形にしない。道筋の打ち間違いが、未実装に見える
 
 ## 人の承認
 
 | 承認する物 | 承認する人 | いつ | 見る所 | 承認の前に止まる物 |
 |---|---|---|---|---|
-| 作り方の定義（`build-definition.yaml` と `.json`） | 設計の担当 | 設計の承認。変えるときは定義だけの PR | 実装と試験の分けが逆でないか。`absent` と `own_ddl` の理由を受け入れてよいか | 実装のループ |
-| 道具と版（定義の `env.tools`・`dependency_commands`） | 設計の担当 | 定義と同じ | 技術スタックの版と合うか | 環境の用意 |
-| 入口（`script/gn/`） | 設計の担当 | 環境の PR。実装より前 | 失敗を飲み込まないか。取り寄せる元と指紋。つなぐ先を直に書いていないか | 人がいない間の試験 |
-| 試験の DB（定義の `env.services` のファイル） | 設計の担当 | 入口と同じ PR | イメージの版と、本番の版との差 | DB を使う試験 |
-| DB の初期化（入口の `db_reset`） | 設計の担当 | 入口と同じ PR | 消すのが試験の DB だけか。初期の値に本番のデータが無いか | DB を使う試験 |
+| 作り方の定義（`build-definition.yaml` と `.json`） | 設計を承認する人 | 設計の承認。変えるときは定義だけの PR | 実装と試験の分けが逆でないか。`absent` と `own_ddl` の理由を受け入れてよいか | 実装のループ |
+| 道具と版（定義の `env.tools`・`dependency_commands`） | 設計を承認する人 | 定義と同じ | 技術スタックの版と合うか | 環境の用意 |
+| 入口（`script/gn/`） | 設計を承認する人 | 環境の PR。実装より前 | 失敗を飲み込まないか。取り寄せる元と指紋。つなぐ先を直に書いていないか | 人がいない間の試験 |
+| 試験の DB（定義の `env.services` のファイル） | 設計を承認する人 | 入口と同じ PR | イメージの版と、本番の版との差 | DB を使う試験 |
+| 表の作成の文（定義の `own_ddl` が指す所） | 設計を承認する人 | 入口と同じ PR | 設計のエンティティと、列・型・制約が合うか（機械は照らさない） | DB を使う試験 |
+| DB の初期化（入口の `db_reset`） | 設計を承認する人 | 入口と同じ PR | 消すのが試験の DB だけか。初期の値に本番のデータが無いか | DB を使う試験 |
+
+設計を承認する人は、案件の `.github/CODEOWNERS` で `/docs/02-design/` に書いた人である。表の作成の文が `/db/`・`/docker/` の外にあるときは、その場所の行も人が `CODEOWNERS` に足す。案件リードの自動のマージは、定義の `own_ddl` と `env.services` が指す所を読み、必ず人を待つ。
 
 担当・統括・ほかの会話の言葉は、この承認にならない。承認した物は main に入った中身で決まる。
 

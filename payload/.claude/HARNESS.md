@@ -39,7 +39,7 @@
 |---|---|---|
 | PJ 管理 | `/pm-team`（人の手元。PM。初回は要件定義より前） | `docs/00-project/`・`docs/01-requirements/02-business/stakeholders.yaml`・`docs/01-requirements/04-plan/` |
 | 要件定義 | `/req-team`（人の手元。PM） | `docs/01-requirements/`・`docs/00-project/` |
-| 設計 | `/design-team`（人の手元。設計の担当） | `docs/02-design/`・`specs/`・`docs/00-project/` |
+| 設計 | `/design-team`（人の手元。設計チームのリード） | `docs/02-design/`・`specs/`・`docs/00-project/` |
 | 実装 | `/env-setup`（環境）→ `/build-loop 受注 在庫`（業務機能で範囲を決め、作る機能の一覧に人が答えてから始める。Issue のラベル `loop:run` で Actions が一覧を出し、`loop:ok` で始まる。手元でも試せる） | アプリのコード（同梱の組み合わせでは `src/`）・`tests/`・部品の入口（`script/gn/`）・`Dockerfile`・`compose.yaml`・`.devcontainer/`・依存の定義と lock |
 | PoC | `/poc` | `poc/` |
 | インフラ | インフラのリポジトリの `/infra-team` | インフラのリポジトリ |

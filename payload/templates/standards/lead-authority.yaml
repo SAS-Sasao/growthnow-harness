@@ -224,6 +224,9 @@ merge_always_wait_paths:
   - docs/00-project/changes.yaml        # 追加開発の費用・日程・承認の記録
   - docs/00-project/changes/*           # 変更の中身
   - docs/00-project/decisions.yaml      # 決定の記録は人が読んでから main に入る
+  - script/gn/*                         # 部品の入口。main に入った物だけを、人がいない間に打てる
+  - docs/02-design/00-architecture/build-definition.yaml      # 作り方の定義。どこを守るかが変わる
+  - docs/02-design/00-architecture/build-definition.json
 
 # 止める条件（tools/lead_run.py）。案件の lead-policy.yaml の limits で変えられる。値は案で、試しで決め直す
 limits:

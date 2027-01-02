@@ -612,8 +612,8 @@ def finding_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
             c = ws.cell(row=r, column=j)
             # 番号・日付・一覧から選ぶ値は中央、文と人は左
             h = "center" if kind in ("int", "date") or kind.startswith("list:") else "left"
-            c.alignment = Alignment(horizontal=h, vertical="top", wrap_text=kind in ("text", "person") or kind.startswith("list:"),
-                                    indent=ST.excel_pad(w) if h == "left" else 0)
+            c.alignment = ST.excel_align(horizontal=h, vertical="top", wrap_text=kind in ("text", "person") or kind.startswith("list:"),
+                                         indent=ST.excel_pad(w) if h == "left" else 0)
             if kind == "date":
                 c.number_format = DATE_FMT
     DL.open_rows(ws, FIRST, last, len(COLS))

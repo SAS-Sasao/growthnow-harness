@@ -81,6 +81,32 @@ def test_同じ体裁を何度入れても_中身を文字に直して比べる�
     assert len(calls) < 60, "セルごとに体裁の中身を比べ直している"
 
 
+def test_使い回す体裁は_2_度目から中身を比べない(monkeypatch):
+    """表のセルの体裁は数とおりしかないのに、セルごとに中身を取り出して比べ、Excel を作る時間の 4 割を使っていた。"""
+    wb = Workbook()
+    ST.excel_workbook(wb)
+    ws = wb.active
+    ws.cell(row=1, column=1, value="受注")
+    ST.excel_body(ws.cell(row=1, column=1))
+    calls, real = [], SI._style_key
+    monkeypatch.setattr(SI, "_style_key", lambda v: calls.append(1) or real(v))
+    for r in range(2, 101):
+        c = ws.cell(row=r, column=1, value="受注")
+        ST.excel_body(c)
+        c.alignment = ST.excel_align(horizontal="left", vertical="top", wrap_text=True)
+    ST.excel_lines(ws, 2, 1, 99, 1, "list")
+    assert len(calls) < 30
+
+
+def test_使い回す体裁の番号は_ブックごとに_openpyxl_の一覧と同じ():
+    shared = [ST.excel_fonts()[0], ST.excel_fonts()[1], ST.excel_grid(), ST.excel_align(horizontal="left"), ST.excel_align(horizontal="left"),
+              ST.excel_align(horizontal="center", vertical="top")]
+    assert shared[3] is shared[4]
+    for values in (shared + samples(), samples() + shared, shared[::-1] + shared):
+        plain, fast = IndexedList(), SI.StyleIndex()
+        assert [fast.add(v) for v in values] == [plain.add(v) for v in values] and list(fast) == list(plain)
+
+
 @pytest.mark.parametrize("kind", ["一覧", "台帳"])
 def test_できるファイルは_openpyxl_の探し方で作ったものと_バイトまで同じ(tmp_path, monkeypatch, kind):
     import review_sheet

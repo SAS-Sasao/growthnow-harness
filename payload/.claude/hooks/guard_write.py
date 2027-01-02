@@ -9,6 +9,8 @@ fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _answer import ANSWER, PLACE
 from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
                      nobody, policy, rel, root, test_locks, who)
+from _definition import DEFINED, definition, place_reason, table
+from _web_tests import is_web_test
 from _project_guards import LEDGER, approval_marks, is_user_config
 
 inp = read_strict()
@@ -93,6 +95,8 @@ if not agent or agent == "lead" or agent not in pol["agents"]:
 
 if r is None:
     deny(f"{agent} はプロジェクトの外（{path}）を書けない")
+if agent in DEFINED:                       # 書く場所を作り方の定義が決める担当。定義が無ければ g は None で、下の表のまま
+    g = definition(base)
 if agent in pol["protected"]["agents"] and match(r, pol["protected"]["paths"]):
     deny(f"{agent} は仕様書・golden master（{r}）を書き換えられない。仕様が誤っていそうなら止めて人を呼ぶ（loop:blocked）")
 deps = pol["dependencies"]
@@ -102,19 +106,23 @@ if match(pathlib.PurePosixPath(r).name, pol["test_config"].get(agent, [])):
     deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{r}）を書けない")
 if agent in pol["agents"] and r in test_locks().OUTER:
     deny(f"{agent} は契約のテスト全部に効くファイル（{r}）を書けない")
-if agent == "implementer" and test_locks().is_web_test(r):
+if agent == "implementer" and is_web_test(r):
     deny(f"{agent} は画面の単体の試験（{r}）を書けない。書くのは test-writer")
 if agent == "test-writer" and r.startswith(test_locks().HARNESS_TESTS):
     deny(f"{agent} は汎用版の道具のテスト（{r}）を書けない")
-if agent == "test-writer":
+if agent == "test-writer" or agent in DEFINED and g:      # 定義のある案件では、走り方のファイルを書く環境の担当にも当てる
     try:
         locked = test_locks().locked(base)
     except ValueError as e:
-        deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
+        deny(f"テストの確定の一覧が読めないので、{agent} は書かない（{e}）")
     if r in locked:
         deny(f"テストの期待値は確定している（{test_locks().LOCKS}/）。{r} を変えるには人の承認が要る（loop:blocked）")
-    if any(test_locks().affects(r, t) for t in locked):
+    if any(test_locks().affects(r, t) or agent in DEFINED and g and g.affects(r, t) for t in locked):
         deny(f"{r} は確定したテストに効く。下の階層の新しいディレクトリ（tests/unit/<feature>/ など）に置く")
 allowed = pol["agents"][agent]
+if agent in DEFINED and g:
+    if not g.may(agent, r, table):
+        deny(place_reason(g, agent, r))
+    raise SystemExit(0)
 if not match(r, allowed):
     deny(f"{agent} が書いてよいのは {', '.join(allowed) or '（無し。読むだけ）'}。{r} は書けない")

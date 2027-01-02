@@ -99,6 +99,7 @@ def sources() -> list[pathlib.Path]:
 DATA = (
     ("tests/harness/test_dev_skills.py", "HEAVY_FAST=1 timeout 60 uv run --with pytest-xdist", "守りの hook に読ませる命令の例。打たない"),
     ("tests/harness/test_stack_run_real.py", '"dependency_commands": ["npm install", "go get"]', "定義に書く、依存を変える命令の名前の一覧。打たない"),
+    ("tests/harness/test_conform_real.py", '"dependency_commands": ["pip install"]', "定義に書く、依存を変える命令の名前の一覧。打たない"),
 )
 
 _VERSION = r"(==\d[\w.]*|@\d+\.\d+\.\d+[\w.-]*)"

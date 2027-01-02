@@ -63,6 +63,7 @@ def ok(p: subprocess.CompletedProcess) -> str:
     return p.stdout
 
 
+NODE = "TypeScript と Node"
 QUERY = {"Go と MySQL": "mysql -N -uapp -pci-only-password app -e", "PostgreSQL": "psql -X -q -t -A -U app -d app -c"}
 
 
@@ -124,6 +125,8 @@ def test_手本の例で_道具と_DB_がそろい_前の試験の行が残ら�
 
 
 def test_手本に_試験が動かす例がある():
-    assert set(QUERY) <= set(examples())
-    for name, files in examples().items():
-        assert {"docker/services.compose.yaml", "script/gn/api/db_reset"} <= set(files), name
+    found = examples()
+    assert set(found) == {*QUERY, NODE}                                       # 足した例が、どの試験にも動かされないままにならない
+    for name in QUERY:
+        assert {"docker/services.compose.yaml", "script/gn/api/db_reset"} <= set(found[name]), name
+    assert {f"script/gn/api/{x}" for x in ("env.sh", "setup", "lint", "test", "start")} <= set(found[NODE])      # 最後まで動かすのは test_stack_minimal.py

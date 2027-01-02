@@ -377,6 +377,25 @@ items:
 `links` に無いつなぎは、両方の ID を並べても「通るかは未確認」（LV1.未確認）と数える。
 手順（`steps`）は文の list で書く。`links` は手順の中でなく、パターン（かシナリオ）に書く。手順の中に書いた `links` は数えない。
 
+テストのエビデンスで手順ごとに取る物（ログ・DB の前後）は、パターンの任意の欄 `evidence` に書く（backlog 350。
+要る所のログと DB の記録は道具が取る）。書いた手順だけを取る。書かないパターンは、
+シナリオの `fn` が CRUD マトリックスで作る・直す・消す表を全部の手順の前後で取り（条件が無いので主キーの新しい 20 行だけ）、ログも取る。
+欄の表には条件 `where` を必ず書く。取り方と伏せる列は build-loop の `references/evidence.md`。手順の番号が無い・表がエンティティ定義に無い・
+条件が無いと `tools/evidence_book.py check` の誤り。
+
+```yaml
+items:
+  - id: IT-01
+    patterns:
+      - id: P1
+        name: 与信の内に収まる
+        steps: [ログインする, 数量 1 で登録する]
+        expected: [受注が確定になる]
+        evidence:                    # 任意。手順ごとに取る物（書いた手順だけ）
+          - {step: 2, db: [{table: order_header, where: "order_no = 'J00000001'"}], log: true}
+          # 画面の無い手順は screen: false（無ければ、どの手順にも画面を求める）
+```
+
 移行ツールのつなぎ（抽出から照合まで）も結合テストのシナリオにする（2026-12-20。オーナー指摘「設計の中に移行ツールの設計が入っていないかも」）。
 `kind: 移行` とし、`migration` に通す移行ツールの ID（`MIG-NN`）を書く。どのシナリオでも通らない移行ツールは Z5 の警告（設計の承認ではエラー）、
 移行設計に無い ID はエラー。`migration` のあるシナリオは機能が 1 つでも D6 の「1 機能だけ」の警告を出さない。
@@ -634,10 +653,26 @@ data_protection:
 
 ```yaml
 meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: "2"}]}
+fit_required: true                     # 全部の行に fit を求める印。新しい案件では消さない
 items:
-  - {id: TS-03, layer: RDB, choice: PostgreSQL 17, status: 確定, version: "17", decided_by: [DC-004], nf: [NF-13]}
-  - {id: TS-07, layer: 帳票, choice: TBD, status: 確定, inquiry: [INQ-031]}   # 新しく決めたもの（新しい ID）
+  - {id: TS-03, layer: RDB, choice: PostgreSQL 17, status: 確定, version: "17", fit: {tech: [postgresql@17], at: [aws-rds]}, decided_by: [DC-004], nf: [NF-13]}
+  - {id: TS-07, layer: 帳票, choice: TBD, status: 確定, fit: {none: 未決（INQ-031）}, inquiry: [INQ-031]}   # 新しく決めたもの（新しい ID）
 ```
+
+`tools/tech_fit.py` が、行の `fit` の欄だけを読んで、技術が置き場所で動くかを対応の表と照らす。`choice`・`version` の文では、止める・通すを決めない。`fit` は `uv run python tools/tech_fit.py draft` で下書きを出し、確かめて書く（要件の案にも書く）。値は `templates/standards/tech-fit.yaml` の `techs`・`places` の番号で、どれも並びで書く。1 行に書くのは、技術（`tech`）・置き場所（`place`）・どちらでもない理由（`none`）のどれか。
+
+| 欄 | 意味 | 例 |
+|---|---|---|
+| `fit.tech` | この行の技術。`番号@版` の形で、版を 1 つに決めて書く（範囲・「または」・`latest` は誤り。SQLite のような組み込みの DB だけは版を省ける） | `fit: {tech: [spring-boot@4.2, java@21]}` |
+| `fit.at` | この行の技術を置く場所。書かなければ、原本に出る置き場所の全部と照らす | `fit: {tech: [java@21], at: [aws-ecs]}` |
+| `fit.place` | この行が表す置き場所 | `fit: {place: [aws-ecs, aws-rds]}` |
+| `fit.none` | 技術でも置き場所でもない行の理由 | `fit: {none: 認証の仕組み}` |
+| `other` と `fit.name` | 表に無い技術・置き場所と、その名前。結果は必ず未確認になる | `fit: {tech: [other], name: COBOL 2014}` |
+| `fit.accept` | 使えない組を、決定の記録で通す。後の決定の `supersedes` で取り消された番号では通らない | `fit: {tech: [sqlite], at: [vercel], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}` |
+
+`fit` の無い行・空の `fit`・表に無い番号・知らない欄は、設計の凍結で止まる（TF1）。要件の案と設計の確定の**どちらかに** `fit_required: true` があれば、全部の行に `fit` が要る（片方で書き忘れても外れない）。どちらにも無い案件（前の版から来た物）では、`fit` の無い行は件数を知らせるだけで、止めない。使うときは全部の行に `fit` を書いてから、両方の原本にこの印を足す。
+
+求めるのをやめるときは、両方を `fit_required: false` にし、どちらかに `fit_off: {reason: 外した理由, approved_by: 承認した人の名前}` を書く。書かないと、`false` にしただけで凍結が止まる。印があるのに設計の原本がファイルごと無いとき、印を `meta` や行の中に書いたとき・似た名前で書いたときも止まる。
 
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
 
@@ -1170,13 +1205,14 @@ finished_on: ""              # 引継ぎを終えた日。書くと全件の受�
 
 `tools/stage_report.py init` が全体テスト計画の段と終了基準から下書きを起こす。終了基準の文は全体テスト計画、実施と合格の数は実行の記録（`collect` が `test-counts.yaml` に書く）から出すので、ここに写さない。不具合の件数は、案件で 1 つに決めた台帳から数える。客先の課題管理のツールで持つ案件は `defect_source: 外部の台帳` にし、`external_defects` の 4 つの欄をすべて書く（欠けると合格にできない）。ツールの名前は PJ 開始前の取り決め（`docs/00-project/kickoff.yaml` の `tools.pm.name`）に書く。
 
-判定が合格・条件付き合格の段は、計画の件数が 0、全体テスト計画の終了基準が無い、終了基準の番号や段の行が重なる、のどれでも落ちる。`合格` で合格していないテスト（未実施・不合格・保留）が残るときは、段に `unpassed: {count: 残りの件数, reason: 扱いの理由}` を書く（件数と理由がそろえば警告、無ければエラー）。
+判定が合格・条件付き合格の段は、計画の件数が 0、全体テスト計画の終了基準が無い、終了基準の番号や段の行が重なる、のどれでも落ちる。単体テストと結合テスト（内部・外部）の段は、手で書いた件数（`counts`）を受けない。`collect` で実行の記録から集計する。集計はパターンごとの番号・判定・仕様の文の控えを持ち、集計の後に仕様か記録が変わったら、記録の無い PC でも集計し直すまで落ちる。外部結合は本物の相手で回した物だけが合格に入る。総合・受入・移行の段は人がするテストなので `counts` に手で書き、数えた場所・日・人の 3 つがそろわなければ落ちる。段の名前が原本の名前（単体テスト・内部結合テスト・外部結合テスト・総合テスト・受入テスト・移行テスト。内部と外部をまとめた「結合テスト」もよい）でなければ、`test_level` に決まった値を書く（書かなければ合格にできない）。落ちた時の文には、次に打つ物が順に書いてある。`合格` で合格していないテスト（未実施・不合格・保留）が残るときは、段に `unpassed: {count: 残りの件数, reason: 扱いの理由}` を書く（件数と理由がそろえば警告、無ければエラー）。
 
 ```yaml
 meta: {title: テスト結果報告書, renders_to: [{doc: DOC-T21, part: "1"}, {doc: DOC-T21, part: "2"}, {doc: DOC-T21, part: "3"}, {doc: DOC-T21, part: "4"}, {doc: DOC-T21, part: "5"}, {doc: DOC-T21, part: "6"}]}
 defect_source: 外部の台帳    # こちらの台帳 / 外部の台帳。1 つの案件で混ぜない
 stages:
   - level: 総合テスト        # 全体テスト計画の段の名前
+    test_level: 総合テスト   # どのテストの段か（決まった値。2 つにまたがる段は [内部結合テスト, 外部結合テスト]）。名前が原本の段の名前と同じなら省ける
     verdict: 条件付き合格    # 合格 / 条件付き合格 / 不合格。空なら未判定
     judged_on: 2028-03-10
     judged_by: [SH-02]
@@ -1184,7 +1220,7 @@ stages:
     exit:                    # num は全体テスト計画の終了基準の順番（1 始まり）
       - {num: 1, result: 満たす, evidence: 総合テスト仕様書の結果の列}
       - {num: 2, result: 満たさない, evidence: 性能の測定の記録, reason: 本番の環境で測り直す, accepted_by: [SH-02], accepted_on: 2028-03-10}
-    counts: {planned: 120, done: 120, ok: 119, place: 総合テスト仕様書の結果の列, counted_on: 2028-03-09, counted_by: [SH-18]}   # 実行の記録が無い段だけ
+    counts: {planned: 120, done: 120, ok: 119, place: 総合テスト仕様書の結果の列, counted_on: 2028-03-09, counted_by: [SH-18]}   # 人がするテストの段（総合・受入・移行）だけ
     external_defects:
       place: 課題管理の「総合テスト」の一覧
       counted_on: 2028-03-09

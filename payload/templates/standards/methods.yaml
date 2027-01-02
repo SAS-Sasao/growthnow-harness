@@ -9001,6 +9001,7 @@ no_method:
 - {target_kind: check, target: PK7, category: オーナー指摘, ref: 発注元の人は分かる名前を書き、決める人と窓口の名前の欠けを知らせる（発注元の人も分かっている分は書く）}
 - {target_kind: check, target: PK8, category: オーナー指摘, ref: メールアドレス・電話番号はどこにも書かず、連絡の手段の名前だけを書く}
 - {target_kind: check, target: PK7.所属, category: オーナー指摘, ref: 体制図の左右は参画者の表の所属だけで決め、所属の無い人は推さずに知らせて埋め方の案を出す}
+- {target_kind: check, target: TR3, category: 内部の整合, ref: 出どころの違う件数（実行の記録・手で記入）と、違う版の結果の混ざりを、黙って 1 つの合格にしないための知らせ。合格の条件の欠けはエラーの側が止める（改版の断片 2026-12-24-test-evidence-350）}
 - {target_kind: check, target: B2, category: 内部の整合, ref: 出典の「どこで決まったか」の表は番号に概要を添える。概要の書き忘れを黙らせない}
 - {target_kind: check, target: I2.月額, category: 内部の整合, ref: 費用の金額は千円の決め（改版の断片 v0111-tables-yen）。千円に読み切れない月額は原文のまま出すので、書き直せるように知らせる}
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
@@ -9022,4 +9023,6 @@ no_method:
 - {target_kind: check, target: FA3, category: 汎用版の作りの決め, ref: 守る原則ごとに、実在するシナリオか単体テストを 1 つ以上つなぐ（docs/changes/2026-12-31-function-anchor-sheet.md）}
 - {target_kind: check, target: FA4, category: 汎用版の作りの決め, ref: 凍結の後に機能要件が変わったことを実装の始めに知らせる（docs/changes/2026-12-31-function-anchor-sheet.md）}
 - {target_kind: check, target: D14.線, category: 汎用版の作りの決め, ref: ER 図の箱を道具が並べた結果に残った線の交わりを数で知らせる（docs/changes/2026-12-31-er-diagrams.md）}
+- {target_kind: check, target: TF1, category: 汎用版の作りの決め, ref: 技術と置き場所の組を公式の頁から作った表と照らし、設計で確定した使えない組を凍結で止める（docs/changes/2027-01-02-tech-fit.md）}
+- {target_kind: check, target: TF2, category: 汎用版の作りの決め, ref: 要件の案の使えない組と、条件つき・未確認の組は、止めずに知らせる（docs/changes/2027-01-02-tech-fit.md）}
 - {target_kind: check, target: V5, category: オーナー指摘, ref: 画面を持たない機能要件は、画面の代わりに何で作るかを書く（画面と使う人の表と一緒に出す、機能要件と画面の対応の表）}

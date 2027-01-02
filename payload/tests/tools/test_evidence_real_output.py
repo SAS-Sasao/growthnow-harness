@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 
 import evidence_book as EB
 import evidence_capture as EC
+import evidence_leaks as EL
 import test_evidence_book as TE
 from test_evidence_book import clock  # noqa: F401  時計を見本の日付に合わせる
 
@@ -65,10 +66,19 @@ def test_表と列の名前が_SQL_の予約語でも取れるよう引用符で
         assert 'order by "user" desc' in sql, sql
 
 
+def test_表の名前を大文字で書いた案件でも_今までどおり取れる(tmp_path):
+    """囲まない名前は PostgreSQL が小文字にそろえる。囲む時は同じ名前になるよう、先に小文字にする。"""
+    root = TE.data_project(tmp_path)
+    rec, calls = _recorder(root)
+    rec.select("Sales.ORDER_HEADER")
+    assert calls[-1][-1].count('from "sales"."order_header"') == 2, calls[-1][-1]
+
+
 # ---------------------------------------------------------------- 成績書の出し方
 @pytest.mark.parametrize("raw,shown", [
     ("2028-02-15T10:02:09.550845+09:00", "2028-02-15 10:02:09.550845"),
     ("2028-02-15T01:02:09+00:00", "2028-02-15 10:02:09"),        # 世界時の列も、画面と同じ時間帯で出す
+    ("2028-02-15T10:02:09.5", "2028-02-15 10:02:09.5"),           # 時差の無い列は、時刻を動かさない
     ("2028-02-15", "2028-02-15"),
 ])
 def test_DB_の日時は画面と同じ時間帯の_日付と時刻_で出す(tmp_path, raw, shown):
@@ -98,6 +108,7 @@ def test_見出しの直しの後も_人を指す値は伏せる(text):
     """伏せすぎを直す時に、伏せる物まで残さないための対照（今も通る）。"""
     got = EC.scrub(text)
     assert not any(x in got for x in ("tanaka01", "a@example.com", "abc", "ghi")), got
+    assert EL.in_text(text), "見つける側も、伏せる前の字を漏れとして見つける"
 
 
 # ---------------------------------------------------------------- 未実施の理由
@@ -121,6 +132,35 @@ def test_未実施の理由をテスト結果の原本に書くと_備考に出�
     assert res[("IT-02", "P1")]["verdict"] == "未実施"
     assert res[("IT-02", "P1")]["note"] == "実施の記録が無い。理由: 保留受注承認の画面がまだ無い"
     assert res[("IT-01", "P1")]["verdict"] == "OK" and "理由" not in res[("IT-01", "P1")]["note"]
+
+
+def test_途中までの保留にも理由が出て_もう要らない行とは言わない(tmp_path):
+    root = TE.project(tmp_path)
+    TE.run_dir(root, "order", [{"kind": "begin", "it": "IT-01", "pattern": "P2", "no": 1, "at": "2028-02-15T10:02:00+09:00"}])
+    _why(root, {"id": "IT-01 P2", "reason": "出荷の画面がまだ無い"})
+    r = _results(root)[("IT-01", "P2")]
+    assert r["verdict"] == "保留" and "記録が無い" in r["note"] and r["note"].endswith("。理由: 出荷の画面がまだ無い"), r["note"]
+    assert not [m for level, where, m in EB.check(root) if RESULTS in where]
+
+
+@pytest.mark.parametrize("text,word", [("not_run: [", "読めない"), ("not_run: {id: IT-02 P1}", "一覧でない"),
+                                       ("not_run:\n- {id: IT-02 P1, reason: 画面が無い}\n- {id: IT-02 P1, reason: 別の理由}", "2 つ")])
+def test_テスト結果の原本の書き方の誤りで_成績書作りを落とさず検査で言う(tmp_path, text, word):
+    root = TE.project(tmp_path)
+    (root / RESULTS).parent.mkdir(parents=True, exist_ok=True)
+    (root / RESULTS).write_text(text, encoding="utf-8")
+    assert _results(root)[("IT-02", "P1")]["verdict"] == "未実施"
+    errors = [m for level, where, m in EB.check(root) if level == "error" and RESULTS in where]
+    assert any(word in m for m in errors), errors
+
+
+def test_欄の無い案件は今のまま(tmp_path):
+    root = TE.project(tmp_path)
+    assert _results(root)[("IT-02", "P1")]["note"] == "実施の記録が無い"
+    (root / RESULTS).parent.mkdir(parents=True, exist_ok=True)
+    (root / RESULTS).write_text("stages: []\n", encoding="utf-8")
+    assert _results(root)[("IT-02", "P1")]["note"] == "実施の記録が無い"
+    assert not [m for level, where, m in EB.check(root) if RESULTS in where]
 
 
 @pytest.mark.parametrize("row,word", [({"id": "IT-99 P1", "reason": "画面がまだ無い"}, "IT-99 P1"), ({"id": "IT-02 P1", "reason": " "}, "理由が空"),

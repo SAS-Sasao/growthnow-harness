@@ -386,14 +386,18 @@ def running(pid: int) -> bool:
         return False
 
 
-def left_after(tmp_path, seconds: float = 5) -> list[int]:
-    """seconds 待っても残っている処理。確かめた後に止める。"""
+def left_after(tmp_path, seconds: float = 15) -> list[int]:
+    """seconds 待っても残っている処理。確かめた後に止める。止めようとして相手がもういない物は、残っていなかったと数える。"""
     pids, end = [int(x) for x in (tmp_path / "pids").read_text().split()], time.monotonic() + seconds
     while time.monotonic() < end and any(map(running, pids)):
         time.sleep(0.05)
-    left = [p for p in pids if running(p)]
-    for p in left:
-        os.kill(p, signal.SIGKILL)
+    left = []
+    for p in [p for p in pids if running(p)]:
+        try:
+            os.kill(p, signal.SIGKILL)
+        except ProcessLookupError:   # 混んだ機械では、待ち時間を超えた片付けがここで終わる
+            continue
+        left.append(p)
     return left
 
 

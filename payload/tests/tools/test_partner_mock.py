@@ -466,6 +466,79 @@ def test_アプリが取り込んで消した見本は通し_対応や口の設�
     assert drift(root)
 
 
+# 置き場の中身は、道具が作り直した物と「ファイルの集まりごと」照らす
+@pytest.mark.parametrize("rel", ["wiremock/mappings/zz.json", "wiremock/mappings/.zz.json", "wiremock/mappings/sub/zz.json", "wiremock/__files/body.json", "wiremock/extensions/x.jar",
+                                 "IF-03/normal2.csv", "IF-03/done/normal.csv", "IF-99/normal.csv", "extra.json", "conftest.py"])
+def test_道具が作っていない物が置き場にあればエラー(tmp_path, rel):
+    root = mocked(tmp_path)
+    f = root / PM.OUT / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("手で期待に合わせた中身\n", encoding="utf-8")
+    got = drift(root)
+    assert len(got) == 1 and rel in got[0], got
+    assert PM.main(["--root", str(root), "check"]) == 1
+
+
+def test_置き場の中のフォルダを外へのリンクに替えた物もエラー(tmp_path):
+    root = mocked(tmp_path)
+    maps = root / PM.OUT / "wiremock/mappings"
+    maps.rename(tmp_path / "elsewhere")
+    maps.symlink_to(tmp_path / "elsewhere")
+    (tmp_path / "elsewhere/zz.json").write_text("{}", encoding="utf-8")
+    assert drift(root)
+
+
+def test_作った跡をどう消しても_残った見本と対応を照らす(tmp_path):
+    """印・README・compose・口の設定・手引きのどれを消しても（全部の組み合わせ）、模擬が残る限りエラー。"""
+    marks = [PM.OUT + "/.made", PM.OUT + "/README.md", PM.COMPOSE, PM.OUT + "/toxiproxy.json", PM.OUT + "/.gitignore", PM.OUT + "/.gitattributes"]
+    for n, gone in enumerate(itertools.product((False, True), repeat=len(marks))):
+        if not any(gone):
+            continue
+        d = tmp_path / str(n)
+        d.mkdir()
+        root = mocked(d, FILE_RECV)
+        for rel, x in zip(marks, gone):
+            if x:
+                (root / rel).unlink()
+        assert PM.drift(repo(root)), gone
+
+
+def test_取り込んだ見本を移した物は_作った見本と中身が同じときだけ通す(tmp_path):
+    root = mocked(tmp_path)
+    d = root / PM.OUT / "IF-03"
+    (d / "done").mkdir()
+    (d / "normal.csv").rename(d / "done/normal_20270102.csv")
+    (d / "empty.csv").rename(d / "empty.csv.done")
+    assert drift(root) == []
+    (d / "done/normal_20270102.csv").write_text("x\n", encoding="utf-8")
+    assert drift(root)
+
+
+def test_別の外部_IF_の見本や_ほかの種類の置き場へ移した物は通さない(tmp_path):
+    root = mocked(tmp_path, FILE_RECV, API_SEND, dict(API_SEND, id="IF-08", direction="受ける"))
+    out = root / PM.OUT
+    body = (out / "IF-03/normal.csv").read_bytes()
+    for rel in ("wiremock/mappings/normal.csv", "IF-08/normal.csv"):
+        (out / rel).write_bytes(body)
+        assert drift(root), rel
+        (out / rel).unlink()
+    (out / "IF-08/request-normal.json").unlink()      # 相手から呼ばれる API の見本は、アプリが取り込んで消す物ではない
+    assert drift(root)
+
+
+def test_送る_IF_の置き場にアプリが置いた物は_照らす相手にしない(tmp_path):
+    root = mocked(tmp_path)
+    (root / PM.OUT / "IF-01/out.csv").write_text("x\n", encoding="utf-8")
+    assert drift(root) == []
+
+
+def test_道具を使わずに手で_README_だけを置いた案件には何も言わない(tmp_path):
+    root = make(tmp_path)
+    (root / PM.OUT).mkdir(parents=True)
+    (root / PM.OUT / "README.md").write_text("手で書いた\n", encoding="utf-8")
+    assert drift(root) == []
+
+
 def test_原本を変えたら_作り直すまでエラー(tmp_path):
     root = mocked(tmp_path)
     f = root / D / "03-interfaces/interfaces.yaml"
@@ -475,14 +548,16 @@ def test_原本を変えたら_作り直すまでエラー(tmp_path):
     assert drift(root) == []
 
 
-def test_送る_IF_の置き場にアプリが置いた物は_Git_にも確定にも入れない(tmp_path):
+def test_アプリが置いた物と移した見本は_Git_にも確定にも入れない(tmp_path):
     import test_lock
     root = mocked(tmp_path)
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    for rel in ("IF-01/out_20270102.csv", "IF-03/hand.csv"):
+    (root / PM.OUT / "IF-03/done").mkdir()
+    for rel in ("IF-01/out_20270102.csv", "IF-03/done/normal.csv", "IF-03/normal.csv.done"):
         (root / PM.OUT / rel).write_text("x\n", encoding="utf-8")
-    got = [f for f in test_lock.lock_files(root) if f.startswith(PM.OUT)]
-    assert got == [f"{PM.OUT}/IF-03/hand.csv"]     # 人が足した見本は指紋に残す
+    assert [f for f in test_lock.lock_files(root) if f.startswith(PM.OUT)] == []
+    (root / PM.OUT / "wiremock/mappings/zz.json").write_text("{}", encoding="utf-8")
+    assert [f for f in test_lock.lock_files(root) if f.startswith(PM.OUT)] == [f"{PM.OUT}/wiremock/mappings/zz.json"]
 
 
 # ── compose はほかの案件とぶつからない ──
@@ -748,6 +823,21 @@ def test_WireMock_が自分で作る置き場を_先に作っておく(tmp_path)
     """起こした WireMock は __files が無ければ自分で作り、Git に入る置き場に余計な物が残る（夜の試験で起こして分かった）。"""
     PM.write(tmp_path, [API_SEND])
     assert (tmp_path / "wiremock/__files/.keep").exists() and "wiremock/__files/.keep" in (tmp_path / ".made").read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.parametrize("more, item", [({"key": "ファイルの名前は STOCK_YYYYMMDD.csv"}, "置き場とファイルの名前"), ({"path": "/out/stock"}, "置き場とファイルの名前"),
+                                        ({"compression": "gzip"}, "読めない欄")])
+def test_道具が読まない欄に書いてあれば_仮と出す(more, item):
+    for way in ("受ける", "送る"):
+        got, kari = values(DECIDED | {"direction": way} | more)
+        assert kari == {item}, (way, kari)
+    api = {"id": "IF-09", "name": "x", "direction": "送る", "method": "API（HTTPS・GET・JSON）", "path": "/a", "fields": [{"name": "A", "type": "int"}]}
+    assert "読めない欄" in values(api | {"key": "受注番号"})[1] and "読めない欄" not in values(api)[1]
+
+
+def test_頻度の読めない句も_模擬に入れていない文に並べる():
+    p = PM.plan([DECIDED | {"frequency": "15 分ごと。1 回に 3 本のファイルに分ける"}])[0]
+    assert p["unused"] == ["1 回に 3 本のファイルに分ける"] and p["assumed"] == []
 
 
 # ── 見本の中身 ──

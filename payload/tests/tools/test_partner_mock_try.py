@@ -2,8 +2,10 @@
 起こす確かめそのものは、汎用版の夜の試験（GitHub Actions）が回す。"""
 import os
 import pathlib
+import signal
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -48,6 +50,47 @@ def test_起こせなくても_自分の組だけを必ず止め_案件のファ
     assert ups and set(ups) == set(downs)
     assert PM.project_name({}) not in ups      # 案件がふだん起こしている組の名前を使わない（止めてしまう）
     assert sorted(str(f) for f in root.rglob("*")) == before
+
+
+LEFT = 'docker compose -p {} down'
+
+
+@pytest.mark.parametrize("how", ["exit 1", "exec sleep 30"])
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_片方の止める命令が失敗か時間切れでも_もう片方を必ず止め_残った組と止める命令を出す(tmp_path, monkeypatch, capsys, how, which):
+    d, log = fake(tmp_path, f'case "$COMPOSE_PROJECT_NAME $*" in *-{which}" "*" down "*) {how};; *"ps -aq"*-{which}) echo abc123;; esac')
+    monkeypatch.setenv("PATH", f"{d}:{os.environ['PATH']}")
+    monkeypatch.setattr(TRY, "STOP", 1)
+    pair = TRY.groups(project(tmp_path), tmp_path / "w")
+    left = TRY.stop(pair)
+    out = capsys.readouterr().out
+    bad, ok = (pair if which == "a" else pair[::-1])
+    assert left == [bad.name] and LEFT.format(bad.name) in out and LEFT.format(ok.name) not in out
+    rows = [r for r in log.read_text(encoding="utf-8").splitlines() if " down " in r]
+    assert {r.split()[0] for r in rows} == {bad.name, ok.name}
+
+
+def test_止める命令が通っても_残った物があれば不合格(tmp_path, monkeypatch, capsys):
+    d, _ = fake(tmp_path, 'case "$*" in *"ps -aq"*-b*) echo abc123;; esac')
+    monkeypatch.setenv("PATH", f"{d}:{os.environ['PATH']}")
+    pair = TRY.groups(project(tmp_path), tmp_path / "w")
+    assert TRY.stop(pair) == [pair[1].name]
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+def test_途中で止められても_端末を閉じられても_起こした組を止める(tmp_path, sig):
+    d, log = fake(tmp_path, 'case "$*" in *" up "*) exec sleep 30;; esac')
+    p = subprocess.Popen([sys.executable, str(ROOT / "tools/partner_mock_try.py"), "--root", str(project(tmp_path))], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         env=os.environ | {"PATH": f"{d}:{os.environ['PATH']}"})
+    for _ in range(200):
+        if log.exists() and " up " in log.read_text(encoding="utf-8"):
+            break
+        time.sleep(0.05)
+    p.send_signal(sig)
+    p.communicate(timeout=20)
+    assert p.returncode not in (0, None)
+    rows = log.read_text(encoding="utf-8").splitlines()
+    assert {r.split()[0] for r in rows if " up " in r} == {r.split()[0] for r in rows if " down " in r}
 
 
 def test_2_組の名前と口は重ならない(tmp_path):

@@ -464,6 +464,17 @@ def test_K01_骨組み_赤_確定_緑の順なら通り_骨組みを知らせる
     assert len(told) == 1 and "走らせ直していない" in told[0] and "2 行" in told[0]
 
 
+@pytest.mark.parametrize("name", ["受注", "受注 入力", "与信（限度）"])
+def test_K01_一覧の名前が日本語でも_骨組みと確定を結び付ける(tmp_path, name):
+    w = Work(tmp_path)
+    w.bones(1)
+    w.red(1)
+    TL.lock(w.root, name)
+    w.commit("test: 確定", {})
+    w.green(1)
+    assert w.codes() == [], w.check()["items"]
+
+
 def test_K02_2つ目の機能を同じ枝で足せる(tmp_path):
     w = Work(tmp_path)
     w.whole(1)

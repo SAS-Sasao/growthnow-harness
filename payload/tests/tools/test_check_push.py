@@ -166,3 +166,10 @@ def test_今の枝を聞く書き方は_HEAD_と読み_ほかの読めない形�
                     'git push origin "$(git branch --show-current | tr a b)"'):
         p = push(repo, command)
         assert p.returncode == 0 and "見分けられない" in p.stderr, (command, p.returncode, p.stderr)
+
+
+def test_日本語の名前だけを変えた枝でも_順の誤りを止める(repo):  # noqa: F811
+    project(repo)
+    commit(repo, "feat: 直した", {"src/受注.py": "X = 1\n"})
+    p = push(repo)
+    assert p.returncode == 2 and "DL2" in p.stderr, p.stderr

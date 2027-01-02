@@ -14,11 +14,11 @@ HOOKS = pathlib.Path(__file__).resolve().parents[2] / ".claude/hooks"
 MODES = ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "GROWTHNOW_LEAD_BASE")
 
 
-def ask(root, script, agent, tool_input, mode="", hooks=HOOKS, _code={}):
+def ask(root, script, agent, tool_input, mode="", hooks=HOOKS, cwd="", _code={}):
     path = hooks / script
     code = _code.setdefault(path, None) or compile(path.read_text(encoding="utf-8"), str(path), "exec")
     _code[path] = code
-    payload = {"hook_event_name": "PreToolUse", "agent_type": agent, "tool_input": tool_input, "cwd": str(root)}
+    payload = {"hook_event_name": "PreToolUse", "agent_type": agent, "tool_input": tool_input, "cwd": str(pathlib.Path(root) / cwd)}
     was, out, hook, paths = dict(os.environ), io.StringIO(), sys.excepthook, list(sys.path)
     for k in MODES:
         os.environ.pop(k, None)
@@ -50,5 +50,5 @@ def write(root, agent, path, mode="", hooks=HOOKS):
     return ask(root, "guard_write.py", agent, {"file_path": full, "content": "x"}, mode, hooks)
 
 
-def bash(root, agent, cmd, mode="", hooks=HOOKS):
-    return ask(root, "guard_bash.py", agent, {"command": cmd}, mode, hooks)
+def bash(root, agent, cmd, mode="", hooks=HOOKS, cwd=""):
+    return ask(root, "guard_bash.py", agent, {"command": cmd}, mode, hooks, cwd)

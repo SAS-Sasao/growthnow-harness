@@ -504,7 +504,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>並び</td>
 <td>書くか理由</td>
 <td>守り</td>
-<td><div class="cw">依存を変える命令の頭の並び。実装と試験の担当には打たせない</div></td>
+<td><div class="cw">依存を変える命令の頭の並び。実装と試験の担当には打たせない。包みの命令（<code class="nw">./mvnw</code> など）も書く</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.screens</code></td>
@@ -645,7 +645,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>書く場所（<code class="nw">guard_write</code>・<code class="nw">guard_bash</code>）</td>
-<td><div class="cw xl"><span class="s"><code class="nw">implementer</code>・<code class="nw">test-writer</code>・<code class="nw">env-engineer</code> は、分類の表の担当だけが書ける。</span><span class="s">フォルダや <code class="nw">*</code> を指す命令は、当たる今あるファイルの全部を見る。</span><span class="s"><code class="nw">dependency_commands</code> の命令は、実装と試験の担当には打たせない。</span><span class="s">どの分類にも当たらないファイルは、3 つの担当のどれも書けない</span></div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">implementer</code>・<code class="nw">test-writer</code>・<code class="nw">env-engineer</code> は、分類の表の担当だけが書ける。</span><span class="s">フォルダや <code class="nw">*</code> を指す命令は、当たる今あるファイルの全部を見る。</span><span class="s"><code class="nw">cd</code>・<code class="nw">git -C</code>・呼び出したときの今の場所を追い、実際に書く場所で見る。</span><span class="s">場所か名前が決まらない書き先（変数で移る・<code class="nw">cd $(…)</code>・<code class="nw">xargs rm</code> など）は止めるので、直下からのパスをそのまま書く。</span><span class="s"><code class="nw">dependency_commands</code> の命令は、実装と試験の担当には打たせない。</span><span class="s">どの分類にも当たらないファイルは、3 つの担当のどれも書けない</span></div></td>
 </tr>
 <tr>
 <td>テストの確定（<code class="nw">test_lock.py</code>）</td>
@@ -653,24 +653,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>順の確かめ（<code class="nw">loop_check.py</code>）</td>
-<td><div class="cw xl"><span class="s">実装と試験の見分けを分類で決める。</span><span class="s">試験の確定が実装より先にあるか（DL2）は部品ごとに見る。</span><span class="s">入口・定義・試験の走り方の変更は、実装と同じコミットに入れない（DL3）。</span><span class="s">定義の変更は、実装の変更と同じ PR にも入れない</span></div></td>
+<td><div class="cw xl"><span class="s">実装と試験の見分けを分類で決める。</span><span class="s">試験の確定が実装より先にあるか（DL2）は部品ごとに見る。</span><span class="s">入口・定義・試験の走り方の変更は、実装と同じコミットに入れない（DL3）。</span><span class="s">定義を足す・変える・消す変更は、実装の変更と同じ PR にも入れない（下の「定義を入れる順」）</span></div></td>
 </tr>
 <tr>
 <td>終わりの確かめ（<code class="nw">stop_check</code>）</td>
-<td><div class="cw xl"><span class="s">実装のループの終わりに、部品ごとの <code class="nw">entry.test</code> を走らせる。</span><span class="s">0 以外で終わった・時間切れ・確定した試験があるのに結果のファイルが無い、なら終わらせない。</span><span class="s">ほかの検査と合わせて 860 秒までに終わる長さにする</span></div></td>
+<td><div class="cw xl"><span class="s">実装のループの終わりに、部品ごとの <code class="nw">entry.test</code> を走らせる。</span><span class="s">0 以外で終わった・時間切れ・確定した試験があるのに結果のファイルが無い、なら終わらせない。</span><span class="s">結果のファイルはあるかどうかだけを見て、中身は見ない。</span><span class="s">入口が main の記録と違う間は、走らせずに「人の承認を待っている」と出して止める。</span><span class="s">ほかの検査と合わせて 860 秒までに終わる長さにする</span></div></td>
 </tr>
 <tr>
 <td>人がいない間に打てる命令</td>
-<td><div class="cw xl"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身が main の記録と同じときだけ打てる。入口の変更は、先に PR にして人の承認を得る</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる</span></div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <ul>
 <li>定義が使えない（写しが古い・壊れている・名前の書き間違い）間は、3 つの担当の書き込みと、確定・順・終わりの確かめを止める。設計の担当は定義を直せる</li>
-<li>確定した UT の番号を題に書いた実装のコミット（<code class="nw">feat: 緑 UT-001 …</code>・<code class="nw">refactor: … UT-001</code>）は、同じ部品の別の機能を後から確定しても DL2 に当たらない</li>
+<li>確定した UT の番号を題に書いた実装のコミット（<code class="nw">feat: 緑 UT-001 …</code>・<code class="nw">refactor: … UT-001</code>）は、同じ部品の別の機能を後から確定しても、今ある実装の直しなら DL2 に当たらない。新しい実装のファイルを足していれば DL2 で止める。通したコミットは知らせに出す</li>
+<li>入口が呼ぶ台本は <code class="nw">script/gn/</code> の下に置く。ほかの場所の台本は、main の記録と比べる対象にも、人の承認の対象にも入らない</li>
+<li><code class="nw">dependency_commands</code> には、包みの命令（<code class="nw">./mvnw</code>・<code class="nw">./gradlew</code> など）も書く。書いた名前の命令だけを止めるため、<code class="nw">mvn</code> だけを書くと <code class="nw">./mvnw</code> は止まらない</li>
+<li><code class="nw">db</code> を部品の根に書いても、<code class="nw">db/schema.sql</code> と <code class="nw">db/migrations/</code> は、どの担当も手で書けない（<code class="nw">tools/gen_ddl.py</code> が作る物として、定義より先に止める）</li>
+<li>コマンドの文字から書き先を読むので、知らない命令や台本の中で書く物は分からない</li>
 <li>緑の題にシナリオを書くときは、<code class="nw">.feature</code> にあるシナリオの名前をそのまま入れる</li>
 </ul>
+<h3 id="s-定義を入れる順">定義を入れる順</h3>
+<p>定義を足す・変える・消すときは、定義（<code class="nw">build-definition.yaml</code>・<code class="nw">.json</code>）と入口（<code class="nw">script/gn/</code>）だけの PR を先に出し、人の承認を得て main に入れる。実装はその後の PR に入れる。同じ範囲に実装があれば DL3 で止める。実装かどうかは、変える前の決めと変えた後の定義の両方で見て、どちらかが実装と言えば実装と数える。</p>
 <h3 id="s-骨組みのコミット">骨組みのコミット</h3>
 <p><code class="nw">red.skeleton: true</code> と <code class="nw">entry.test</code> のある部品では、試験の確定より前に、題が <code class="nw">feat: 骨組み …</code> のコミットで中身の無い実装を置ける。守りは、足した行に未実装の印（<code class="nw">red.marker</code>）があることと、後に同じ部品の試験が確定されることを見る（DL8）。答えを書いていないかは機械では分からないので、足した行数を知らせに出し、レビューで差分を読む。</p>
 <h2 id="s-指摘">指摘</h2>
@@ -686,8 +692,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="符号"><code class="nw">S1</code></td>
-<td data-label="止める物"><div class="cw xl">JSON が定義と合わない</div></td>
-<td data-label="直し方"><div class="cw"><code class="nw">compile</code> を打って作り直す</div></td>
+<td data-label="止める物"><div class="cw xl">JSON が定義と合わない。定義に似た名前のファイル（<code class="nw">build_definition.yaml</code> など）は知らせるだけ</div></td>
+<td data-label="直し方"><div class="cw"><code class="nw">compile</code> を打って作り直す。名前を <code class="nw">build-definition.yaml</code> に直す</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S2</code></td>

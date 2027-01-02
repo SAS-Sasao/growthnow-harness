@@ -17,9 +17,10 @@ import re
 import subprocess
 import sys
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "payload/tools"))
+import source_yaml as yaml  # noqa: E402
+
 PAGE = ROOT / "docs/showcase.html"
 # 頁に並ぶ順の工程と、そこで作る文書。書いていない物は documents.yaml の phase で決める
 STAGES = ("現行の調査", "要件定義", "設計", "試験", "実装", "移行", "運用")

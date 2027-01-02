@@ -387,3 +387,19 @@ def test_守りの符号は_外して確かめた物か_ほかで見る理由の
     used = set(re.findall(r'(?:need|some)=\{([^}]*)\}', pathlib.Path(conform.__file__).read_text(encoding="utf-8")))
     said = {x for row in used for x in re.findall(r'"([^"]+)"', row)}
     assert said - set(OFFS) == {"確かめていない"}                                       # 件が待つ符号は、どれも外す試しがある（確かめていない は、K13 で「赤と言わない」の 1 つ）
+
+
+def test_消えた部品は_比べる元にあったと分かる時だけ_試す物が無いと言って通る(tmp_path):
+    """CI の部品の組には、定義から消えた部品も入る。確定した試験が残っているかは、parts の job が止める。"""
+    root = project(tmp_path / "p", toy("api"), toy("batch"))
+    git(root, "switch", "-q", "-c", "b")
+    definition = yaml.safe_load((root / DEF).read_text(encoding="utf-8"))
+    put(root, {DEF: yaml.safe_dump({**definition, "components": definition["components"][:1]}, allow_unicode=True)})
+    git(root, "rm", "-rq", "apps/batch", "script/gn/batch")
+    subprocess.run([sys.executable, str(root / "tools/stacks/stack.py"), "compile"], check=True, capture_output=True)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "docs: batch をやめる")
+    code, res, said = run(root, "batch", "--base", "main")
+    assert code == 0 and res["parts"] == {} and res["rows"] == {} and "batch" in said and "今の定義に無い" in said, said
+    for args in (("batch",), ("bach", "--base", "main"), ("batch", "--base", "no-such")):                # 比べる元が無い・書き間違い・読めない
+        assert run(root, *args)[0] == 2, args

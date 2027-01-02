@@ -817,7 +817,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>次より後の版に入れる</td>
-<td><div class="cw xl"><span class="s">台帳の <code class="nw">target_version</code> に版（<code class="nw">spec/v3</code>）を書く。</span><span class="s">その前の凍結は止まらない。</span><span class="s">変更の 1 つでも先に原本へ入れた件は、残りの変更と影響の確かめの記録も要る。</span><span class="s"><code class="nw">withdraws</code> に書いた前の件は、入れる版に関わらず、承認で直ちに効かなくなる（もう原本に入っていれば、次の凍結までに前の文へ戻す）</span></div></td>
+<td><div class="cw xl"><span class="s">台帳の <code class="nw">target_version</code> に版（<code class="nw">spec/v3</code>）を書く。</span><span class="s">その前の凍結は止まらない。</span><span class="s">変更の 1 つでも先に原本へ入れた件は、残りの変更と影響の確かめの記録も要る。</span><span class="s"><code class="nw">withdraws</code> に書いた前の件は、入れる版に関わらず、承認で直ちに効かなくなる（もう原本に入っていれば、次の凍結までに前の文へ戻す）。</span><span class="s">次の版から A を B に替え、間の版は A のまま使うなら、<code class="nw">withdraws</code> を書かず、今の文 A から B へ直す件を後の版に入れる。</span><span class="s">A をすぐやめるときだけ <code class="nw">withdraws</code> を書く</span></div></td>
 </tr>
 <tr>
 <td>前から手で書いてきた台帳を使う</td>

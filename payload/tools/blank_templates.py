@@ -524,7 +524,7 @@ PROGRAMS = {"src/app/adapter/web_api/order_api.py": f'"""{SAID}"""\nfrom app.app
 
 
 def program_blank(d: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> list[pathlib.Path]:
-    """プログラム一覧は、分け方のひな形と小さいソース（PROGRAMS）から 1 冊を作る。図の字の幅を測るので、和文の字体が無い機械では作れない。"""
+    """プログラム一覧は、分け方のひな形と小さいソース（PROGRAMS）から 1 冊を作る。図に字を描くので、和文の字体が無い機械では作れない。"""
     import program_book
     import program_scan
     if no_font():

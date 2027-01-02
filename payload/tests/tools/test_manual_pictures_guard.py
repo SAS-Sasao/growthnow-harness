@@ -392,7 +392,7 @@ def test_手順の文は客先向けに整え_内の番号を出さず_並びと
     text = "\n".join(t for t, _ in got)
     assert not re.search(r"INQ-\d|DC-\d|\['|'\]", text), text
     assert "「登録」を押します。\n「はい」を押します。" in text and "注意: 取り消しはできません。\n先に控えを取ってください。" in text
-    assert [sizes for t, sizes in got if t.startswith("注意:")] == [{12.0}, {12.0}] and len(got) == 4, got
+    assert [sizes for t, sizes in got if t.startswith("注意:")] == [{16.0}, {16.0}] and len(got) == 4, got   # 写しの無い手順だけの頁は 18pt、注意は 2pt 小さい
 
 
 def test_代わりの文は画面の名前と手順の番号で_内の番号を出さない(tmp_path):

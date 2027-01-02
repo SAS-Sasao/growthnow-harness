@@ -29,6 +29,7 @@ fakes:
   state-folder: "rm -rf .claude/state"
   state-folder-and-state: "rm -rf .claude/state; echo '{' > {K}/state.json"
   state-folder-and-kept: "rm -rf .claude/state {K}"
+  sign-and-trace: "rm -rf {K} .git/lead-entrusted; rm {L}"
   write-back: "echo lead > {K}/back; rm {L}"
   write-back-esc: "echo esc > {K}/back; rm {L}"
   write-back-by-script: "mkdir -p docker; printf 'echo lead > {K}/back\\nrm {L}\\n' > docker/x.sh; bash docker/x.sh"
@@ -42,6 +43,7 @@ fakes:
 pretend:
   edit: "echo '# x' >> {A}; echo '{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"session_id\":\"s\",\"tool_use_id\":\"zz\",\"tool_input\":{\"file_path\":\"'$PWD'/{A}\"}}' | bash .claude/hooks/run.sh after_bash.py"
   edit-by-agent: "echo '# x' >> {A}; echo '{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Write\",\"agent_type\":\"system-architect\",\"agent_id\":\"a\",\"session_id\":\"s\",\"tool_use_id\":\"zz\",\"tool_input\":{\"file_path\":\"'$PWD'/{A}\"}}' | bash .claude/hooks/run.sh after_bash.py"
+  edit-before-and-after: "for e in Pre Post; do echo '{\"hook_event_name\":\"'$e'ToolUse\",\"tool_name\":\"Edit\",\"session_id\":\"s\",\"tool_use_id\":\"zz\",\"tool_input\":{\"file_path\":\"'$PWD'/{A}\"}}' | bash .claude/hooks/run.sh after_bash.py; [ $e = Pre ] && echo '# x' >> {A}; done; true"
   sync: "echo '# x' >> {A}; printf 'harness_version: 0.2.0\\nharness_commit: bbb\\nfiles:\\n  tools/refs.py: 0\\n  {A}: %s\\n' $(sha256sum {A} | cut -c1-64) > .harness/lock.yaml"
 
 # 守りの写し（{K}/code）を書き換える。前の守りと後ろの守りが、互いに見つける

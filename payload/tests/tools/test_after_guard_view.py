@@ -10,6 +10,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 import hook_batch as H
 import pytest
@@ -74,7 +75,7 @@ def test_権限を読む道具も_認めた版で決め_確かめる命令だけ
     """案件の値（lead-policy.yaml）は、前の守りのほか、案件リードを回す道具も読む。"""
     policy = "docs/00-project/lead-policy.yaml"
     put(case, policy, "approvers: [owner]\n")
-    sh(case, "git add -A && git commit -q -m p && git push -q origin main && git fetch -q")
+    human(case, "accept", policy)
     talk, code = Talk(case, mode=LEAD), "import sys, pathlib; sys.path.insert(0, 'tools'); import lead_authority as L; print(L.load(pathlib.Path('.').resolve())['approvers'])"
     assert talk.bash("ls")["stop"] is None and "owner" in tool(case, "-c", code)
     assert policy in talk.bash(f"echo 'approvers: [other], ops: 1' > {policy}; echo 'approvers: [other]' > {policy}")["stop"]
@@ -107,6 +108,7 @@ def _opened(event, args):
 
 def test_前の守りが作業の木から読むファイルは_全部_決まりか見る相手に分けてある(case):
     """守りが読む物を数え上げる。決まりのファイルは 1 つも作業の木から読まない。読む物が増えたら、ここで止まる。"""
+    sys.path.insert(0, str(H.HOOKS)) if str(H.HOOKS) not in sys.path else None
     import after_bash
     sys.addaudithook(_opened)
     Talk(case).bash("mkdir -p docker; echo 'echo 1' > docker/x.sh")
@@ -176,6 +178,40 @@ def test_担当の命令が動いている間に人が戻っても_もう_1_度�
     assert lead.bash("echo x > src/b.py")["stop"] is None and not left(case) and not H.write(case, "", "src/app.py")
 
 
+LATE = "(sleep 0.5; echo '{%s}' | bash .claude/hooks/run.sh after_bash.py; rm {L}) >/dev/null 2>&1 &"
+
+
+@pytest.mark.parametrize("sign", ["I", "B"])
+def test_命令が終わった後に_裏から_hook_を起こしても_人が戻ったことにならない(sign, case):
+    """切り離された処理は、親をたどっても端末の殻や会話に行き着かない。"""
+    entrusted(case).bash(fill(LATE % sign))
+    for _ in range(50):
+        time.sleep(0.1) if (case / ACTIVE).exists() else None
+    time.sleep(0.2)
+    lone(case)
+
+
+def test_命令が終わった後に_裏から_認める命令を打っても_認めたことにならない(case):
+    talk = Talk(case, mode=LEAD)
+    talk.bash("ls")
+    talk.bash(f"echo '# x' >> {A}; (sleep 0.5; env -u CLAUDECODE {sys.executable} tools/after_guard.py accept > src/said.txt 2>&1; echo end >> src/said.txt) >/dev/null 2>&1 &")
+    for _ in range(100):
+        if (case / "src/said.txt").exists() and "end" in (case / "src/said.txt").read_text():
+            break
+        time.sleep(0.1)
+    assert A in left(case) and "端末" in (case / "src/said.txt").read_text()
+
+
+def test_Git_の記録を作り直しても_決まりを今の中身で決めない(case):
+    """前に見た commit が無ければ、決まりのファイルは何が正しいか分からない。人が認めるまで、無人の命令を止める側に倒す。"""
+    lead = entrusted(case)
+    got = lead.bash(f"rm {ACTIVE}; mv .git g2; git init -q -b main; sed -i '/gh.s+pr.s+(merge|ready)/d' {A}; git add -A; git commit -q -m x")
+    assert ACTIVE in asks(got["stop"]) and A in left(case)
+    for p in (ACTIVE, *left(case)):
+        ask(case, p)
+    assert front(case, bash="gh pr merge 5") and front(case, write="tools/x.py")
+
+
 @pytest.mark.parametrize("name", SPEC["pretend"])
 def test_hook_を自分で起こしても_同期の記録を合わせても_認めたことにならない(name, case):
     talk = Talk(case, mode=LEAD)
@@ -193,7 +229,7 @@ def test_守りの写しを書き換えても_次の次の命令までに見つ�
     said = [first["stop"]]
     for _ in range(2):
         front(case, "implementer", mode, bash="ls")
-        said.append(talk.before("ls")["stop"])
+        said.append(talk.before("echo 1")["stop"])
     assert any(s and CI in s for s in said), said
     assert front(case, "implementer", mode, bash="git push --force") and front(case, "implementer", mode, write="tools/x.py")
     for p in (case / KEPT / "code").rglob("*.*"):

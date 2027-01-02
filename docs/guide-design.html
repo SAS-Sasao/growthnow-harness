@@ -623,8 +623,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="box-title">人が確かめること</p>
 <ul>
 <li>条件つきの条件を、発注元か設計の担当が知っているか</li>
-<li>「照らした組 N 件」の数が、思った数と合うか。0 件なら何も照らしていない</li>
-<li>「文に出る名前が fit に無い」の知らせに、実際に使う物が残っていないか</li>
+<li>「照らした組 … 件」の数が、思った数と合うか。0 件なら何も照らしていない</li>
+<li>「choice・version の文に出る … が、fit に無い」の知らせに、実際に使う物が残っていないか</li>
 </ul>
 </div>
 <div class="tbl stack">
@@ -645,7 +645,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl"><code>fit: {tech: [other], name: COBOL 2014}</code>（置き場所は <code class="nw">place: [other]</code>）と書く。結果は未確認になる</div></td>
 </tr>
 <tr>
-<td><div class="cw">前の版から来た案件で「fit の無い行 N 件」と出る</div></td>
+<td><div class="cw">前の版から来た案件で「fit の無い行 … 件」と出る</div></td>
 <td><div class="cw xl">止まらない。照らすときは全部の行に <code class="nw">fit</code> を書き、原本の先頭に <code class="nw">fit_required: true</code> を足す。以後は、書き忘れた行が凍結で止まる</div></td>
 </tr>
 <tr>
@@ -661,7 +661,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">「適合の試しの合格の記録がまだ無い」だけなら、公式の頁では使える。守りがその技術で効くかの試しの記録が無い間は、使えると数えない</div></td>
 </tr>
 <tr>
-<td><div class="cw">表が古い・「あと少しで未確認に落ちる」と出た（30 日前から出る）</div></td>
+<td><div class="cw">表が古い・「使った行のうち … 件が」で始まる知らせが出た（未確認に落ちる 30 日前から出る）</div></td>
 <td><div class="cw xl"><span class="s"><code>uv run python tools/tech_fit.py recheck</code> を打つ（公式の頁へつなぐ）。</span><span class="s">引用した文が消えた行と頁の日付が変わった行は、頁を読んで直す。</span><span class="s">出なかった行は <code class="nw">checked</code> を今日の日付に直す。</span><span class="s">「読めなかった」と出た行は、変わったかが分からないので、後でもう一度打つ。</span><span class="s">標準の表は汎用版の側が週 1 回見直して直し、案件は同期で受け取る</span></div></td>
 </tr>
 </tbody>

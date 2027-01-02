@@ -10,7 +10,7 @@
 # - quick: 決まりの見張り（番号の形・項目の日本語名・置き場所の直書きなど。一覧は bin/ci_quick.py）を先に回し、違反を早く知らせる。
 #   ほかの job はこれを待たない。同じテストは後の全件（root と shard）でも回る
 # - root: 根の tests・手順書の HTML の確かめ・payload の検査（spec_check・methods）
-# - shard: payload のテストはファイル単位で 9 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
+# - shard: payload のテストはファイル単位で 10 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
 #   テスト単位に並べる（手の空いたプロセスが残りを取る）。実測が目安の秒と大きくずれたら、実行の頁に知らせを出す
 # - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
 # - test: 結果をまとめる。どの場合も必ず結果を返す。組を飛ばしたときは、ここで根の tests と手順書の HTML の確かめを回す
@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked
-          files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 9)
+          files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 10)
           # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
           # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
           uv run pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"

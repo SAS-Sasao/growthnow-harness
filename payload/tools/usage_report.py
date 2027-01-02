@@ -789,7 +789,9 @@ def _watch_data(r: dict, p: dict | None) -> dict:
     again = r.get("re") or {}
     out = {"v": 2 if seen else 0, "start": r.get("start", 0), "starts": r.get("starts", 0), "wake": r.get("wake") or {},
            "re": again, "re_n": sum(n for n, _ in again.values()), "re_usd": 0, "t5": 0, "t1": 0}
-    if seen and p:
+    if seen and p is None:
+        out.update(re_usd=None, t5=None, t1=None)      # 単価が無い分は、0 円にしないで数なし
+    elif seen:
         g, base = r.get("g", 0), r.get("w5", 0) + r.get("w1", 0) - r.get("gw", 0)
         write = p["w1"] if r.get("w1", 0) > r.get("w5", 0) else p["w5"]
         out["re_usd"] = round(sum(t for _, t in again.values()) * write / 1e6, 9)

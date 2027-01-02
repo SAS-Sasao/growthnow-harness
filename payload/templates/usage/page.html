@@ -307,7 +307,9 @@ function idle(list){
   function card(title,big,note,items){var c=el("div");c.appendChild(el("h3",null,title));c.appendChild(el("p",{class:"big"},big));c.appendChild(el("p",{class:"muted"},note));
     if(items.length){var u=el("ul");items.forEach(function(x){u.appendChild(el("li",null,x));});c.appendChild(u);}host.appendChild(c);}
   function at(r,k,i){var v=r.re[k];return v?v[i]:0;}
-  card("会話の読み直し",money(sum(seen,function(r){return r.re_usd;})),
+  var priced=seen.filter(function(r){return r.t5!==null;});
+  if(priced.length<seen.length)$("idle-note").textContent+="単価の無いモデルの行は、金額と下の表に入れていない（"+(seen.length-priced.length).toLocaleString("ja-JP")+" 行。回数とトークン数には入る）。";
+  card("会話の読み直し",priced.length?money(sum(priced,function(r){return r.re_usd;})):"単価なし",
     sum(seen,function(r){return r.re_n;}).toLocaleString("ja-JP")+" 回。前に持っていた文脈の半分以上を書き直した応答と、その書き直しの費用",
     GAPS.map(function(g){return g[1]+": "+sum(seen,function(r){return at(r,g[0],0);}).toLocaleString("ja-JP")+" 回・"+num(sum(seen,function(r){return at(r,g[0],1);}))+" トークン";}));
   var starts=sum(seen,function(r){return r.starts;});
@@ -322,10 +324,10 @@ function idle(list){
   function line(name,mine){var a=sum(mine,function(r){return r.t5;}),b=sum(mine,function(r){return r.t1;});
     return [name,money(a),money(b),a===b?"同じ":a<b?"5 分":"1 時間",money(Math.abs(a-b))];}
   var body=[];
-  [["本体（統括）",seen.filter(function(r){return r.agent==="lead";})],["担当など",seen.filter(function(r){return r.agent!=="lead";})]].forEach(function(b){
+  [["本体（統括）",priced.filter(function(r){return r.agent==="lead";})],["担当など",priced.filter(function(r){return r.agent!=="lead";})]].forEach(function(b){
     if(!b[1].length)return;body.push(line(b[0],b[1]));
     if(b[0]==="担当など")group(b[1],function(r){return r.agent;}).forEach(function(g){body.push(line("└ "+agentName(g.key),g.rows));});});
-  if(body.length)table($("ttl-table"),["区分","5 分の保持","1 時間の保持","安い方","差"],body);else{$("ttl-table").textContent="この条件の記録は無い。";}}
+  if(body.length)table($("ttl-table"),["区分","5 分の保持","1 時間の保持","安い方","差"],body);else{$("ttl-table").textContent="この条件で比べられる記録は無い。";}}
 
 function render(){
   hideTip();

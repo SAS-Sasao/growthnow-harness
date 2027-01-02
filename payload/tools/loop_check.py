@@ -594,6 +594,8 @@ def main() -> int:
     except (GitError, OSError) as e:
         print(f"loop_check: {e}", file=sys.stderr)
         return 2
+    except MemoryError:
+        raise
     except Exception as e:                        # 定義が使えなければ、どれが実装かが決まらない
         if not type(e).__module__.startswith("stacks"):
             raise

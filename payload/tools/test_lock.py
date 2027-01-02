@@ -353,6 +353,8 @@ def main() -> int:
     root = a.root.resolve()
     try:
         own(root)
+    except MemoryError:
+        raise
     except Exception as e:                        # 定義の道具は標準の部品だけで読む。落ちたら、確定も検査も通さない
         print(f"test_lock: 作り方の定義が使えない: {e}", file=sys.stderr)
         return 2

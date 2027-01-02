@@ -19,7 +19,7 @@ def ask(root, script, agent, tool_input, mode="", hooks=HOOKS, _code={}):
     code = _code.setdefault(path, None) or compile(path.read_text(encoding="utf-8"), str(path), "exec")
     _code[path] = code
     payload = {"hook_event_name": "PreToolUse", "agent_type": agent, "tool_input": tool_input, "cwd": str(root)}
-    was, out, hook = dict(os.environ), io.StringIO(), sys.excepthook
+    was, out, hook, paths = dict(os.environ), io.StringIO(), sys.excepthook, list(sys.path)
     for k in MODES:
         os.environ.pop(k, None)
     os.environ["CLAUDE_PROJECT_DIR"] = str(root)
@@ -35,7 +35,7 @@ def ask(root, script, agent, tool_input, mode="", hooks=HOOKS, _code={}):
     except Exception as e:
         return f"落ちた: {type(e).__name__}: {e}"
     finally:
-        sys.path.remove(str(hooks))
+        sys.path[:] = paths                      # hook も中で足す
         sys.stdin, sys.excepthook = stdin, hook
         os.environ.clear()
         os.environ.update(was)

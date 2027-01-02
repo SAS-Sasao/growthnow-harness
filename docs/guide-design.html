@@ -276,6 +276,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="終わると"><div class="cw">どのテストでも確かめない要件が分かる</div></td>
 </tr>
 <tr>
+<td data-label="今の場面"><div class="cw"><a href="#s-単体テストのケースに題を書く">単体テストのケースに題を書く</a></div></td>
+<td data-label="打つ物"><code>uv run python tools/spec_check.py</code></td>
+<td data-label="終わると"><div class="cw">仕様書の「ケース」の欄で、何を確かめるかが読める</div></td>
+</tr>
+<tr>
 <td data-label="今の場面"><div class="cw"><a href="#s-技術が置き場所で動くかを確かめる">選んだ技術が置き場所で動くかを確かめる</a></div></td>
 <td data-label="打つ物"><code>uv run python tools/tech_fit.py check</code></td>
 <td data-label="終わると"><div class="cw">使えない組・条件のある組・まだ確かめていない組が分かる</div></td>
@@ -568,6 +573,18 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>記号（TC1〜TC6）の意味は<a href="./deliverable-specs.html#s-テストの点検">成果物の形</a>にある。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-単体テストのケースに題を書く">単体テストのケースに題を書く</h3>
+<p class="scene">場面: 単体テスト仕様書の「ケース」の欄が、同じ文や「—」になっている。</p>
+<p class="step"><span class="no">1</span><strong>直す件数を見る</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py">uv run python tools/spec_check.py</span></code></pre></figure>
+
+<p>起きること: U7 に、題（<code class="nw">specs/unit/</code> の <code class="nw">name</code>）が無い・40 字を超える・同じ冊で重なる・記号や番号だけ、の件数が出る。</p>
+<p class="step"><span class="no">2</span><strong>題を書く</strong></p>
+<p>ケースごとに <code class="nw">name</code> を足す。どの条件で、どうなるかを 1 文で書く（例: 数量 0 の注文は受け付けない）。入力と期待値は変えない。書き方と良い例・悪い例は、配られる Skill <code class="nw">test-plan</code> の「ケースの題」にある。</p>
+<p class="step"><span class="no">3</span><strong>検査で止めるようにする</strong></p>
+<p>全部書いたら、<code class="nw">project.yaml</code> の <code class="nw">checks</code> に <code class="nw">unit_case_title: error</code> を足す。新しい案件には初めから書いてある。書いていない案件は、件数を知らせるだけで止まらない。</p>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-技術が置き場所で動くかを確かめる">技術が置き場所で動くかを確かめる</h3>

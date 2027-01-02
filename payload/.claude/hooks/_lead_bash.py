@@ -86,6 +86,7 @@ SCRIPT_TAKES = ("--command", "--echo", "--logging-format", "--output-limit")   #
 KEYWORDS = ("then", "do", "else", "elif", "if", "while", "until", "coproc", "{", "!")   # 後ろにコマンドが来る語
 # 前置きの指定のうち、働く場所を変えるもの（@cd=）と、ファイルに書くもの（@out=）。印は環境の指定の並びに混ぜて返す
 PREFIX_CHDIR = {"env": ("-C", "--chdir"), "sudo": ("-D", "--chdir")}
+APART = ("unshare", "chroot")                          # 別の名前空間・別の根を作る前置き（@apart=）。nsenter・bwrap・systemd-run などは、表に無い名前として止まる
 PREFIX_OUTPUT = {"time": ("-o", "--output"), "strace": ("-o", "--output"), "ltrace": ("-o", "--output")}
 
 
@@ -251,6 +252,8 @@ def strip_prefix(name: str, w: list[str], marks: list[str]) -> list[str]:
                 if c in short:                      # 値は同じ語の残りか、次の語
                     key, value = "-" + c, a[i + 1:] or (w.pop(0) if w else None)
                     break
+        if name == "sudo" and key in ("-R", "--chroot"):
+            marks.append(f"@apart={name} {key}")
         if value is None:
             continue
         if key in PREFIX_CHDIR.get(name, ()):
@@ -264,7 +267,7 @@ def strip_prefix(name: str, w: list[str], marks: list[str]) -> list[str]:
 
 def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
     """(前置きの環境の指定, 前置き（VAR=x・env・nice・timeout N・sudo など）を外した語)。
-    前置きの指定が場所やファイルを持てば、環境の指定の並びに @cd=・@out= の印が混じる。eval と watch は sh -c の形にする。"""
+    前置きの指定が場所やファイルを持てば、環境の指定の並びに @cd=・@out= の印、別の名前空間・別の根を作る物なら @apart= の印が混じる。eval と watch は sh -c の形にする。"""
     env, w = [], list(words)
     while w:
         name = w[0].rpartition("/")[2]
@@ -284,6 +287,7 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
         elif name == "setarch" and w[1:2] and w[1].startswith("-"):     # arch を省いた形
             w = strip_prefix("linux64", w[1:], env)
         elif name in PREFIXES:
+            env += [f"@apart={name}"] * (name in APART)
             w = strip_prefix(name, w[1:], env)
             if name in ("xargs", "parallel"):       # 引数が後から足される印
                 env.append("@args=")

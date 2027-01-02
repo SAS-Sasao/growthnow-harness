@@ -489,6 +489,8 @@ class Guard:
             files = g.files()
             self.dirs += sorted({f.rpartition("/")[0] for f in files} - {"", *self.dirs})
             return {f for f in files if f not in listed and last.match(f.rpartition("/")[2]) and g.held(f) and any(g.affects(f, t) for t in self.held)}
+        except MemoryError:
+            raise
         except Exception:                           # 定義が書きかけ（原本だけ直した）。定義そのものの違いは別に見る
             self.unsure = True
             return set()

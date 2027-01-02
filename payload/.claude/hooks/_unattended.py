@@ -603,13 +603,18 @@ ONE_WORD = (awk_reason, sed_reason)                              # 式は、値�
 def env_reason(env: list[str]) -> str | None:
     for e in env:
         name, _, value = e.partition("=")
+        if name == "@apart":
+            return f"{value} は、人がいない間は使わない（処理の一覧や根を分けると、ほかの守りから見えなくなる）"
         if RUN_ENV.fullmatch(name.rstrip("+")) and value not in SAFE_VALUES:
             return f"{name} を付けて走らせない（後ろで走る物や読む設定が変わる）"
     return None
 
 
 def later_reason(words: list[str]) -> str | None:
-    """xargs・parallel の後ろの名前が、渡す物で決まる形（xargs env など）なら、その理由。何も書かない xargs は写すだけ。"""
+    """前置きだけで決まる理由: 別の名前空間・別の根（後ろに何も書かなければシェルが起きる）と、xargs・parallel の後ろの名前が渡す物で決まる形（xargs env など）。
+    何も書かない xargs は写すだけ。"""
+    if reason := env_reason([e for e in unwrap(words)[0] if e.startswith("@apart=")]):
+        return reason
     i = next((i for i, w in enumerate(words) if w.rpartition("/")[2] in ("xargs", "parallel")), None)
     if i is None or unwrap(words)[1]:
         return None

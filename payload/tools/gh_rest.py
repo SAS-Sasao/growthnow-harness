@@ -166,7 +166,9 @@ def _with_rest(root: pathlib.Path, body: str) -> str:
     try:
         import after_guard
         return after_guard.pr_body(root, body)
-    except Exception as e:
+    except ImportError:                     # この守りの無いリポジトリ（基盤）
+        return body
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"gh_rest: 守る物の違いを本文に付けられなかった（{type(e).__name__}）", file=sys.stderr)
         return body
 

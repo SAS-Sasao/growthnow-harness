@@ -5,6 +5,7 @@ import pathlib
 import re
 import sys
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -29,6 +30,7 @@ def test_引数の表が道具と同じ():
     assert rows == [a.form for a in build_scope.ARGS]
 
 
+@pytest.mark.listing
 def test_打ち方の例は全部_道具が読める形(tmp_path):
     base = tmp_path / "docs/02-design"
     for rel, items in {"05-modules/modules.yaml": [{"id": "MD-01", "name": "order", "label": "受注", "layer": "domain", "fn": ["FN-001"]},

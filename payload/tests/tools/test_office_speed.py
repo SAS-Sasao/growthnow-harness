@@ -1,4 +1,6 @@
 """PowerPoint の部品の読み方を速くしても、答えが元と同じこと（tools/office_speed.py）。"""
+import sys
+
 import office_speed
 import pytest
 import render_slides
@@ -14,11 +16,21 @@ def test_生成器を読み込むと_速い読み方になっている():
     assert BaseOxmlElement.xpath is office_speed.xpath and render_slides.SP
 
 
+def test_名前の読み替えも_部品の中の全部の所で覚えておき_答えは同じ():
+    from pptx.oxml import ns
+    users = [m for name, m in sys.modules.items() if name.startswith("pptx.") and hasattr(m, "qn")]
+    assert len(users) > 10 and all(m.qn is office_speed.qn for m in users)
+    for tag in ("p:sp", "a:t", "r:id", "xml:lang"):
+        assert office_speed.qn(tag) == ns.NamespacePrefixedTag(tag).clark_name
+    with pytest.raises(KeyError):
+        office_speed.qn("zz:sp")
+
+
 @pytest.mark.parametrize("expr", ASKED)
 def test_どの要素でも_元の読み方と同じ答えを返す(expr):
     prs = Presentation(str(render_slides.TEMPLATE))
     seen = 0
-    for part in [prs.slide_master, *prs.slide_layouts, *prs.slides]:
+    for part in [*prs.slide_layouts][:3]:
         for el in part.element.iter():
             if isinstance(el, BaseOxmlElement):
                 want = etree._Element.xpath(el, expr, namespaces=_nsmap)

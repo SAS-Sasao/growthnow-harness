@@ -2970,7 +2970,7 @@ def book_weight(item) -> int:
     """冊の重さの目安（秒）。並べて作るとき、重い冊から始めて終わりをそろえる。外れても遅くなるだけで、できる物は変わらない。"""
     d = item[0]
     fmts = d.get("formats") or ["html"]
-    return (40 if d.get("xlsx") == "programs" else 25 if d.get("xlsx") == "wbs" else 12 if d.get("each") or d.get("xlsx") == "design" else 3 if "xlsx" in fmts else 0) \
+    return (25 if d.get("xlsx") == "wbs" else 12 if d.get("each") or d.get("xlsx") == "design" else 3 if "xlsx" in fmts else 0) \
         + (15 if "pptx" in fmts else 0) + (2 if "html" in fmts else 0)
 
 
@@ -3226,14 +3226,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                          folder=(lambda lv: out / DP.level_doc_dir(d, lv)) if d.get("per_level") else None)
             warnings += [f"{d['id']}: {x}" for x in w]
             files += [p.relative_to(out).as_posix() for p in books]
-        elif "xlsx" in fmts and not form and d.get("xlsx") == "programs":   # プログラム一覧（元はソース。tools/program_list.py）
-            import program_list
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "programs":   # プログラム一覧。案件の書いた読み手を走らせるので、ここでは作らない（作るのは tools/program_list.py book だけ）
             name = f"{stem}.xlsx"
-            if slides != "plan":   # 原本との照合（--check）では作らない。ソースとのずれは program_list.py の check が見る
-                warnings += [f"{d['id']}: {x}" for x in program_list.render_book(root, out / name)]
-            if (out / name).exists() or slides == "plan" and (root / OUT / name).exists():
+            if any((x / name).exists() for x in (out, root / OUT)):
                 files.append(name)
-                internal_files.append(f"{stem}{program_list.SIZES}")   # 見積の道具が読む、同じ集計の文字の表
+                internal_files.append(f"{stem}{DP.SIZES}")   # 見積の道具が読む、同じ集計の文字の表
+            else:
+                warnings.append(f"{d['id']}: 本がまだ無い。uv run python tools/program_list.py book で作る（ソースから作るので、ここでは作らない）")
         elif "xlsx" in fmts and not form and d.get("xlsx") == "phases":   # フェーズ完了台帳（tools/phase_close.py）
             import phase_close
             name = f"{stem}.xlsx"

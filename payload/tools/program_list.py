@@ -32,7 +32,6 @@ TABLE = "docs/00-project/program-list.tsv"
 DOC = "DOC-B10"                                  # 文書の目録の番号。本の置き場所と名前は、ほかの成果物と同じく目録から決まる
 HEAD = ("区分", "パス", "業務機能", "モジュール", "種類", "規模に数える", "実コード", "全部の行", *S.TEST_KINDS)
 UNKNOWN = "数えられない"
-SIZES = "_規模.tsv"                              # 本の隣に置く集計の名前の終わり
 SIZE = ("業務機能", "名前", "本数", "実コード", "キロライン", "うち数えられない本数", *S.TEST_KINDS)
 INWARD = (".github/", ".devcontainer/")           # 開発の仕組みのファイル。本には載せない
 SHOWN = 30                                       # 1 度に出すずれの行
@@ -119,10 +118,11 @@ def _plain(x):
 
 
 def digest(m: dict) -> str:
-    """本に出る中身の指紋。一覧に無い説明・呼び合い・設計の名前・分け方も入れる。日付とソースの控えは入れない（中身が同じなら古くない）。"""
+    """本に出る中身の指紋。一覧に無い説明・呼び合い・設計の名前・分け方も入れる。日付とソースの控え、文書と配った道具の本数は入れない（ソースが同じなら古くない）。"""
     d, keys = m["design"], ("areas", "modules", "rows", "sources", "unknown_tests", "tests", "edges", "missing_modules")
     refs = sorted({x for r in m["rows"] for x in r["ids"]} | {*m["missing_modules"]})
-    shown = [table(m), {k: m[k] for k in keys}, m["plan"].data, {x: d.name(x) for x in refs}, d.table_names]
+    ours = {k: {p: why for p, why in v.items() if why not in (S.GIVEN, S.AROUND)} for k, v in m["sources"].items()}
+    shown = [table(m), {k: m[k] for k in keys} | {"sources": ours}, m["plan"].data, {x: d.name(x) for x in refs}, d.table_names]
     return hashlib.sha256(json.dumps(_plain(shown), ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
@@ -212,19 +212,7 @@ def make_book(m: dict, out: pathlib.Path) -> None:
     """Excel の本と、隣に同じ集計の TSV。"""
     import program_book
     program_book.build(m, out, digest(m))
-    out.with_name(out.stem + SIZES).write_text(size(table(m), m["areas"]), encoding="utf-8", newline="\n")
-
-
-def render_book(root: pathlib.Path, out: pathlib.Path) -> list[str]:
-    """文書一式の生成（render.py）から作る。中身が前の本と同じなら作り直さない。測れないときは前の本を残し、訳を返す。"""
-    import program_book
-    try:
-        m = S.measure(root)
-        if m["rows"] and not (out.is_file() and program_book.made_from(out) == digest(m)):
-            make_book(m, out)
-        return []
-    except S.CannotMeasure as e:
-        return [*e.why[:SHOWN], *([f"ほか {len(e.why) - SHOWN} 件"] if len(e.why) > SHOWN else [])]
+    out.with_name(out.stem + deliverable_paths.SIZES).write_text(size(table(m), m["areas"]), encoding="utf-8", newline="\n")
 
 
 def main(argv: list[str] | None = None) -> int:

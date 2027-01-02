@@ -330,7 +330,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 説明を書けない形（CSV・JSON など）には求めない。</p>
 <p><code class="nw">check --book</code> は納める前に使う。分け方か Excel が無い・Excel が一覧より古い・<strong>本に社内の語が残っている</strong>ときも止める。</p>
 <h2 id="s-Excel-の本">Excel の本</h2>
-<p><code class="nw">book</code> は、一覧と同じソースから、文書の目録の DOC-B10 の置き場所に本を作る。案件がこの文書を「作成する」と決めると（<code>docs/00-project/tailoring.yaml</code>）、文書一式の生成（<code class="nw">render.py</code>）からも同じ本が出る。中身が前の本と同じなら作り直さない。同じソースからは、いつ・どこで作っても同じバイトの本になる。</p>
+<p><code class="nw">book</code> は、一覧と同じソースから、文書の目録の DOC-B10 の置き場所に本を作る。案件がこの文書を「作成する」と決めると（<code>docs/00-project/tailoring.yaml</code>）、文書一式（<code class="nw">render.py</code>）の成果物一覧に載る。本を作るのは <code class="nw">program_list.py book</code> だけで、<code class="nw">render.py</code> は作らない（無ければ、作り方を知らせる）。案件が書いた読み手を走らせる道具を 1 つに絞り、人がいない間は、main に入って承認された読み手だけが走るようにするため。同じソースからは、いつ・どこで作っても同じバイトの本になる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>

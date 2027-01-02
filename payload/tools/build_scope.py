@@ -750,10 +750,12 @@ def main(argv: list[str] | None = None) -> int:
             if a.approved:
                 p, a.by = approved(root, root / a.approved)
                 a.seen = p.seen
-            elif unattended():
-                raise ScopeError("人がいない実行では、答えを引数で受け取らない。一覧を Issue か受け箱に出して止める")
             else:
-                _, p = resolve(root, rest, a.add, a.drop)
+                call, p = resolve(root, rest, a.add, a.drop)
+                if before := answered(root, call, p):                     # 続きで範囲が同じなら、前に答えた人を写す
+                    a.by, a.seen = str(before["answered_by"]), p.seen
+                elif unattended():
+                    raise ScopeError("人がいない実行では、答えを引数で受け取らない。一覧を Issue か受け箱に出して止める")
             record(root, root / a.run, p, a.by, a.seen)
             print(pr_text(p, a.by))
             return 0

@@ -53,6 +53,7 @@ def here(monkeypatch):
     """人がいる間として回す。人がいない間の照らしは test_entry_tools.py が見る。"""
     for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(tool(), "working", lambda root: None)       # 隣の試験を、無人の作業と見ない（own_tools.py）
 
 
 @pytest.fixture

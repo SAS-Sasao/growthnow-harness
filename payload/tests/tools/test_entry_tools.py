@@ -351,6 +351,15 @@ def test_任せた印は_同じ案件のどの作業の木にあっても見て_
     assert went(places["案件"], "普通")[0]
 
 
+def test_案件の中かは_worktreeとリンクの先も見る(places, launch, monkeypatch, tmp_path):
+    monkeypatch.setattr(launch, "HOME", places["案件"])
+    (tmp_path / "way").symlink_to(places["worktree"])
+    for at in (places["案件"] / "nai/x", places["worktree"] / "x", tmp_path / "way/x"):
+        assert launch.inside(tmp_path / "写し", at), at
+    assert launch.inside(tmp_path / "写し", tmp_path / "写し/x")       # Git でない写し
+    assert not launch.inside(tmp_path / "写し", places["別の案件"] / "x") and not launch.inside(places["案件"], tmp_path / "x")
+
+
 def test_GitHubの_containerのjobと_記録が無い時は_進め方を言う(places):
     ready("切り離す")
     ran, said = went(places["案件"], "切り離す")

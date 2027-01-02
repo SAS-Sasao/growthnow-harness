@@ -1,0 +1,26 @@
+# 部品の入口（script/gn/<部品>/）を走らせる共通の部品（tools/stacks/launch.py）の単体の仕様（内の輪）。試験は tests/tools/test_stack_launch.py
+# 入口を起こす所がここだけである事と、人がいない間の承認の照らしは tests/tools/test_entry_tools.py
+target: tools/stacks/launch.py
+items:
+  - id: SL-UT-01
+    what: 渡すのは、動くのに要る物だけ。手元の接続の設定・鍵・道具の内部の名前は、名前を数えなくても渡らない
+    kept: [PATH, HOME, USER, SHELL, LANG, LC_ALL, LC_CTYPE, TZ, TMPDIR, CI, HTTP_PROXY, https_proxy, NO_PROXY, all_proxy, SSL_CERT_FILE, SSL_CERT_DIR, CURL_CA_BUNDLE, REQUESTS_CA_BUNDLE, NODE_EXTRA_CA_CERTS]
+    dropped: [DATABASE_URL, DB_HOST, PGHOST, PGSERVICE, PGHOSTADDR, MYSQL_UNIX_PORT, SPRING_DATASOURCE_URL, DOCKER_HOST, DOCKER_CONTEXT, COMPOSE_FILE, GITHUB_TOKEN, GITHUB_ENV, GH_TOKEN, AWS_SECRET_ACCESS_KEY,
+              ANTHROPIC_API_KEY, GROWTHNOW_LOOP, CONTRACT_REPORT, PYTHONPATH, PYTEST_ADDOPTS, LD_PRELOAD, BASH_ENV, JAVA_HOME, XPATH, MY_HOME, LC, PATH_X, path]
+  - {id: SL-UT-02, what: 定義の env.pass に書いた名前は渡る。手元に無い名前は黙って飛ばす}
+  - {id: SL-UT-03, what: 道具が決めた値は、手元の値と env.pass に勝つ}
+  - id: SL-UT-04
+    what: env.pass に、つなぐ先になり得る名前・鍵の名前・機械と道具が使う名前は書けない（定義の確かめで止まる）
+    passes: [JAVA_HOME, GOFLAGS, ANDROID_SDK_ROOT]
+    refused: [DB_NAME, MY_DB_NAME, APP_HOST, PGHOSTADDR, DB_SERVER, HTTP_PORT, DATABASE_URL, APP_URL, APP_DSN, SERVICE_URI, PGSERVICE, PGUSER, MYSQL_HOME, GH_TOKEN, APP_SECRET, API_KEY, DB_PASSWORD, APP_PASS, GITHUB_ENV, COMPOSE_FILE, DOCKER_CONTEXT,
+              GN_RESULTS, LD_PRELOAD, BASH_ENV, PATH, HTTP_PROXY, java_home, "A B", 3]
+  - {id: SL-UT-05, what: 落ちた時だけ、渡さなかった名前を 1 行で出す。値は出さない}
+  - {id: SL-UT-06, what: 終わらない入口は、時間の上限で、残した子ごと止める}
+  - {id: SL-UT-07, what: 正常に終わった後も、残した子を止める}
+  - {id: SL-UT-08, what: 出力が上限を超えたら止める。上限までは全部読める}
+  - {id: SL-UT-09, what: 走りながら出力を見せられる。最後の分も落とさない}
+  - {id: SL-UT-10, what: 実行の印が無い・CRLF・ファイルが無い入口は、部品の名前と直し方を出す}
+  - {id: SL-UT-11, what: 出力は、合わせても・分けても受けられる}
+  - {id: SL-UT-12, what: 入力を待つ入口は、待ち続けない}
+  - {id: SL-UT-13, what: 常駐する入口は、起こした側が急に止められても、子ごと止まる}
+  - {id: SL-UT-14, what: 常駐する入口を止める時は、先に止める合図を送り、聞かなければ止め切る}

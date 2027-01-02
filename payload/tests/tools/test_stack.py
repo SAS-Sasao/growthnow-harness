@@ -686,10 +686,10 @@ def test_無い共通部品を出どころにしたら_U2(tmp_path):
 
 
 def test_画面を自分で定義した案件で_共有の部品の_UT_が_1_件も無ければ知らせる(tmp_path):
-    (row,) = shared_case(tmp_path, "  - {id: UT-001, expected: a}\n")
+    (row,) = shared_case(tmp_path, "  - {id: UT-001, name: 受注の合計, expected: a}\n")
     assert row[:2] == ("warn", "U1") and "front" in row[2] and "共有の部品" in row[2]
 
 
 def test_既存の画面を使う案件には_共有の部品の_UT_を求めない(tmp_path):
-    assert shared_case(tmp_path, "  - {id: UT-001, expected: a}\n", screens=False) == []
+    assert shared_case(tmp_path, "  - {id: UT-001, name: 受注の合計, expected: a}\n", screens=False) == []
 

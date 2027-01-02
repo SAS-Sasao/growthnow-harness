@@ -8,7 +8,7 @@
 - 汎用版の道具は、TOOLS に載せた名前（@environment など）で指す。文をその場で走らせる形と、ほかの命令は、受ける道が無い
 - 渡す環境変数は KEPT（動くのに要る物）と、定義の env.pass に書いた名前と、values（道具が決めた値）だけ。手元の接続の設定や鍵は、数え上げなくても渡らない
 - values は、起こす・打つたびに作って渡す（始めに写し取ると、DB を起こし直した後に古い番号を渡す）
-- 人がいない間は、起こす直前に、入口の置き場が main に入った物（人が承認した物）と同じかを照らし、違えば起こさない。どの道具・台本・試験から呼んでも、ここを通る
+- 人がいない間（この案件のどこかで無人の会話が動いている間も）は、起こす直前に、入口の置き場が main に入った物（人が承認した物）と同じかを照らし、違えば起こさない。どの道具・台本・試験から呼んでも、ここを通る
 - 走らせた組は、終わった後も組ごと止める。時間と出力の大きさに上限がある
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -42,6 +43,7 @@ SECRET = re.compile(r"TOKEN|SECRET|KEY|PASS|PWD")
 HOME = pathlib.Path(__file__).resolve().parents[2]                  # この道具が入っている案件
 PROC = pathlib.Path("/proc")
 MARKS = ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD")                        # 人がいない間の目印（値は 1）。守りの側の who・lead_session と同じ
+ACTIVE = ".claude/state/lead/active"                                # 会話の途中で任せた印。その会話の環境には目印が無い
 
 
 @dataclasses.dataclass(frozen=True)
@@ -119,6 +121,73 @@ def _left_out(part: dict, values: dict[str, str] | None) -> str:
 
 
 # ---------------------------------------------------------------- 承認
+def _environ(pid: str) -> dict[str, str]:
+    """その処理を起こした時の環境。後から、子の命令では変えられない。読めない物（ほかの人の物）は空。"""
+    try:
+        raw = (PROC / pid / "environ").read_bytes()
+    except OSError:
+        return {}
+    return dict(x.split("=", 1) for x in os.fsdecode(raw).split("\0") if "=" in x)
+
+
+def _marked(env: dict[str, str]) -> bool:
+    return any(env.get(m) == "1" for m in MARKS)
+
+
+def _sessions():
+    """無人の目印つきで起こされて、今も生きている処理。（番号, 名前, 作業場所）。"""
+    if (PROC / "self/stat").exists():
+        for d in PROC.iterdir():
+            if d.name.isdigit() and _marked(env := _environ(d.name)):
+                with contextlib.suppress(OSError):                  # 見ている間に終わった
+                    yield d.name, (d / "comm").read_text(encoding="utf-8", errors="replace").strip(), env.get("CLAUDE_PROJECT_DIR") or os.readlink(d / "cwd")
+        return
+    with contextlib.suppress(OSError):                              # /proc の無い機械（Mac）。ps が環境を出す処理だけ
+        said = subprocess.run(["ps", "-axEww", "-o", "pid=,command="], capture_output=True, text=True, errors="replace").stdout
+        for pid, _, rest in (line.strip().partition(" ") for line in said.splitlines()):
+            env = dict(re.findall(r"(?:^|\s)([A-Za-z_]\w*)=(.*?)(?=\s+[A-Za-z_]\w*=|\s*$)", rest))
+            if _marked(env):
+                yield pid, rest.split()[0].rpartition("/")[2], env.get("CLAUDE_PROJECT_DIR") or env.get("PWD", "")
+
+
+def _case(at) -> tuple[pathlib.Path | None, pathlib.Path | None]:
+    """その場所がある案件（Git の共通の場所。worktree はどれも同じ）と、作業の木の頭。Git は呼ばない（環境変数と PATH で答えが変わる）。"""
+    at = pathlib.Path(os.path.realpath(at))
+    for top in (at, *at.parents):
+        link = top / ".git"
+        if link.is_dir():
+            return pathlib.Path(os.path.realpath(link)), top
+        if link.is_file():
+            own = pathlib.Path(os.path.realpath(top / link.read_text(encoding="utf-8").partition("gitdir:")[2].strip()))
+            common = own / "commondir"
+            return pathlib.Path(os.path.realpath(own / common.read_text(encoding="utf-8").strip())) if common.is_file() else own, top
+    return None, None
+
+
+def inside(root, at) -> bool:
+    """at が、この案件（root か、この道具のある案件。worktree も）の中か。リンクはたどった先で見る。"""
+    at = pathlib.Path(os.path.realpath(at))
+    return any(at.is_relative_to(os.path.realpath(x)) or (_case(x)[0] and _case(at)[0] == _case(x)[0]) for x in (root, HOME))
+
+
+def working(root) -> str | None:
+    """この案件（root と、この道具のある案件）で、無人の作業が今動いていれば、その説明。呼んだ側の環境変数・親・端末は見ない。"""
+    cases = {c: top for c, top in map(_case, (root, HOME)) if c}
+    for pid, name, at in _sessions():
+        if _case(at)[0] in cases:
+            return f"この案件で無人の作業が動いている（{name}、番号 {pid}）"
+    for common, top in cases.items():
+        trees = {top, common.parent}
+        for f in common.glob("worktrees/*/gitdir"):
+            with contextlib.suppress(OSError):
+                trees.add(pathlib.Path(f.read_text(encoding="utf-8").strip()).parent)
+        below = HOME.relative_to(_case(HOME)[1]) if _case(HOME)[0] == common else pathlib.Path()     # 案件が、リポジトリの中のフォルダにある時
+        for mark in sorted(t / b / ACTIVE for t in trees for b in {pathlib.Path(), below}):
+            if os.path.lexists(mark):
+                return f"この案件で無人の作業が動いている印がある（{mark}）。その作業が終わっているなら、人が端末で `rm {shlex.quote(str(mark))}` を打って外す"
+    return None
+
+
 def chain():
     """自分から親へたどったプロセス。（名前, 端末を持つ会話の頭か, 環境変数）。読めない環境変数は空。"""
     pid = os.getpid()
@@ -129,11 +198,7 @@ def chain():
             except OSError:                                         # たどる間に消えた
                 return
             _, parent, _, session, tty = rest.split()[:5]
-            try:
-                raw = (PROC / str(pid) / "environ").read_bytes()
-            except OSError:                                         # ほかの人の物
-                raw = b""
-            yield name, tty != "0" and session == str(pid), dict(x.split("=", 1) for x in os.fsdecode(raw).split("\0") if "=" in x)
+            yield name, tty != "0" and session == str(pid), _environ(str(pid))
             pid = int(parent)
         return
     with contextlib.suppress(OSError):                              # /proc の無い機械（Mac）。環境変数は見えない
@@ -148,11 +213,11 @@ def unattended() -> bool:
     """人がいない間か。目印は env -u などで外せるので、親のプロセスの物も見る。
     目印が無くても、人が打ったと言えるのは、親をたどって端末の殻か、会話か、GitHub の job に行き着く時だけ。切り離された処理は、人がいないと見る。
     GitHub の job は変数（GITHUB_ACTIONS など）で見ない。手元でも、切り離した後でも付けられる。"""
-    if any(os.environ.get(m) == "1" for m in MARKS) or os.path.lexists(HOME / ".claude/state/lead/active"):
+    if _marked(os.environ) or os.path.lexists(HOME / ACTIVE):
         return True
     there = False
     for name, leads, env in chain():
-        if any(env.get(m) == "1" for m in MARKS):
+        if _marked(env):
             return True
         there |= leads or name in ("claude", "Runner.Worker")
     return not there
@@ -167,16 +232,23 @@ def outside(root: pathlib.Path, path: str) -> bool:
 def unapproved(root: pathlib.Path, path: str, past: bool = False) -> str | None:
     """人がいない間に起こしてはいけない入口なら、その理由。
     見る中身は root の入口、比べる記録はいつも HOME の物（別の場所に作った写しの記録は信じない）。past は、main が前に指した版も通す。"""
-    if not unattended():
+    busy = working(root)
+    if not busy and not unattended():
         return None
     try:
         sys.path.insert(0, str(HOME / ".claude/hooks"))
-        from _definition import entry_changed
+        from _definition import RECORD, entry_changed, entry_tree
+        known = entry_tree(HOME, RECORD) is not None
         off = entry_changed(pathlib.Path(os.path.abspath(root)), record=HOME, past=past)
     except Exception as e:                                          # 照らせなければ、起こさない
-        off = f"照らせない: {type(e).__name__} {e}"
-    return off and (f"入口（{path}）を起こさない。script/gn/ が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる。"
-                    "人がいるなら、端末か会話から打つ（切り離した処理と定時の処理は、人がいないと見る）")
+        known, off = True, f"照らせない: {type(e).__name__} {e}"
+    if not off:
+        return None
+    why = (f"script/gn/ が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる" if known else
+           "main の記録が読めないので、承認された入口かを照らせない。`git fetch origin main` をしてから回す")
+    now = (f"{busy}。終わるのを待つか、別の複製で試すか、承認して main に入れる" if busy else
+           "人がいるなら、端末か会話から打つ（切り離した処理と定時の処理は、人がいないと見る）。GitHub の job なら、`container:` を使わない job で回す")
+    return f"入口（{path}）を起こさない。{why}。{now}"
 
 
 # ---------------------------------------------------------------- 走らせる

@@ -632,6 +632,22 @@ def test_決まった形の文に_知らない語を_1_つ足すと_どこに足
     assert seen > 300
 
 
+@pytest.mark.parametrize("more", ["末尾に合計の行", "囲みは二重引用符", "ZIP で固める", "1 行目は処理日"])
+def test_読んだ項目に当たらない決まりも_読めない記述として仮に数える(more):
+    for key in ("format", "method"):
+        itf = file_if(BASE.values())
+        itf[key] += "。" + more
+        assert values(itf)[1] == {"読めない記述"}, (key, more)
+    api = {"id": "IF-09", "name": "x", "direction": "送る", "method": "API（HTTPS・GET・JSON・OAuth 2.0）", "path": "/a", "fields": [{"name": "A", "type": "int"}]}
+    assert "読めない記述" in values(api)[1]
+
+
+@pytest.mark.parametrize("item", list(BASE))
+def test_同じ値が_2_か所にあり_片方に読めない条件が付いていれば仮(item):
+    itf = file_if(BASE.values()) | {"note": "月末だけは " + BASE[item]}
+    assert item in values(itf)[1], itf
+
+
 def test_決まった形の文から_1_字落としても_違う値を黙って決めない():
     itf = file_if(BASE.values())
     base = values(itf)[0]

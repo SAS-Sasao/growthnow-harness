@@ -689,6 +689,18 @@ def test_別の守りに断られた_Write_の印は_1_分で消え_別の担当
     assert "tools/refs.py" in b.before("ls")["stop"]
 
 
+def test_戻す中身がどこにも無ければ_ファイルを動かさず_人を呼ぶ(case):
+    """commit していない確定した試験は、Git の掃除で控えの中身が消えることがある。"""
+    talk, rel = Talk(case, "implementer"), "tests/unit/g/test_g.py"
+    put(case, rel, "def test_UT700():\n    assert 1\n")
+    tool(case, "tools/test_lock.py", "lock", "--feature", "g")
+    assert talk.bash("ls")["stop"] is None
+    sh(case, "git gc -q --prune=now")
+    assert rel in talk.bash(f"echo x > {rel}")["stop"]
+    said = talk.restore()["stop"]
+    assert rel in said and "人を呼ぶ" in said and RESTORE not in said and (case / rel).read_text() == "x\n"
+
+
 # ---------------------------------------------------------------- 時間
 @pytest.fixture(scope="module")
 def big(template, tmp_path_factory):

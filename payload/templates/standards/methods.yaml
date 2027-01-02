@@ -9023,4 +9023,6 @@ no_method:
 - {target_kind: check, target: FA3, category: 汎用版の作りの決め, ref: 守る原則ごとに、実在するシナリオか単体テストを 1 つ以上つなぐ（docs/changes/2026-12-31-function-anchor-sheet.md）}
 - {target_kind: check, target: FA4, category: 汎用版の作りの決め, ref: 凍結の後に機能要件が変わったことを実装の始めに知らせる（docs/changes/2026-12-31-function-anchor-sheet.md）}
 - {target_kind: check, target: D14.線, category: 汎用版の作りの決め, ref: ER 図の箱を道具が並べた結果に残った線の交わりを数で知らせる（docs/changes/2026-12-31-er-diagrams.md）}
+- {target_kind: check, target: TF1, category: 汎用版の作りの決め, ref: 技術と置き場所の組を公式の頁から作った表と照らし、設計で確定した使えない組を凍結で止める（docs/changes/2027-01-02-tech-fit.md）}
+- {target_kind: check, target: TF2, category: 汎用版の作りの決め, ref: 要件の案の使えない組と、条件つき・未確認の組は、止めずに知らせる（docs/changes/2027-01-02-tech-fit.md）}
 - {target_kind: check, target: V5, category: オーナー指摘, ref: 画面を持たない機能要件は、画面の代わりに何で作るかを書く（画面と使う人の表と一緒に出す、機能要件と画面の対応の表）}

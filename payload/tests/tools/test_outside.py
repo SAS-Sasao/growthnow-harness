@@ -23,7 +23,6 @@ import source_yaml as yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]       # 汎用版では payload、案件では案件の根
 TOOLS = ROOT / "tools"
-OUTSIDE = TOOLS / "stacks/outside.py"
 DEF = "docs/02-design/00-architecture/build-definition.yaml"
 
 # ---------------------------------------------------------------- 同じ働きのアプリを、違う言語で
@@ -41,12 +40,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == "/old": return self.reply(302, "", Location="/health")
         if self.path == "/env": return self.reply(200, json.dumps(dict(os.environ)))
         if self.path.startswith("/echo"): return self.reply(200, self.path)
-        if self.path == "/marked": return self.reply(404, "GN_NOT_IMPLEMENTED")
+        if self.path in ("/marked404", "/marked405"): return self.reply(int(self.path[-3:]), "GN_NOT_IMPLEMENTED")
         if self.path == "/sjis": self.send_response(200); self.end_headers(); return self.wfile.write("受注".encode("cp932"))
         if self.path == "/cut": self.send_response(200); self.send_header("Content-Length", "99"); self.end_headers(); return self.wfile.write(b"ab")
         if self.path in ("/huge", "/drip"):
-            self.send_response(200); self.end_headers()
-            while True: self.wfile.write(b"x" * (1 << 20 if self.path == "/huge" else 1)); self.wfile.flush(); time.sleep(0 if self.path == "/huge" else 0.05)
+            self.send_response(200); self.end_headers(); end = time.time() + 10
+            while time.time() < end: self.wfile.write(b"x" * (1 << 20 if self.path == "/huge" else 1)); self.wfile.flush(); time.sleep(0 if self.path == "/huge" else 0.05)
         if self.path == "/die": self.reply(200, "bye"); self.wfile.flush(); os._exit(3)
         self.reply(404, "404 page not found")
     def do_POST(self):
@@ -150,6 +149,13 @@ def gone(port: int, seconds: float = 15) -> bool:
     return not used(port)
 
 
+def sweep(root: pathlib.Path) -> None:
+    """この試験の案件で動いているアプリだけを止める。"""
+    for pid in subprocess.run(["pgrep", "-f", "apps/api/app.py"], capture_output=True, text=True).stdout.split():
+        if os.path.realpath(f"/proc/{pid}/cwd") == str(root.resolve()):
+            os.kill(int(pid), signal.SIGKILL)
+
+
 def script(root: pathlib.Path, rel: str, text: str) -> None:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -175,16 +181,18 @@ def define(root: pathlib.Path, components: list[dict]) -> None:
     assert p.returncode == 0, p.stdout + p.stderr
 
 
-def component(port: int | None, name: str = "api", **entry) -> dict:
-    """部品 1 つの定義。port が無ければ終わる部品。"""
-    absent = {k: "この試験では使わない" for k in ("setup", "build", "test", "lint", "env", "stack", "dependency_commands", "screens") if k not in entry}
+def component(port: int | None, name: str = "api", db: bool = False, **entry) -> dict:
+    """部品 1 つの定義。port が無ければ終わる部品。db は、DB を使う部品。"""
+    absent = {k: "この試験では使わない" for k in ("setup", "build", "test", "lint", "env", "stack", "dependency_commands", "screens") if k not in entry and not (db and k == "env")}
+    if db and "db_reset" not in entry:
+        absent["db_reset"] = "この試験では戻さない"
     return {"id": name, "roots": [f"apps/{name}"], "files": {"source": [f"apps/{name}/**"]},
             "entry": {"start": f"script/gn/{name}/start", **{k: f"script/gn/{name}/{k}" for k in entry}},
-            "red": {"marker": "GN_NOT_IMPLEMENTED"},
+            "red": {"marker": "GN_NOT_IMPLEMENTED"}, **({"env": {"services": "docker/services.yaml"}} if db else {}),
             "alive": {"url": f"http://127.0.0.1:{port}/health", "expect": 200} if port else {"exit": 0}, "absent": absent}
 
 
-def project(root: pathlib.Path, state: str = "実装", lang: str = "python", **entry) -> int:
+def project(root: pathlib.Path, state: str = "実装", lang: str = "python", db: bool = False, **entry) -> int:
     """入口 start だけで起きるアプリと、シナリオ 2 本の案件。返すのは番号（ポート）。"""
     port, (cmd, name, *_) = free_port(), LANGS[lang]
     subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -196,9 +204,23 @@ def project(root: pathlib.Path, state: str = "実装", lang: str = "python", **e
         script(root, f"script/gn/api/{k}", text)
     if "start" not in entry:
         script(root, "script/gn/api/start", f"#!/bin/sh\n'{cmd}' apps/api/{name}\n")       # exec しない。子が残らないことも見る
-    define(root, [component(port, **{k: v for k, v in entry.items() if k != "start"})])
+    define(root, [component(port, db=db, **{k: v for k, v in entry.items() if k != "start"})])
     app(root, state, lang)
     return port
+
+
+# DB をそろえる道具（tools/stacks/environment）の代わり。この試験は Docker を使わない。db_reset の入口を打つ所だけが本物と同じ
+FAKE_DB = '''import pathlib, subprocess, sys, types
+class Failed(Exception): pass
+class CannotRun(Exception): pass
+class Environment:
+    values = {"PGHOST": "127.0.0.1", "PGPORT": "55432"}
+    def __init__(self, root): self.root = pathlib.Path(root)
+    def reset(self):
+        for f in sorted(self.root.glob("script/gn/*/db_reset")): subprocess.run([str(f)], cwd=self.root, check=True)
+m = types.ModuleType("stacks.environment"); m.Environment, m.Failed, m.CannotRun = Environment, Failed, CannotRun
+sys.modules["stacks.environment"] = m
+'''
 
 
 def env(**more) -> dict:
@@ -206,8 +228,10 @@ def env(**more) -> dict:
     return {**keep, "PYTHONPATH": str(TOOLS), **more}
 
 
-def pytest_in(root: pathlib.Path, *args, **more) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(args or [TEST])], cwd=root, env=env(**more),
+def pytest_in(root: pathlib.Path, *args, db: bool = False, **more) -> subprocess.CompletedProcess:
+    write(root, "fakes/fake_db.py", FAKE_DB)
+    return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(["-p", "fake_db"] if db else []), *(args or [TEST])], cwd=root,
+                          env=env(**{"PYTHONPATH": os.pathsep.join([str(TOOLS), str(root / "fakes")]), **more}),
                           capture_output=True, text=True, timeout=120)
 
 
@@ -313,9 +337,9 @@ def test_番号が使われていれば_前のアプリを試さずに止まる(
 
 def test_組み立てと初期化と起動の順と_シナリオごとの初期化(tmp_path):
     log = "#!/bin/sh\necho NAME >> order.log\n"
-    port = project(tmp_path, build=log.replace("NAME", "build"), db_reset=log.replace("NAME", "db_reset"), seed=log.replace("NAME", "seed"),
+    port = project(tmp_path, build=log.replace("NAME", "build"), db_reset=log.replace("NAME", "db_reset"), seed=log.replace("NAME", "seed"), db=True,
                    start=f"#!/bin/sh\necho start >> order.log\nexec '{sys.executable}' apps/api/app.py\n")
-    p = pytest_in(tmp_path)
+    p = pytest_in(tmp_path, db=True)
     assert "2 passed" in p.stdout, p.stdout
     assert (tmp_path / "order.log").read_text().split() == ["build", "db_reset", "start", "db_reset"]
     assert gone(port, 0)
@@ -369,9 +393,7 @@ def test_止めても番号が空かなければ_黙って終わらない(tmp_pa
         with pytest.raises(outside().StackError, match=f"{port}.*止めた後"):
             a.stop()
     finally:
-        for pid in subprocess.run(["pgrep", "-f", "^" + sys.executable + " apps/api/app.py"], capture_output=True, text=True).stdout.split():
-            if os.path.realpath(f"/proc/{pid}/cwd") == str(tmp_path.resolve()):
-                os.kill(int(pid), signal.SIGKILL)
+        sweep(tmp_path)
     assert gone(port)
 
 
@@ -399,13 +421,8 @@ def database(monkeypatch, root: pathlib.Path, **wrong) -> list[str]:
     return calls
 
 
-def with_db(root: pathlib.Path) -> int:
-    port = project(root, db_reset="#!/bin/sh\n: > wiped\n")
-    write(root, "docker/services.yaml", "services: {}\n")
-    part = component(port, db_reset="")
-    del part["absent"]["env"]
-    define(root, [part | {"env": {"services": "docker/services.yaml"}}])
-    return port
+def with_db(root: pathlib.Path, **entry) -> int:
+    return project(root, db=True, **{"db_reset": "#!/bin/sh\n: > wiped\n", **entry})
 
 
 def test_DB_は_そろえる道具に戻させ_接続の値を部品に渡す(tmp_path, monkeypatch):
@@ -440,12 +457,130 @@ def test_DB_をそろえる道具に_ここで使う名前がある():
     assert callable(e.Environment.reset) and isinstance(e.Environment.values, property) and issubclass(e.Failed, Exception) and issubclass(e.CannotRun, Exception)
 
 
-@pytest.mark.parametrize("name", ["build", "db_reset"])
-def test_組み立てか初期化が落ちたら_入口の名前と出力を言って止まる(apps, name):
-    a, port = apps(**{name: "#!/bin/sh\necho 表が無い\nexit 2\n"})
-    with pytest.raises(outside().StackError, match=f"(?s)api.*{name}.*終了コード 2.*表が無い"), a.scenario():
+def test_つなぐ値は_起こすたびに読む(tmp_path, monkeypatch):
+    """DB の番号は起こすたびに変わる。始めに写し取ると、前の番号の DB につながる。"""
+    with_db(tmp_path)
+    calls = database(monkeypatch, tmp_path)
+    fake = sys.modules["stacks.environment"].Environment
+    monkeypatch.setattr(fake, "values", property(lambda self: {"PGPORT": str(50000 + len(calls))}))
+    a = outside().Apps(tmp_path)
+    for n in (1, 2):
+        with a.scenario():
+            assert a.http("GET", "/env").json()["PGPORT"] == str(50000 + n)
+        a.stop()
+
+
+def test_DB_がまだ無いときのつなぐ値の誤りは_環境の誤りとして言い_起こし方の確かめは通す(tmp_path, monkeypatch, capsys):
+    with_db(tmp_path)
+    database(monkeypatch, tmp_path)
+    fake = sys.modules["stacks.environment"]
+
+    def values(self):
+        raise fake.CannotRun("先に prepare を打つ")
+    monkeypatch.setattr(fake.Environment, "values", property(values))
+    with pytest.raises(outside().StackError, match="先に prepare を打つ"), outside().Apps(tmp_path).scenario():
+        pass
+    for args, code in ((["up", "--check"], 0), (["url", "api"], 0), (["up"], 1)):
+        monkeypatch.setattr(sys, "argv", ["outside", "--root", str(tmp_path), *args])
+        assert outside().main() == code
+    assert "先に prepare を打つ" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", ["db_reset", "seed"])
+def test_道具が起こした_DB_の無い案件では_DB_を消す入口も見本データも打たない(tmp_path, name):
+    """手元の設定が指す、開発用や外の DB に届くのを止める。定義の確かめでも止まるので、写し（JSON）を直に書き換えた形で見る。"""
+    port = with_db(tmp_path, seed="#!/bin/sh\n: > wiped\n")
+    made = tmp_path / DEF.replace(".yaml", ".json")
+    data = json.loads(made.read_text(encoding="utf-8"))
+    del data["components"][0]["env"]
+    data["components"][0]["entry"].pop({"db_reset": "seed", "seed": "db_reset"}[name])
+    made.write_text(json.dumps(data), encoding="utf-8")
+    p = cli(tmp_path, "up", DATABASE_URL="postgres://app@dev.example.invalid/app")
+    assert p.returncode == 1 and name in p.stderr and "env.services" in p.stderr, p.stdout + p.stderr
+    assert not (tmp_path / "wiped").exists() and not used(port)
+
+
+def test_組み立てが落ちたら_入口の名前と出力を言って止まる(apps):
+    a, port = apps(build="#!/bin/sh\necho 部品が無い\nexit 2\n")
+    with pytest.raises(outside().StackError, match="(?s)api.*build.*終了コード 2.*部品が無い"), a.scenario():
         pass
     assert not used(port)
+
+
+# ---------------------------------------------------------------- 同じ番号・同じ案件の取り合い
+def test_同じ番号の案件を_2_か所で続けて始めても_相手のアプリを試さない(tmp_path):
+    """起動の遅いアプリでは、番号が空いて見える間に 2 つ目が始まる。壊れた実装が、相手の正しいアプリで合格してはいけない。"""
+    good, bad = tmp_path / "good", tmp_path / "bad"
+    slow = f"#!/bin/sh\nsleep 3\nexec '{sys.executable}' apps/api/app.py\n"
+    port = project(good, start=slow)
+    project(bad, start=slow)
+    define(bad, [component(port)])
+    app(bad, "壊れ")
+    write(good, TEST, STEPS + "\nimport time\ndef test_z(outside): time.sleep(3)\n")
+    first = subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", TEST], cwd=good, env=env(), stdout=subprocess.PIPE, text=True)
+    time.sleep(1.5)
+    second = pytest_in(bad)
+    assert "passed" not in second.stdout and f"番号 {port}" in second.stdout, second.stdout
+    assert "3 passed" in first.communicate(timeout=60)[0]
+
+
+def test_鍵を使わないほかの物が_後から番号を開いても_その応答を自分の物と読まない(tmp_path):
+    if not os.path.exists("/proc/net/tcp"):
+        pytest.skip("番号を開いているプロセスを調べる /proc が無い OS")
+    port = project(tmp_path, start="#!/bin/sh\nsleep 60\n")
+    write(tmp_path, "other.py", PY.replace("PORT", str(port)).replace("BODY", "pass"))
+    other = subprocess.Popen(["sh", "-c", f"sleep 2; exec '{sys.executable}' other.py"], cwd=tmp_path, start_new_session=True)
+    a = outside().Apps(tmp_path)
+    try:
+        with pytest.raises(outside().StackError, match=f"(?s){port}.*部品 api の起こした物でない.*other.py"), a.scenario():
+            pass
+    finally:
+        os.killpg(other.pid, signal.SIGKILL)
+        other.wait()
+
+
+def test_番号を開いた相手を見分けられなければ_そう出して通す(apps, monkeypatch, capsys):
+    """入れ物（コンテナ）で動かす入口では、番号を開くのはほかの持ち主の中継のプロセスになる。"""
+    monkeypatch.setattr(outside(), "listeners", lambda port: None)
+    a, port = apps()
+    with a.scenario():
+        assert a.http("GET", "/health").status == 200
+    assert f"{port}" in capsys.readouterr().out
+
+
+def test_up_の間に試験を打つと_組み立ても_DB_の初期化もせずに止まる(tmp_path):
+    log = "#!/bin/sh\necho NAME >> order.log\n"
+    port = with_db(tmp_path, build=log.replace("NAME", "build"), db_reset=log.replace("NAME", "db_reset"))
+    try:
+        assert cli(tmp_path, "up").returncode == 0
+        before = (tmp_path / "order.log").read_text()
+        p = pytest_in(tmp_path, db=True)
+        assert "passed" not in p.stdout and "down" in p.stdout, p.stdout
+        assert (tmp_path / "order.log").read_text() == before and used(port)
+    finally:
+        cli(tmp_path, "down")
+    assert "2 passed" in pytest_in(tmp_path, db=True).stdout             # 止めれば、また使える
+
+
+def test_番号がふさがっていれば_組み立てる前に止まる(apps, tmp_path):
+    a, port = apps(build="#!/bin/sh\n: > built\n")
+    with socket.socket() as old:
+        old.bind(("127.0.0.1", port))
+        old.listen()
+        with pytest.raises(outside().StackError, match="使われている"), a.scenario():
+            pass
+    assert not (tmp_path / "built").exists()
+
+
+def test_終わる部品だけの案件も_同時には走らせない(tmp_path):
+    batch(tmp_path, "exit 0\n")
+    one, two = outside().Apps(tmp_path), outside().Apps(tmp_path)
+    with one.scenario():
+        with pytest.raises(outside().StackError, match="ほかの実行"), two.scenario():
+            pass
+    one.stop()
+    with outside().Apps(tmp_path).scenario():
+        pass
 
 
 def test_試験が途中で止め切られても_起こした物が残らない(tmp_path):
@@ -492,6 +627,14 @@ def test_シナリオの合間に落ちた部品も_黙って起こし直さな�
         pass
 
 
+def test_最後のシナリオの要求の後に落ちた部品も_見逃さない(tmp_path):
+    project(tmp_path)
+    write(tmp_path, TEST, "def test_a(outside):\n    assert outside.http('GET', '/die').text == 'bye'\n")
+    assert contract(tmp_path) != []
+    p = pytest_in(tmp_path)
+    assert "1 error" in p.stdout and "終了コード 3" in p.stdout, p.stdout
+
+
 def test_部品に_試験の道具の環境変数を渡さない(apps, monkeypatch):
     """実装から結果の置き場所や、試験の中かどうかが見えると、試験のときだけ違う動きができる。"""
     for k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E"):
@@ -500,10 +643,12 @@ def test_部品に_試験の道具の環境変数を渡さない(apps, monkeypat
     monkeypatch.setenv("APP_MODE", "stub")
     monkeypatch.setenv("GITHUB_TOKEN", "x")
     monkeypatch.setenv("GITHUB_ENV", "x")
+    monkeypatch.setenv("GH_TOKEN", "x")
+    monkeypatch.setenv("ACTIONS_RUNTIME_TOKEN", "x")
     a, _ = apps()
     with a.scenario():
         seen = a.http("GET", "/env").json()
-    assert not [k for k in seen if k.startswith("PYTEST_") or k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E", "GITHUB_TOKEN", "GITHUB_ENV")]
+    assert not [k for k in seen if k.startswith("PYTEST_") or k in ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E", "GITHUB_TOKEN", "GITHUB_ENV", "GH_TOKEN", "ACTIONS_RUNTIME_TOKEN")]
     assert seen["APP_MODE"] == "stub" and seen["PATH"] == os.environ["PATH"] and seen["PYTHONPATH"] == "/opt/lib"
 
 
@@ -531,11 +676,12 @@ def test_未実装の印は_応答の番号によらず_未実装として上が
     assert isinstance(e.value, AssertionError) and not isinstance(e.value, outside().StackError)
 
 
-def test_見つからない頁の印は_未実装と読まない(apps):
+@pytest.mark.parametrize("code", [404, 405])
+def test_見つからない頁の印は_未実装と読まない(apps, code):
     """骨組みが全部の道筋に印を返すと、手順の道筋の打ち間違いが未実装に見える。404 と 405 の印は数えない。"""
     a, _ = apps()
     with a.scenario():
-        assert a.http("GET", "/marked").status == 404
+        assert a.http("GET", f"/marked{code}").status == code
 
 
 def test_未実装の知らせを手順が飲み込んだら_通さない(tmp_path):
@@ -594,6 +740,16 @@ def test_終わる部品も_印を見て_終わらなければ上限で止める
     a.stop()
 
 
+def test_終わる部品が裏に残した子は_終わった時に止める(tmp_path):
+    batch(tmp_path, "(sleep 2; echo late > late.txt) &\nexit 0\n")
+    a = outside().Apps(tmp_path)
+    with a.scenario():
+        assert a.run("daily").ok
+    a.stop()
+    time.sleep(3)
+    assert not (tmp_path / "late.txt").exists()
+
+
 @pytest.mark.parametrize("line, stops", [("from api.core import credit", True), ("import api.core", True), ("from api import core", True),
                                          ("import json, calendar", False), ("from steps_helper import x", False),
                                          ("import importlib; importlib.import_module('api.core')", True), ("from steps_helper import reach; reach()", True)])
@@ -605,6 +761,48 @@ def test_外から叩く手順が_部品の中を読んだら止まる(tmp_path,
     write(tmp_path, TEST, STEPS.replace("def _(box, outside, amount):\n", f"def _(box, outside, amount):\n    {line}\n"))
     p = pytest_in(tmp_path)
     assert ("2 passed" not in p.stdout.replace("2 passed, 1 error", "") and "apps/api/core.py" in p.stdout) if stops else "2 passed" in p.stdout, p.stdout
+
+
+INNER_PATHS = {          # 置き方 → (足すファイル, 手順の先頭に足す文)
+    "手伝いの先頭": ({"tests/steps/credit/steps_helper.py": "import api.core\nx = api.core.credit\n"}, "from steps_helper import x\n"),
+    "手伝いの手伝い": ({"tests/steps/credit/steps_helper.py": "from deeper import x\n", "tests/steps/credit/deeper.py": "from api.core import credit as x\n"},
+                "from steps_helper import x\n"),
+    "conftest": ({"tests/steps/credit/conftest.py": "import api.core\n"}, ""),
+    "文字で渡す": ({}, "import importlib\nimportlib.import_module('api.core')\n"),
+}
+
+
+@pytest.mark.parametrize("way", INNER_PATHS)
+def test_集める時に読まれる部品の中も見つける(tmp_path, way):
+    project(tmp_path)
+    write(tmp_path, "apps/api/core.py", "credit = 1\n")
+    write(tmp_path, "pyproject.toml", '[tool.pytest.ini_options]\nbdd_features_base_dir = "specs/features"\npythonpath = ["apps"]\n')
+    files, head = INNER_PATHS[way]
+    for rel, text in files.items():
+        write(tmp_path, rel, text)
+    write(tmp_path, TEST, head + STEPS)
+    p = pytest_in(tmp_path)
+    assert "passed" not in p.stdout and "apps/api/core.py" in p.stdout, p.stdout
+
+
+def test_外から叩かない試験が部品の中を読んでいても_外から叩く手順は止めない(tmp_path):
+    """自分の定義を持つ Python の部品では、単体の試験が中を読む。同じ回に走っても、手順のせいにしない。"""
+    project(tmp_path)
+    write(tmp_path, "apps/api/core.py", "credit = 1\n")
+    write(tmp_path, "pyproject.toml", '[tool.pytest.ini_options]\nbdd_features_base_dir = "specs/features"\npythonpath = ["apps"]\n')
+    write(tmp_path, "tests/unit/test_core.py", "from api.core import credit\ndef test_core(): assert credit == 1\n")
+    assert "3 passed" in pytest_in(tmp_path, "tests/unit", TEST).stdout
+
+
+def test_Git_が見ない場所の部品は_部品の中と読まない(tmp_path):
+    port = project(tmp_path)
+    write(tmp_path, ".gitignore", ".venv/\n")
+    write(tmp_path, ".venv/lib/lazy_dep.py", "v = 1\n")
+    write(tmp_path, "pyproject.toml", '[tool.pytest.ini_options]\nbdd_features_base_dir = "specs/features"\npythonpath = [".venv/lib"]\n')
+    define(tmp_path, [component(port) | {"roots": ["."], "files": {"source": ["**/*.py"]}}])
+    write(tmp_path, TEST, STEPS.replace("def _(box, outside, amount):\n", "def _(box, outside, amount):\n    import lazy_dep\n"))
+    p = pytest_in(tmp_path)
+    assert "2 passed" in p.stdout, p.stdout
 
 
 # ---------------------------------------------------------------- 今の案件
@@ -623,13 +821,20 @@ def test_定義の無い案件で頼むと_何を書くかを言って止まる(
 
 
 # ---------------------------------------------------------------- 画面の試験の起動と見本データ
+def up_command(root: pathlib.Path, *args) -> list[str]:
+    """DB の道具だけを代わりにして、命令を打つ。"""
+    write(root, "fakes/fake_db.py", FAKE_DB)
+    code = f"import sys; sys.path[:0] = [{str(TOOLS)!r}, {str(root / 'fakes')!r}]; import fake_db; from stacks import outside; sys.exit(outside.main())"
+    return [sys.executable, "-c", code, "--root", str(root), *args]
+
+
 def cli(root: pathlib.Path, *args, **more) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(OUTSIDE), "--root", str(root), *args], capture_output=True, text=True, env=env(**more), timeout=120)
+    return subprocess.run(up_command(root, *args), capture_output=True, text=True, env=env(**more), timeout=120)
 
 
 def test_up_は_起きた後に見本データを入れ_起こしたまま終わり_down_が止める(tmp_path):
     seed = f"#!/bin/sh\n'{sys.executable}' -c \"import urllib.request as u; print(u.urlopen('http://127.0.0.1:%s/health').status)\" > seeded\n"
-    port = project(tmp_path, seed="#!/bin/sh\n")
+    port = with_db(tmp_path, seed="#!/bin/sh\n")
     script(tmp_path, "script/gn/api/seed", seed % port)
     try:
         p = cli(tmp_path, "up")
@@ -643,6 +848,38 @@ def test_up_は_起きた後に見本データを入れ_起こしたまま終わ
         down = cli(tmp_path, "down")
     assert down.returncode == 0 and gone(port, 0)
     assert cli(tmp_path, "down").returncode == 0          # 起きていないときに打っても、何も止めない
+
+
+def test_起こし直しても_見本データの件数は増えない(tmp_path):
+    with_db(tmp_path, db_reset="#!/bin/sh\n: > rows\n", seed="#!/bin/sh\necho 得意先 >> rows\n")
+    for _ in range(2):
+        try:
+            assert cli(tmp_path, "up").returncode == 0
+            assert (tmp_path / "rows").read_text().split() == ["得意先"]
+        finally:
+            cli(tmp_path, "down")
+
+
+@pytest.mark.parametrize("seconds", ["0.3", "2"])
+def test_裏へ回って先に終わる入口を_up_でも残さない(tmp_path, seconds):
+    port = project(tmp_path, start=f"#!/bin/sh\n'{sys.executable}' apps/api/app.py &\nsleep {seconds}\nexit 0\n")
+    p = cli(tmp_path, "up")
+    assert p.returncode in ((1,) if seconds == "0.3" else (0, 1))        # 見ている間に終わったら落とす
+    assert gone(port)                                                    # 後で終わっても、残った子は止まる
+    assert cli(tmp_path, "down").returncode == 0
+
+
+def test_down_は_番号が空かなければ_止めたと言わず記録を残す(tmp_path):
+    port = project(tmp_path, start=f"#!/bin/sh\nsetsid '{sys.executable}' apps/api/app.py &\nwait\n")
+    record = tmp_path / "out/nightly/app/up.json"
+    try:
+        assert cli(tmp_path, "up").returncode == 0
+        for _ in range(2):
+            p = cli(tmp_path, "down")
+            assert p.returncode == 1 and str(port) in p.stderr and "ss -ltnp" in p.stderr and record.is_file(), p.stdout + p.stderr
+    finally:
+        sweep(tmp_path)
+    assert gone(port) and cli(tmp_path, "down").returncode == 0 and not record.exists()
 
 
 def test_down_は_番号の使い回された別のプロセスを止めない(tmp_path):
@@ -663,8 +900,8 @@ def test_down_は_番号の使い回された別のプロセスを止めない(t
 
 
 def test_up_が途中で止め切られても_down_が起こした物を止める(tmp_path):
-    port = project(tmp_path, seed="#!/bin/sh\n: > seeding\nsleep 5\n")
-    p = subprocess.Popen([sys.executable, str(OUTSIDE), "--root", str(tmp_path), "up"], env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    port = with_db(tmp_path, seed="#!/bin/sh\n: > seeding\nsleep 5\n")
+    p = subprocess.Popen(up_command(tmp_path, "up"), env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     end = time.monotonic() + 30
     while not (tmp_path / "seeding").exists() and time.monotonic() < end:
         time.sleep(0.1)
@@ -679,7 +916,7 @@ def test_見本データの入口が無ければ知らせ_落ちれば_起こし
     p = cli(tmp_path, "up")
     assert p.returncode == 0 and "entry.seed" in p.stdout, p.stdout + p.stderr
     cli(tmp_path, "down")
-    part = component(port, seed="")
+    part = component(port, db=True, seed="")
     script(tmp_path, "script/gn/api/seed", "#!/bin/sh\necho 得意先が無い\nexit 1\n")
     define(tmp_path, [part])
     p = cli(tmp_path, "up")

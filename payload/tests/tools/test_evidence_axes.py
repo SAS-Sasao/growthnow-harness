@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 import yaml
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 import doc_layout as DL
 import evidence_book as EB
@@ -719,7 +719,8 @@ def test_同じ番号が_2_つの段にあれば_成績書の道具も段の検�
     _edit(root, TG.XT, lambda d: d["items"][0].update(id="IT-01"))
     assert any("IT-01" in e and "両方" in e for e in TG._stage_errors(root)), TG._stage_errors(root)
     assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 1
-    assert "[誤り]" in (said := capsys.readouterr().out) and "IT-01" in said
+    said = capsys.readouterr().out
+    assert any("[誤り]" in x and "IT-01" in x and "両方" in x for x in said.splitlines()), said   # 片方の段の冊から消えることを、冊を作る道具が言う
 
 
 # ---------------------------------------------------------------- 本物の Excel で見た所（V1〜V4）
@@ -752,6 +753,24 @@ def test_V1_画面の写しは_見出しと一緒に_1_頁に収まり_頁の境
     ws = wb["2-1.P1 通常の受注が確定する"]
     assert len(ws._images) == 4 and _cut_images(ws) == []
     assert [r for r in range(1, ws.max_row + 1) if ws.row_dimensions[r].height is None] == []   # 高さの無い行は、表示する側で高さが変わり、境がずれる
+
+
+@pytest.mark.parametrize("left", [30, 12, 1, 0.1])
+def test_V1_表の下の空きの行だけを_次の頁の頭に送らない(left):
+    """表が頁の端ちょうどで終わると、下の空きの行から次の頁が始まる。そのときは見出しから頁を始める。"""
+    ws = Workbook().active
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    for r in range(1, 41):   # 表（行 1〜40）・空き（41）・見出しと写し（42〜44）
+        ws.cell(row=r, column=1, value=f"行 {r}")
+        ws.row_dimensions[r].height = (room - left) / 40   # 表の下に left pt だけ残る
+    ws.row_dimensions[41].height = 12
+    for r in (42, 43, 44):
+        ws.cell(row=r, column=1, value="写し")
+        ws.row_dimensions[r].height = 60
+    EB._page_groups(ws, [((1,), [("img", 42, 44, 44)])])
+    EB._fix_breaks(ws, 44)
+    tops = [int(b.id) + 1 for b in ws.row_breaks.brk]
+    assert tops == [42], tops
 
 
 def test_V2_日付と実施者の名前が_語の途中で折れない幅にする(tmp_path):

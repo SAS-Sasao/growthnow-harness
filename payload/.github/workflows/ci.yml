@@ -127,6 +127,14 @@ jobs:
       - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
         if: github.event_name == 'pull_request'
         run: uv run python tools/loop_check.py --base FETCH_HEAD   # FETCH_HEAD は上の step で取った base の先端
+      - name: プログラム一覧とソースのずれ（分け方の無い案件は見ない。PR では、新しく足したソースに先頭の説明が無ければ止める）
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            uv run python tools/program_list.py check --base FETCH_HEAD
+          else
+            uv run python tools/program_list.py check
+          fi
 
   web:
     runs-on: ubuntu-latest

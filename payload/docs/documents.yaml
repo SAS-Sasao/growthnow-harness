@@ -193,7 +193,7 @@ layout:
     02-screens: [screens.yaml, reports.yaml, ui-parts.yaml]
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
-    05-modules: [modules.yaml]
+    05-modules: [modules.yaml, program-map.yaml]
     06-tests: [integration-tests.yaml, external-tests.yaml, system-tests.yaml, acceptance-tests.yaml]
     07-infra: [infra-design.yaml]
     08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml, incompatibilities.yaml, conversion.yaml]

@@ -120,6 +120,7 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 ## 5. 終わり
 
 1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）・`uv run python tools/loop_check.py --base origin/main`（DL1〜DL6: 二重の輪の順・赤の記録・シナリオの結び付け・題の形。PR の CI でも回る）
+   プログラム一覧: 分け方（`docs/02-design/05-modules/program-map.yaml`）のある案件は `uv run python tools/program_list.py write` を打って一覧を一緒に commit し、`uv run python tools/program_list.py check --base origin/main` が 0 で終わる（CI でも止まる。新しいソースには先頭の説明を 1 文で書く）
 2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`（マージは人）
 3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・**二重の輪の検査の結果**（`loop_check.py` の表。許したものと理由も）・レビューの点・エビデンスの対応表・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する

@@ -41,7 +41,7 @@ UNITS = "specs/unit"
 SYNC = ".harness/lock.yaml"
 CODES = {"S1": "JSON が原本と合わない", "S2": "定義の欄の誤り", "S3": "分類に当たらない", "S4": "置き場所が分からない", "S5": "2 つに当たる・確定の対象の場所が実装",
          "S6": "実装の側に契約の試験の番号", "S7": "1 つの実体に 2 つの名前", "S8": "UT の部品が決まらない・確定の一覧と合わない", "S9": "実装に汎用版の内部の語"}
-ENTRIES = ("setup", "build", "test", "lint", "start", "db_reset")
+ENTRIES = ("setup", "build", "test", "lint", "start", "db_reset", "programs")
 FORMATS = ("junit-xml",)                                      # results に書ける結果の形
 SYNCED = ("templates", "tests/tools", "tools")                # 同期の記録に無いファイルを置けない場所（.claude と .github は案件も足す）
 CLOSED = tuple(p for p in D.HARNESS_PLACES if p not in ("db", "docker", "tests/steps"))     # 部品の根にできない場所
@@ -86,6 +86,7 @@ FIELDS = {
     "entry.lint": Field(str, REASON, "CI", "点検の道具を走らせる"),
     "entry.start": Field(str, REASON, "シナリオの試験", "部品を起こす。常駐する物は前に出たまま動き、止める合図で終わる。終わる物は処理をして終わる"),
     "entry.db_reset": Field(str, REASON, "CI・シナリオの試験", "DB を、表と決まった初期の値だけがある状態に戻す。`env.services` が無ければ要らない"),
+    "entry.programs": Field(str, "任意", "プログラム一覧", "実装のファイルを読み、実コードの行数と呼ぶ相手を JSON で答える読み手。無ければ同梱の読み手が読める種類だけを数える"),
     "results": Field(dict, REASON, "CI・赤の確かめ", "試験の結果の形。`entry.test` が無ければ要らない"),
     "results.unit": Field(str, "組の中", "CI・赤の確かめ", f"{'・'.join(FORMATS)} のどれか"),
     "red": Field(dict, REASON, "赤の確かめ・順の確かめ", "実装の前の赤の見分け方。`entry.test` が無ければ要らない"),

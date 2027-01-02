@@ -141,6 +141,9 @@ def outside_fixtures() -> str:
 def project(root: pathlib.Path, *parts, files: dict | None = None) -> pathlib.Path:
     """配る道具と守りの写しを入れた案件。main に入った形で返す。"""
     parts = parts or (toy(),)
+    naming = root / "templates/standards/naming.yaml"                      # 案件には必ず配る。シナリオのある案件の確定が、仕様を読む時に使う
+    naming.parent.mkdir(parents=True)
+    shutil.copy(ROOT / "templates/standards/naming.yaml", naming)
     for d in ("tools", ".claude/hooks"):
         shutil.copytree(own() / d, root / d, ignore=shutil.ignore_patterns("__pycache__"))
     git(root, "init", "-q", "-b", "main")
@@ -335,7 +338,7 @@ def test_正しい案件は_全部の件が期待どおりで_使えると言い
     assert before == look()                                                                          # 案件には触らない
     got = states(res)
     assert of(got, "違う") == of(got, "未確認") == of(got, "当たらない") == set() and of(got, "見ない") == UNSEEN, said
-    assert of(got, "期待どおり") == set(HERE) - UNSEEN and len(of(got, "期待どおり")) >= 51
+    assert of(got, "期待どおり") == set(HERE) - UNSEEN and len(of(got, "期待どおり")) >= 52
     assert code == 0 and res["parts"]["api"]["state"] == "使える" and res["rows"] == {"TS-01": True}
     rows = {r["id"]: r for r in res["parts"]["api"]["cases"]}
     assert all(r["title"] == HERE[k]["title"] and (r["steps"] or r["state"] != "期待どおり") and (r["why"] or r["state"] == "期待どおり") for k, r in rows.items())
@@ -491,6 +494,24 @@ def test_確定の道具が前の版なら_直し方を言って止まる(args, 
     assert at.read_text(encoding="utf-8") != was
     p = subprocess.run([sys.executable, str(root / "tools/stacks" / args[0]), *args[1:]], cwd=root, capture_output=True, text=True, encoding="utf-8")
     assert p.returncode == 2 and "tools/test_lock.py が前の版" in p.stderr and "/sync-projects" in p.stderr and "Traceback" not in p.stderr, p.stdout + p.stderr
+
+
+def test_確定する試験を名指しできない前の版でも_直し方を言って止まる(tmp_path):
+    """シナリオのある案件の確定は、どの機能の試験かを見分ける。前の版の道具では、その名指しを渡せない。"""
+    root = project(tmp_path / "p", toy("api"))
+    at = root / "tools/test_lock.py"
+    at.write_text(at.read_text(encoding="utf-8").replace("owned(", "_owned("), encoding="utf-8")
+    code, res, said = run(root, "api", "--only", "K01")
+    assert code == 2 and not res and "tools/test_lock.py が前の版" in said and "/sync-projects" in said, said
+
+
+def test_試験の置き場所に機能の名前が無くても_シナリオの件が期待どおり(tmp_path):
+    """フォルダの名前から機能を読めない技術（試験を 1 つのフォルダに並べる形）。"""
+    data, files = toy()
+    flat = {k.replace("apps/api/{{name}}/{{name}}_spec.yy", "apps/api/{{name}}_spec.yy"): v for k, v in files.items()}
+    assert flat != files
+    code, res, said = run(project(tmp_path / "p", (data, flat)), "api", "--only", "K91,K93,K96")
+    assert states(res) == dict.fromkeys(("K91", "K93", "K96"), "期待どおり"), said
 
 
 def test_定義の無い案件は_確定の道具が前の版でも_定義の検査が今までどおり通る(tmp_path):

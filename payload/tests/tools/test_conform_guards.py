@@ -29,7 +29,7 @@ OFFS = {
     **{c: (STACK, cut("check", f"{{**r, 'findings': [f for f in r['findings'] if f.code != '{c}']}}"), k) for c, k in
        {"S3": "K72", "S4": "K68 K72", "S6": "K61 K62", "S8": "K26", "S9": "K27"}.items()},
     **{c: (ORDER, cut("check", f"{{**r, 'items': [i for i in r['items'] if i['code'] != '{c}']}}"), k) for c, k in
-       {"DL1": "K58", "DL2": "K51 K52 K55", "DL3": "K46 K53", "DL4": "K57", "DL5": "K96", "DL8": "K15 K16 K17"}.items()},
+       {"DL1": "K58", "DL2": "K51 K52 K55", "DL3": "K46 K53", "DL4": "K57", "DL5": "K96", "DL8": "K15 K16 K17", "DL9": "K47"}.items()},
     "確定": (LOCK, cut("problems", "[x for x in r if '変わっている' not in x[1]]"), "K41 K43 K92"),
     "確定に効くファイル": (LOCK, cut("problems", "[x for x in r if '後から増えている' not in x[1]]"), "K46"),
     "一覧に無い": (LOCK, cut("unlisted", "[]"), "K42"),
@@ -54,7 +54,7 @@ OVER = {
 ELSEWHERE = {
     "S1": "作り直し忘れ。言語によらないので、汎用版の試験（K73）", "S2": "定義の欄の誤り。同上（K71・K73）", "S5": "分類の重なり。同上（K73）", "S7": "リンク・大文字と小文字。同上（K69）",
     "R0": "走らせられない。通ったとも止まったとも言わない印なので、件の期待にしない（出れば「違う」になる）",
-    "DL6": "題の形。言語によらないので、汎用版の試験", "DL7": "知らせるだけで止めない",
+    "DL6": "題の形。言語によらないので、汎用版の試験", "DL7": "知らせるだけで止めない", "DL10": "同上",
 }
 
 
@@ -140,7 +140,7 @@ def test_命令から打っても_何でも止める守りに気づいて_落ち
 
 def test_守りの符号は_外して確かめた物か_ほかで見る理由のある物のどちらか():
     from stacks import conform, rows, stack
-    codes = {*stack.CODES, *re.findall(r"\b(R\d)\b", (ROOT / RESULTS).read_text(encoding="utf-8")), *re.findall(r"\b(DL\d)\b", (ROOT / ORDER).read_text(encoding="utf-8")),
+    codes = {*stack.CODES, *re.findall(r"\b(R\d)\b", (ROOT / RESULTS).read_text(encoding="utf-8")), *re.findall(r"\b(DL\d+)\b", (ROOT / ORDER).read_text(encoding="utf-8")),
              rows.BROKEN, rows.UNSURE, rows.GREEN}
     assert len(codes) >= 24 and codes - set(OFFS) == set(ELSEWHERE) and not set(OFFS) & set(ELSEWHERE) and all(ELSEWHERE.values())
     used = set(re.findall(r'(?:need|some)=\{([^}]*)\}', pathlib.Path(conform.__file__).read_text(encoding="utf-8")))

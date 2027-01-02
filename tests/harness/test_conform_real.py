@@ -73,7 +73,7 @@ def test_本物の技術で_全部の件が期待どおり(case, tmp_path):  # n
     state = {r["id"]: r["state"] for r in part["cases"]}
     assert part["state"] == "使える" and not {"違う", "未確認"} & set(state.values()), got.stdout[-6000:]
     assert {k for k, s in state.items() if s == "当たらない"} == ALONE | {"K46", "K61", "K65", "K66", "K85"}, got.stdout[-6000:]
-    assert sum(s == "期待どおり" for s in state.values()) == 40
+    assert sum(s == "期待どおり" for s in state.values()) == 41
 
 
 def own_python(python: str) -> tuple[dict, dict]:

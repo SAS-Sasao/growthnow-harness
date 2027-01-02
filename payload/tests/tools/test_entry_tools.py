@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import types
 
 import pytest
 
@@ -260,7 +261,7 @@ WAYS = {                                                                     # �
     "名前のまね": (f"setsid -f ./claude {TOOL} prepare > said 2>&1; sleep 3", True)}
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def places(full, tmp_path_factory):
     """案件と、その worktree と、別の案件。どこの入口も、承認の前の物が混ざっている。"""
     at = tmp_path_factory.mktemp("places")
@@ -372,11 +373,11 @@ def test_procの無い機械では_psの出す環境を見る(places, launch, mo
 """
     monkeypatch.setattr(launch, "PROC", pathlib.Path("/no/such"))
     monkeypatch.setattr(launch, "HOME", places["worktree"])
-    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, said, ""))
+    monkeypatch.setattr(launch, "subprocess", types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 0, said, "")))
     assert "番号 77）" in launch.working(places["案件"])
     monkeypatch.setattr(launch, "HOME", places["別の案件"])
     assert "番号 78）" in launch.working(places["別の案件"])
-    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("ps")))
+    monkeypatch.setattr(launch, "subprocess", types.SimpleNamespace(run=lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("ps"))))
     assert launch.working(places["案件"]) is None
 
 

@@ -650,3 +650,15 @@ def test_W7_は_括弧が作業範囲の名前で始まる行を_章の指定と
     assert W.deliverable_ref({"scope": "受注", "deliverable": "業務要件定義書（受注の章）"}, docs)["target"] == "受注の章"
     for scope, paren in (("受注", "出荷の章"), ("受注", "受注の 9 章"), ("共通", "共通の章"), ("", "受注の章")):
         assert problems(scope, paren), (scope, paren)
+
+
+def test_W2_二重の知らせは_両方に書いた作業の名前を出す():
+    """どれが重なっているかが分からないと、直しようがない。数え方（段ごとに 1 件）は変えない。"""
+    plan = {"schedule": [{"wbs": "1", "task": "要件定義"}, {"wbs": "1.1", "task": "受注の要件（受注の登録・確定）"}, {"wbs": "1.2", "task": "会議体の立ち上げ"},
+                         {"wbs": "1.3", "task": "大日程だけの作業"}, {"wbs": "2", "task": "基本設計"}, {"wbs": "2.1", "task": "帳票の設計"}],
+            "wbs": {"items": [{"phase": "1", "task": "受注の要件の作成"}, {"phase": "要件定義", "task": "受注の要件"},
+                              {"phase": "1", "task": "会議体の立ち上げ"}, {"phase": "2", "task": "画面の設計"}]}}
+    said = {m.split("の作業が")[0]: m for _, code, m in W.check(plan) if code == "W2" and "の両方にある" in m}
+    assert sorted(said) == ["フェーズ 1", "フェーズ 2"]
+    assert "同じ名前の作業: 「受注の要件（受注の登録・確定）」・「会議体の立ち上げ」" in said["フェーズ 1"] and "大日程だけ" not in said["フェーズ 1"].split("同じ名前の作業")[1]
+    assert "同じ名前の作業" not in said["フェーズ 2"]

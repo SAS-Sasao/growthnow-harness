@@ -418,7 +418,7 @@ class Guard:
     def rows(self, data: bytes) -> tuple[str, dict]:
         text = data.decode("utf-8", "replace")
         found = re.findall(r"(?m)^\s+(?:'([^']+)'|\"([^\"]+)\"|([^\s'\"][^\n]*?)):\s*['\"]?([0-9a-f]{64})['\"]?\s*$", text)
-        return " ".join(re.findall(r"(?m)^harness_(?:version|commit):\s*(\S+)", text)), {a or b or c: sha for a, b, c, sha in found}
+        return "".join(re.findall(r"(?m)^harness_commit:\s*(\S+)", text)), {a or b or c: sha for a, b, c, sha in found}
 
     def from_sync(self, path: str) -> bool:
         """汎用版の同期が書いた物か（同期の記録が進み、その指紋と一致する）。"""

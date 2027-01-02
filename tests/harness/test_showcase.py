@@ -71,7 +71,7 @@ def scripts() -> str:
 
 def visible() -> str:
     """読む人の目に見える文。頁の文と、台本が出す札の文。守りが出した文の引用と、絵の代わりの文は除く。"""
-    text = re.sub(r"(?s)<style.*?</style>|<script.*?</script>|<!--.*?-->|<blockquote>.*?</blockquote>|<[^>]+>", "\n", page())
+    text = re.sub(r"(?s)<style.*?</style>|<script.*?</script>|<!--.*?-->|<blockquote>.*?</blockquote>|<[^>]+>", "\n", page().replace("<wbr>", ""))
     labels = [x for x in re.findall(r"'([^'\n]*)'|`([^`]*)`", scripts())]
     return text + "\n" + "\n".join(re.sub(r"<[^>]+>", "", a or b) for a, b in labels if re.search(r"[ぁ-んァ-ヶ一-龠]", a or b))
 
@@ -96,6 +96,14 @@ def test_設定は頁の始めの_1_か所にあり_どの行にも日本語の�
     rows = re.findall(r"(?m)^  (\w+): (.+?),? +// (.+)$", re.search(r"(?s)window\.SHOWCASE = \{(.*?)\n\};", first)[1])
     assert [x[0] for x in rows] == ["motion", "speed", "dots", "quality", "frames", "button", "reduced", "tests"]
     assert all(re.search(r"[ぁ-ん]", x[2]) for x in rows)
+
+
+def test_長い文には_語の切れ目で折る印がある():
+    """切れ目で折る CSS は Chromium にしか無い。印が無いと Firefox・Safari で語の途中で折れる。"""
+    body = re.sub(r"(?s)<blockquote>.*?</blockquote>|<!--.*?-->", "", page().split("<body")[1].split("<script>")[0])
+    long = [x for x in re.findall(r"(?s)<(?:p|li)(?: [^>]*)?>(.*?)</(?:p|li)>", body) if re.search("[ぁ-ん]", x)]
+    assert len(long) > 15 and "word-break:keep-all" in page()
+    assert [x[:40] for x in long if any(len(y) > 16 for y in re.split(r"<[^>]+>|[、。]", x))] == []
 
 
 def test_数え直す台本は_頁の数と日と粒の元の数を一度に直す():

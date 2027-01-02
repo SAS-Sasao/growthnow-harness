@@ -24,6 +24,9 @@ approve は条件をその時点の原本で確かめ直す。基準の commit �
   成果物        このフェーズの成果物のレビュー指摘表が、完了の条件を満たす（指摘の残り・判定）
   予定と実績    承認した計画の作業と区切りの 1 件ずつに終わった日の記録があり、遅れが見直しの線を越えていない（tools/plan_review.py）。確かめられない物が 1 件でもあれば未確認
   計画の見直し  このフェーズの終わりに計画を見直した記録がある。変えない場合は PM が確かめてある
+台帳の行にはせず、締めるときに毎回見る物:
+  テストの結果  テストの段を持つフェーズだけ: テスト結果報告書（tools/stage_report.py）の判定が合格か条件付き合格で、誤りが 0 件（件数は実行の記録から集計した物）
+  変更の反映    承認した変更があるときだけ: すべて原本に反映されている
 check を書かない条件の行は人が確かめる（結果は手で書く）。
 """
 from __future__ import annotations
@@ -419,6 +422,36 @@ def _phase_of(plan: dict, row: dict) -> dict:
     return next((p for p in master_phases(plan) if _s(p["id"]) == _s(row.get("id"))), {"id": row.get("id"), "name": row.get("name"), "gate": row.get("gate")})
 
 
+def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str] | None:
+    """テストの段を持つフェーズの、テスト結果報告書（tools/stage_report.py）の判定と件数。段の無いフェーズは None。
+    件数は実行の記録から集計した物を出す。報告書に誤り（手で書いた件数・記録との食い違い）があれば満たさない。"""
+    import stage_report as SR
+    import wbs_phases as WPH
+    phases = WPH.load_phases(root)
+    tests = {p["name"] for p in phases if p.get("test")}
+    names = [_s(phase.get("name"))] + [_s(r.get("task")) for r in plan.get("schedule") or [] if isinstance(r, dict) and _s(r.get("wbs")) in _numbers(phase)]
+    mine = {x for n in names for x in WPH.match(n, phases)}
+    levels = [_s(x.get("name")) for x in SR._rows(_load(root, SR.PLAN).get("levels")) if mine & set(WPH.match(_s(x.get("name")), phases))]   # 単体テストの段は、実装のフェーズに当たる
+    if not levels and not mine & tests:
+        return None
+    doc = _load(root, SR.FILE)
+    if not levels or not doc:
+        return UNKNOWN, "テスト結果報告書に、このフェーズのテストの段が無い（stage_report.py init・collect で作る）"
+    rows, counts = {_s(r.get("level")): r for r in SR._rows(doc.get("stages"))}, SR.counted(root)[0]
+    got = {n: counts.get(n) or (rows.get(n) or {}).get("counts") or {} for n in levels}
+    total = lambda k: sum(c[k] for c in got.values() if SR._int(c.get(k)))   # noqa: E731
+    said = f"計画 {total('planned')}・合格 {total('ok')}"
+    bad = [msg for lv, _, where, msg in SR.check(root) if lv == "error" and (where in (SR.FILE, SR.COUNTS) or where in {f"{SR.FILE} {n}" for n in levels})]
+    if bad:
+        return UNMET, f"{said}。テスト結果報告書の誤り {len(bad)} 件（{bad[0]}）"
+    verdict = {n: _s((rows.get(n) or {}).get("verdict")) for n in levels}
+    if failed := [n for n, v in verdict.items() if v and v not in SR.PASSED]:
+        return UNMET, f"{said}。合格でない段: {'・'.join(failed)}"
+    if empty := [n for n, v in verdict.items() if not v]:
+        return UNKNOWN, f"{said}。まだ判定していない段: {'・'.join(empty)}"
+    return MET, f"{said}（{'・'.join(f'{n} {v}' for n, v in verdict.items())}）"
+
+
 def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None, today: dt.date | None = None) -> tuple[dict, dict, dict, int | None]:
     """条件を今の原本で確かめる。(大日程のフェーズ, assess の結果, {条件の ID: (条件, 結果, 根拠)}, PR の番号)。"""
     plan = _load(root, PLAN)
@@ -429,6 +462,8 @@ def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None, t
     for c in conds:
         r, why = a["results"].get(_s(c.get("check")), (_s(c.get("result")) or UNKNOWN, _s(c.get("evidence")) or "人が確かめる"))
         results[_s(c.get("id"))] = (c, r, why)
+    if t := tests_result(root, plan, phase):   # テストの段のあるフェーズだけ。台帳の条件の行にはせず、締めるときに毎回見る
+        results["テストの結果"] = ({"check": "テストの結果", "text": "テストの段が、実行の記録から数えた件数で終わっている"}, *t)
     import change_file
     n, left = change_file.unreflected(root)
     if n or left:   # 追加開発の変更を承認した案件だけ。台帳の条件の行にはせず、締めるときに毎回見る

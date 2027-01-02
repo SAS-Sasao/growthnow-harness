@@ -16,7 +16,7 @@
 検査:
   TR1 計画に無い段・終了基準の全件に結果と根拠が無い
   TR2 満たさない基準があるのに合格・受け入れた人と日の無い条件付き合格・判定した人と日が無い
-  TR3 件数が未集計・手で書き換えた・大小が合わない
+  TR3 件数が未集計・手で書き換えた・大小が合わない・実行の記録か今の仕様と違う（結合テストは手で書いた件数を通さない）
   TR4 不具合が未集計・外部の台帳で数えた記録の欠け・外部とこちらの台帳の混在・ツールの名前の二重
   TR5 残る不具合に業務への影響・回避策・受け入れた人と日が無い
   TR6 不具合が 0 件なのに、疑って確かめた記録が無い（警告）
@@ -51,6 +51,7 @@ WHERE_KEYS = {"place": "数えた場所", "counted_on": "数えた日", "counted
 DEFECT_KEYS = {"place": "台帳の場所", "counted_on": "数えた日", "counted_by": "数えた人", "counts": "重要度ごとの件数"}
 REMAIN_KEYS = {"defect": "不具合の番号", "impact": "業務への影響", "workaround": "回避策", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日"}
 UNCOUNTED = "未集計"
+UNIT = "単体テスト"   # 単体テストの記録（out/evidence/unit/junit.xml）で数える段（成績書 DOC-T07 の test_level と同じ）
 HEAD = """# テスト結果報告書（DOC-T21）の原本。人が書くのは判定・根拠・受け入れた人・教訓だけ。
 # 終了基準の文は全体テスト計画、実施と合格の数は実行の記録（stage_report.py collect）から出すので、ここに写さない。
 """
@@ -88,29 +89,87 @@ def exit_items(level: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- 件数
-def recorded(root: pathlib.Path, level: str) -> bool:
-    """実行の記録（結合テスト成績書の元）で数えられる段か。段の名前はフェーズの原本で引き、当たる段が全部、内部か外部の結合テストのときだけ。"""
+def _parts(root: pathlib.Path, level: str) -> list[str]:
+    """段の名前 → 実行の記録で数えられる段（単体・内部結合・外部結合）。当たる段に、記録で数えられない段が混ざれば空。名前はフェーズの原本で引く。"""
+    import level_cover as LC
+    known = {LC.PREFIX[lv].lower(): lv for lv in LC.LEVELS if lv.endswith("結合")}
     phases = WPH.load_phases(root)
-    linked = {p["name"] for p in phases if p.get("prefix") in ("it", "xt")}
-    hit = WPH.match(level, phases)
-    return bool(hit) and set(hit) <= linked
+    built = {p.get("wbs_group") or p["name"] for p in phases if p["name"] == UNIT}   # 単体テストは WBS では実装の下にあり、段の名前はそのフェーズで引ける
+    at = {p["name"]: UNIT if p["name"] in built else known.get(p.get("prefix")) for p in phases}
+    hit = [at[n] for n in WPH.match(level, phases)]
+    return hit if hit and all(hit) else []
+
+
+def recorded(root: pathlib.Path, level: str) -> bool:
+    """件数を、必ず実行の記録（結合テスト成績書の元）から出す段か（内部か外部の結合テスト）。"""
+    parts = _parts(root, level)
+    return bool(parts) and UNIT not in parts
 
 
 def record_counts(root: pathlib.Path, level: str) -> dict | None:
-    """実行の記録から数えた件数。記録の無い段・記録がまだ無い案件は None。判定は成績書（tools/evidence_book.py）と同じ関数で出す。"""
-    if not recorded(root, level):
+    """実行の記録から数えた件数。記録で数えない段・その段の記録がまだ無い案件は None。判定は成績書（tools/evidence_book.py）と同じ関数で出す。
+    シナリオは段ごとに読む（段を渡さずに読むと、内部結合と外部結合の両方に全部の件数が入り、二重になる）。"""
+    parts = _parts(root, level)
+    if not parts:
         return None
     try:
         import evidence_book as EB
     except ImportError:
         return None
-    runs = EB.load_runs(root / EB.EVIDENCE)
-    spec = EB.load_spec(root)
-    if not runs or not spec:
+    got, used = [], []
+    runs = EB.load_runs(root / EB.EVIDENCE) if parts != [UNIT] else []
+    for lv in parts:
+        if lv == UNIT:
+            path = root / EB.EVIDENCE / EB.UNIT_DIR / "junit.xml"
+            done = EB.unit_results(root, path)["got"] if path.exists() else {}
+            got += [(done.get(str(ut["id"])) or {}).get("result", "未実施") for _, ut in EB.load_units(root)]
+            used += [EB.UNIT_DIR] if path.exists() else []
+            continue
+        spec = EB.load_spec(root, lv)
+        ids = {str(it["id"]) for it in spec}
+        used += [_s(r["name"]) for r in runs if spec and ("records" not in r or any(str(x.get("it")) in ids for x in r["records"]))]
+        got += [r["verdict"] for r in EB.results(root, spec, runs).values()] if spec else []
+    if not used or not got:
         return None
-    got = [r["verdict"] for r in EB.results(root, spec, runs).values()]
     n = {k: got.count(k) for k in ("OK", "NG", "保留")}
-    return {"planned": len(got), "done": n["OK"] + n["NG"], "ok": n["OK"], "ng": n["NG"], "hold": n["保留"], "runs": [_s(r["name"]) for r in runs]}
+    return {"planned": len(got), "done": n["OK"] + n["NG"], "ok": n["OK"], "ng": n["NG"], "hold": n["保留"], "runs": list(dict.fromkeys(used))}
+
+
+def _spec_size(root: pathlib.Path, level: str) -> tuple[int, int]:
+    """今の仕様の（件数, そのうち本物の相手で済んでいない外部結合の件数）。仕様が無ければ 0。"""
+    import evidence_book as EB
+    size = left = 0
+    ran = EB.ran_states(root)
+    for lv in _parts(root, level):
+        if lv == UNIT:
+            size += len(EB.load_units(root))
+            continue
+        keys = [f"{it['id']} {p['id']}" for it in EB.load_spec(root, lv) for p in it["patterns"]]
+        size += len(keys)
+        left += sum(k in ran and ran[k] != "済み" for k in keys)
+    return size, left
+
+
+def check_records(root: pathlib.Path, doc: dict, counts: dict[str, dict]) -> list[tuple[str, str, str, str]]:
+    """合格・条件付き合格にした段の件数が、実行の記録と今の仕様に合っているか。手で書いた件数や、集計の後に変わった記録を通さない。"""
+    out = []
+    for st in _rows(doc.get("stages")):
+        name = _s(st.get("level"))
+        if _s(st.get("verdict")) not in PASSED or not _parts(root, name):
+            continue
+        rec, live, (size, left) = counts.get(name), record_counts(root, name), _spec_size(root, name)
+        say = lambda msg: out.append(("error", "TR3", f"{FILE} {name}", msg))   # noqa: E731, B023
+        if rec is None:
+            if live or (size and recorded(root, name)):
+                say("実行の記録から集計した件数が無い（stage_report.py collect で集計する。手で書いた件数では合格にできない）")
+            continue
+        if size and rec.get("planned") != size:
+            say(f"集計の後に仕様の件数が変わった（集計 {rec.get('planned')} 件・今の仕様 {size} 件。collect で集計し直す）")
+        elif size and _int(rec.get("ok")) and rec["ok"] > size - left:
+            say(f"集計した合格 {rec['ok']} 件が、本物の相手で済んだ分までの {size - left} 件より多い（外部結合は本物の相手で回した物だけを数える。collect で集計し直す）")
+        elif live and set(map(_s, rec.get("runs") or [])) <= set(live["runs"]) and any(rec.get(k) != v for k, v in live.items()):   # 集計した回がそろう PC でだけ比べる
+            say(f"集計の後に実行の記録が変わった（集計は合格 {rec.get('ok')} 件・今の記録は合格 {live['ok']} 件。collect で集計し直す）")
+    return out
 
 
 def _digest(rows: list[dict]) -> str:
@@ -301,7 +360,7 @@ def check(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
         return []
     counts, bad = counted(root)
     out = check_doc(doc, _load(root, PLAN) or {}, counts, _load(root, KICKOFF), own_defects(root))
-    return ([("error", "TR3", COUNTS, bad)] if bad else []) + out
+    return ([("error", "TR3", COUNTS, bad)] if bad else []) + out + check_records(root, doc, counts)
 
 
 # ---------------------------------------------------------------- 書く

@@ -24,6 +24,7 @@ import datetime as dt
 import functools
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -49,6 +50,9 @@ BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|t
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
 NEWEST = 20       # 条件の無い表（既定の取り方）で取る、主キーの新しい順の行の数。古い行の変化は見えないので check で知らせる
 RUN_KEYS = ("spec_tag", "commit", "executor", "started")   # 回の頭に必ず要る欄（どれかが欠けた回の記録は OK にしない）
+SPEC_TAG_RE, COMMIT_RE = re.compile(r"^spec/v\d+(\.\d+)*$"), re.compile(r"^[0-9a-f]{7,40}$")   # 版は決まった形の値だけ（「最新」「unknown」では、どの版か分からない）
+REAL, MOCK = "本物", "模擬"   # 外部結合の相手（回の頭の with。原本の回した記録 ran の with と同じ値）
+MODES = {"partner": REAL, "mock": MOCK}   # 環境変数 EXTERNAL_IF_MODE の値 → 相手
 SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
 
 
@@ -78,8 +82,8 @@ def _digest(v) -> str:
 
 
 def run_sha(meta: dict) -> str:
-    """回の頭（版・実施者・始めた時刻）の控え。フォルダを使い回す・回の頭だけを差し替えると、記録の行の控えと合わなくなる。"""
-    return _digest([str(meta.get(k) or "") for k in RUN_KEYS])
+    """回の頭（版・実施者・始めた時刻・外部結合の相手）の控え。フォルダを使い回す・回の頭だけを差し替えると、記録の行の控えと合わなくなる。"""
+    return _digest([str(meta.get(k) or "") for k in RUN_KEYS + ("with",)])
 
 
 def spec_sha(item: dict, pattern: dict) -> str:
@@ -104,6 +108,13 @@ def spec_pattern(root: pathlib.Path, it: str, pattern: str) -> tuple[dict, dict]
     return None
 
 
+def external_ids(root: pathlib.Path) -> set[str]:
+    """外部結合のシナリオの ID（段を決めるのは level_cover.scenario_levels だけ）。"""
+    import level_cover as LC
+    docs = [yaml.safe_load(p.read_text(encoding="utf-8")) if (p := root / "docs/02-design/06-tests" / LC.SOURCE[lv]).is_file() else None for lv in ("内部結合", "外部結合")]
+    return {str(x.get("id")) for x in LC.scenario_levels(*docs)["外部結合"]}
+
+
 def started_at(meta: dict) -> dt.datetime | None:
     """回の始めの時刻。時差（+09:00）の無い・読めない値は None（回の後先を決められない）。"""
     try:
@@ -113,12 +124,20 @@ def started_at(meta: dict) -> dt.datetime | None:
     return t if t.tzinfo else None
 
 
+def head_shape(meta: dict) -> list[str]:
+    """回の頭の版が、決まった形の値か。違えば文の一覧（欄が無いのは RUN_KEYS の検査が言う）。"""
+    return [f"{k}（{meta[k]}）が{want}でない" for k, rx, want in (("spec_tag", SPEC_TAG_RE, "凍結した仕様のタグ spec/vN"), ("commit", COMMIT_RE, " Git の番号（16 進の 7〜40 字）"))
+            if meta.get(k) and not rx.match(str(meta[k]))]
+
+
 def _head_check(meta: dict) -> None:
     lack = [k for k in RUN_KEYS if not meta.get(k)]
     if lack:
         raise ValueError(f"回の頭に {'・'.join(lack)} が無い（版・実施者・時刻の分からない記録は成績書で OK にならない）")
     if started_at(meta) is None:
         raise ValueError(f"回の頭の started は時差の付いた ISO 8601 で書く（例 2028-02-15T10:00:00+09:00）: {meta['started']!r}")
+    if odd := head_shape(meta):
+        raise ValueError(f"回の頭の {'・'.join(odd)}（どの版で確かめたか分からない記録は成績書で OK にならない）")
 
 
 def unit_shas(root: pathlib.Path) -> dict[str, str]:
@@ -350,6 +369,12 @@ class Recorder:
         self.compose = compose or ["docker", "compose"]
         self.api, self.db, self.clock = api, db, clock or _now
         self.ent = entities(self.root)
+        mode = MODES.get(os.environ.get("EXTERNAL_IF_MODE", ""))
+        if mode and self.meta.setdefault("with", mode) != mode:
+            raise ValueError(f"回の頭の with（{self.meta['with']}）が、環境変数 EXTERNAL_IF_MODE の相手（{mode}）と違う")
+        if self.meta.get("with", REAL) not in (REAL, MOCK):
+            raise ValueError(f"回の頭の with（外部結合の相手）は {REAL}・{MOCK} のどちらかで書く: {self.meta['with']!r}")
+        self.outer = external_ids(self.root)
         _head_check(self.meta)
         used = [f for f in ("run.json", "results.jsonl") if (self.dir / f).exists()]
         if used:   # 使い回すと、前の版の記録が今の版の結果に見える
@@ -388,6 +413,11 @@ class Recorder:
         return [ln for ln in lines if rid in ln] if rid else lines
 
     # -- 記録
+    def _partner(self, it: str) -> None:
+        """外部結合の記録には、相手が本物か模擬かが要る（無いと、模擬で通った物と本物で済んだ物を見分けられない）。"""
+        if it in self.outer and not self.meta.get("with"):
+            raise ValueError(f"{it} は外部結合のシナリオ。相手を決めてから回す（環境変数 EXTERNAL_IF_MODE=partner か mock、または回の頭の with に {REAL} か {MOCK}）")
+
     def _append(self, rec: dict) -> None:
         k = (str(rec.get("it")), str(rec.get("pattern")))
         if k not in self._spec:   # 仕様の文は 1 回の間に変わらない前提で、最初に読んだ控えを使う
@@ -421,6 +451,7 @@ class Recorder:
     def step(self, it: str, pattern: str, no: int, page=None, db: list[dict] | None = None, log: bool = True,
              rid: str | None = "auto", scenario: str = "", mask: list | None = None) -> Iterator[str]:
         """手順 no の前に DB を取り、手順（with の中）の後に画面・ログ・DB を取って記録に 1 行足す。yield は要求の ID。"""
+        self._partner(it)
         name = request_id(it, pattern, no, "S")
         rid = name if rid == "auto" else rid
         db = list(db or [])
@@ -498,6 +529,7 @@ class Recorder:
         """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。"""
         if result not in ("OK", "NG"):
             raise ValueError("result は OK か NG")
+        self._partner(it)
         rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock()}
         img = self._shot(page, f"{self._free(request_id(it, pattern, no, 'E'))}.png", mask)
         if img:

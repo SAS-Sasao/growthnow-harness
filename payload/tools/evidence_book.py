@@ -58,7 +58,7 @@ UNIT_DIR = "unit"   # 単体テストの回の置き場所（EVIDENCE の下）
 OUT = DP.EVIDENCE_BOOKS   # 成績書の出し先の根。この下をテストの段のフォルダで分ける（#106。直下には出さない）
 VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = EC.RUN_KEYS
-RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no")   # これ以外は書き間違いとして注意に出す
+RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no", "with")   # これ以外は書き間違いとして注意に出す
 REC_KEYS = ("kind", "it", "pattern", "no", "at", "image", "log", "db", "error", "capture_error", "aborted", "skipped", "scenario",
             "sha256", "spec_sha", "run_sha", "action", "expected", "actual", "result", "defect", "_line")
 _SID = id_shapes.of(*(LC.PREFIX[lv] for lv in IT_LEVELS))   # シナリオの番号（IT-NN・XT-NN）
@@ -67,6 +67,7 @@ LOG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
 DBJ_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
 CRUD = "docs/02-design/04-data/crud.yaml"
 LOG_SHOW = 30     # 成績書に載せるログの行の上限（全文はファイル）
+DB_SHOW = 30      # 成績書に載せる、DB の変わった行の上限（全部はファイル。200 行 × 40 列で 1 冊が約 8,900 行になった）
 UT_RE = re.compile(id_shapes.TEST_NAME_UT, re.I)   # spec_check の U3 と同じ形（単語の頭の UT だけ。桁は切らない。レビューの指摘 13）
 WRAP = 1.3   # 折り返しの幅（字の数）= 列の幅 × これ。列の幅 1 は実際に約 10 px、半角の字は約 6.7 px（下の COL_PX の実測）
 IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
@@ -181,10 +182,13 @@ def fn_names(root: pathlib.Path) -> dict[str, str]:
     return {str(f["id"]): str(f.get("name") or "") for f in y.get("items") or [] if isinstance(f, dict) and f.get("id")}
 
 
+NO_RECORD = "記録が無い"
+
+
 def load_runs(evdir: pathlib.Path) -> list[dict]:
     """out/evidence/ の下の回（run.json か results.jsonl のあるフォルダ。単体テストの回と成績書は除く）。始めの時刻の順。
     時刻の読めない回は最後（いちばん新しい側）に置き、前の回の合格で隠れないようにする。
-    problems は回の頭と記録の誤り、clouded は「記録の全部は読めない」理由（始めてすぐ落ちた・行が壊れた。どのパターンの記録が欠けたか分からない）。"""
+    problems は回の頭と記録の誤り（備考に出す理由, 文）、clouded は「記録の全部は読めない」理由（始めてすぐ落ちた・行が壊れた。どのパターンの記録が欠けたか分からない）。"""
     runs = []
     if not evdir.is_dir():
         return runs
@@ -197,9 +201,9 @@ def load_runs(evdir: pathlib.Path) -> list[dict]:
             meta = json.loads(rj.read_text(encoding="utf-8", errors="replace")) if rj.exists() else {}
             if not isinstance(meta, dict):
                 meta = {}
-                problems.append("run.json の中身が {…} の形でない")
+                problems.append(("回の頭を読めない", "run.json の中身が {…} の形でない"))
         except json.JSONDecodeError as e:
-            problems.append(f"run.json を読めない（{e}）")
+            problems.append(("回の頭を読めない", f"run.json を読めない（{e}）"))
         for i, line in enumerate(rs.read_text(encoding="utf-8", errors="replace").splitlines() if rs.exists() else [], 1):
             if not line.strip():
                 continue
@@ -208,16 +212,16 @@ def load_runs(evdir: pathlib.Path) -> list[dict]:
                 if not isinstance(r, dict):
                     raise ValueError("{…} の形でない")
             except ValueError as e:   # JSONDecodeError も ValueError
-                problems.append(f"results.jsonl の {i} 行目を読めない（{e}）")
+                problems.append(("読めない記録がある", f"results.jsonl の {i} 行目を読めない（{e}）"))
                 clouded = "読めない記録がある"
                 continue
             recs.append({**EC.scrub(r), "_line": i, "_leak": EC.leaks(r)})   # 読んだ所で伏せる（判定・check・成績書は、伏せた値しか持たない）
         if EC.leaks(meta):
-            problems.append("run.json に伏せていない値がある（メール・電話・認証の情報らしい形。evidence_capture で取り直す）")
+            problems.append(("伏せていない値がある", "run.json に伏せていない値がある（メール・電話・認証の情報らしい形。evidence_capture で取り直す）"))
             meta = EC.scrub(meta)
         if not recs and not clouded:
             clouded = "記録が 1 件も無い"
-            problems.append("記録が 1 件も無い（始めてすぐ落ちた回。取り直す）")
+            problems.append((NO_RECORD, "記録が 1 件も無い（始めてすぐ落ちた回。取り直す）"))
         runs.append({"dir": d, "name": d.name, "meta": meta, "at": EC.started_at(meta), "records": recs, "problems": problems, "clouded": clouded})
     runs.sort(key=lambda r: (r["at"] is None, r["at"].timestamp() if r["at"] else 0.0, r["name"]))
     return runs
@@ -255,8 +259,9 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict], found: list[
                 if f["why"] not in bad.setdefault((f["run"], k), []):
                     bad[(f["run"], k)].append(f["why"])
     out = {}
+    outer, ran = EC.external_ids(root), ran_states(root)
     for k, (it, p) in idx.items():
-        hist = per.get(k, [])
+        hist = used_runs(per.get(k, []), runs, k[0] in outer)
         pr = [m for m, _ in probs.get(k, [])]
         if not hist:
             out[k] = {"verdict": "未実施", "note": "実施の記録が無い" + (f"。仕様の書き方が誤り（{'。'.join(pr)}）" if pr else ""), "run": None, "dir": None, "steps": {}, "expects": {},
@@ -266,11 +271,43 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict], found: list[
         at = _newest([(runs[n], recs) for n, recs in hist])
         n, recs = hist[at]
         v, note = _doubt(judged, at, hist, runs)
+        if k[0] in outer:
+            v, note = _outer_verdict(v, note, str(runs[n]["meta"].get("with") or ""), ran.get(" ".join(k), "未実施"))
         out[k] = {"verdict": v, "note": note, "run": runs[n]["meta"], "dir": runs[n]["dir"],
                   "steps": _by_no(recs, "step"), "expects": _by_no(recs, "expect"),
-                  "runs": len(hist), "previous": judged[at - 1][0] if at > 0 else "",
+                  "runs": len(per[k]), "previous": judged[at - 1][0] if at > 0 else "",
                   "defects": sorted({str(r["defect"]) for r in recs if r.get("defect")})}   # 記録の任意のキー defect（不具合の管理の番号）
     return out
+
+
+class _Docs:
+    """level_cover の数え方に渡す、テストの原本の読み口（spec_check.Repo の d と同じ呼び方）。"""
+    def __init__(self, root: pathlib.Path):
+        self.root = root
+
+    def d(self, name: str) -> dict:
+        y = _yaml(self.root / TESTS / name)
+        return y if isinstance(y, dict) else {}
+
+
+def ran_states(root: pathlib.Path) -> dict[str, str]:
+    """外部結合のパターン（「XT-01 P1」）→ 原本の回した記録 ran の状態（済み・不合格・記録の不足・未実施）。数え方は level_cover.run_states だけが持つ。"""
+    return {k: st for st, keys in LC.run_states(_Docs(root)).items() for k in keys}
+
+
+def used_runs(hist: list, runs: list[dict], outer: bool) -> list:
+    """判定に使ってよい回。外部結合で本物の相手と回した回があれば、相手の模擬で回した回は見ない（後から模擬で回しても、本物の結果は変わらない）。"""
+    real = [h for h in hist if runs[h[0]]["meta"].get("with") != EC.MOCK] if outer else hist
+    return real or hist
+
+
+def _outer_verdict(v: str, note: str, who: str, ran: str) -> tuple[str, str]:
+    """外部結合の判定。本物の相手で回し、原本の回した記録も済みの物だけを OK にする（仕様書の未実施の数と、成績書の数をそろえる）。"""
+    if who == EC.MOCK and v in ("OK", "NG"):
+        return "未実施", "。".join(x for x in (f"相手の模擬で回した記録だけがある（模擬では {v}）。本物の相手とは未実施", note) if x)
+    if v == "OK" and ran != "済み":
+        return "未実施", f"外部結合テストの原本の回した記録（ran）が「{ran}」（本物の相手と回した日と結果、相手の環境を原本に書く）"
+    return v, note
 
 
 def _by_pattern(idx: dict, runs: list[dict]) -> dict[tuple[str, str], list[tuple[int, list[dict]]]]:
@@ -606,8 +643,8 @@ def _db_shape(data) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("tables"), list):
         return "tables の一覧が無い"
     for t in data["tables"]:
-        if not isinstance(t, dict) or not all(isinstance(t.get(k) or [], list) and all(isinstance(x, dict) for x in t.get(k) or []) for k in ("before", "after")):
-            return "表の before・after が行の一覧でない"
+        if not isinstance(t, dict) or not all(isinstance(t.get(k), list) and all(isinstance(x, dict) for x in t[k]) for k in ("before", "after")):
+            return "表の前（before）と後（after）のどちらかが無いか、行の一覧でない"
     return ""
 
 
@@ -669,15 +706,20 @@ def step_needs(p: dict) -> dict[int, set[str]]:
     return need
 
 
-def step_tables(p: dict) -> dict[int, list[str]]:
-    """仕様の evidence の欄で、手順ごとに書いた表の名前（記録の DB にこの表が全部あるかを見る。最後の見直し F3）。"""
-    out: dict[int, list[str]] = {}
+def _cond(v) -> str:
+    """表の条件を比べる形（空白の数をそろえ、記録と同じように伏せる）。"""
+    return " ".join(str(EC.scrub(str(v or ""))).split())
+
+
+def step_tables(p: dict) -> dict[int, list[tuple[str, str]]]:
+    """仕様の evidence の欄で、手順ごとに書いた（表の名前, 条件）。記録の DB に、同じ条件で取った表が全部あるかを見る。"""
+    out: dict[int, list[tuple[str, str]]] = {}
     ev = p.get("evidence")
     for e in ev if isinstance(ev, list) else []:
         if isinstance(e, dict) and _int(e.get("step")) and isinstance(e.get("db"), list):
             for x in e["db"]:
-                t = str(x.get("table") or "") if isinstance(x, dict) else str(x)
-                if t and t not in out.setdefault(int(e["step"]), []):
+                t = (str(x.get("table") or ""), _cond(x.get("where"))) if isinstance(x, dict) else (str(x), "")
+                if t[0] and t not in out.setdefault(int(e["step"]), []):
                     out[int(e["step"])].append(t)
     return out
 
@@ -720,8 +762,9 @@ def step_lacks(p: dict, recs: list[dict], d: pathlib.Path | None = None) -> dict
         r = by.get(i)
         lack = sorted(need[i], key=list(KIND_WORD).index) if r is None else [k for k in KIND_WORD if k in need[i] and not _has_kind(r, k, d)]
         if r is not None and "db" in need[i] and "db" not in lack and d is not None:
-            got = {str(t.get("table")) for t in _read_db(evidence_file(d, r, "db"))}
-            lack += [f"表 {t}" for t in tables.get(i, []) if t not in got]
+            got = {(str(t.get("table")), _cond(t.get("where"))) for t in _read_db(evidence_file(d, r, "db"))}
+            names = {t for t, _ in got}
+            lack += [f"表 {t}" if t not in names else f"仕様の条件で取った表 {t}" for t, w in tables.get(i, []) if t not in names or w and (t, w) not in got]
         seq = [x["kind"] for x in recs if x.get("kind") in ("begin", "step") and x.get("no") == i]
         half = bool(seq) and seq[-1] == "begin"   # 始めの行だけで終わりの行が無い（手順の途中で落ちた）
         if half or (r is None and not lack):
@@ -817,6 +860,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
     idx = _pat_index(spec)
     ids = {i for i, _ in idx}
     ent = EC.entities(root)
+    outer = EC.external_ids(root)
     out: list[dict] = []
 
     def add(level, where, msg, n, key=None, why=""):
@@ -824,12 +868,14 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
 
     for n, run in enumerate(runs):
         where, meta = _where(root, run["dir"]), run["meta"]
-        for m in run["problems"]:
-            again = m.startswith("記録が 1 件も無い") and any(x["records"] and not x["clouded"] and _same_feature(x, run) for x in runs[n + 1:])
-            add("warn" if again else "error", where, m + ("。後の回で取り直してあるので判定には使わない" if again else ""), n, why="伏せていない値がある" if "伏せていない" in m else "回の頭を読めない" if m.startswith("run.json") else "読めない記録がある" if "行目" in m else "記録が無い")
+        for why, m in run["problems"]:
+            again = why == NO_RECORD and any(x["records"] and not x["clouded"] and _same_feature(x, run) for x in runs[n + 1:])
+            add("warn" if again else "error", where, m + ("。後の回で取り直してあるので判定には使わない" if again else ""), n, why=why)
         for k in RUN_KEYS:
             if not meta.get(k):
                 add("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）", n, why="回の頭が足りない")
+        for m in EC.head_shape(meta):
+            add("error", f"{where}/run.json", f"回の頭の {m}（どの版で確かめたか分からない）", n, why="回の頭の版が決まった形でない")
         if meta.get("started") and run["at"] is None:
             add("error", f"{where}/run.json", f"回の頭の started（{meta['started']}）が時差の付いた ISO 8601 でない（回の後先を決められない。例 2028-02-15T10:00:00+09:00）",
                 n, why="回の頭の時刻を読めない")
@@ -850,6 +896,8 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
             if key not in idx:
                 add("error", w, f"{it} {pat} は結合テスト仕様に無いパターン", n, ("", ""))
                 continue
+            if it in outer and meta.get("with") not in (EC.REAL, EC.MOCK):
+                add("error", w, f"{it} {pat} は外部結合なのに、回の頭に相手（with: {EC.REAL} か {EC.MOCK}）が無いか、決まった値でない（{meta.get('with')}）", n, key, "相手が本物か模擬かの記録が無い")
             if r["_leak"]:
                 add("error", w, f"{it} {pat} の記録に伏せていない値がある（メール・電話・認証の情報らしい形。成績書には伏せて出すが、ファイルに残っている。evidence_capture で取り直す）",
                     n, key, "伏せていない値がある")
@@ -905,8 +953,10 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
             out.append(("error", str(feature), f"{feature.name} に結ぶシナリオが 0 件"
                                                + ("（結合テストの原本の scenarios に、feature のシナリオの名前を 1 字も違えずに書く）" if feature.is_file() else "（ファイルが無い）")))
     res = results(root, spec, runs, found)
+    outer = EC.external_ids(root)
     for k, hist in _by_pattern(idx, runs).items():
-        used = hist[_newest([(runs[n], recs) for n, recs in hist])][0]   # 判定に使う回（中断した回は使わない）
+        mine = used_runs(hist, runs, k[0] in outer)
+        used = mine[_newest([(runs[n], recs) for n, recs in mine])][0]   # 判定に使う回（中断した回は使わない）
         for n, recs in hist:
             w = f"{_where(root, runs[n]['dir'])}/results.jsonl"
             cut = interrupted(recs)
@@ -918,6 +968,12 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
                 out.append(("error" if used == n else "warn", w,
                             f"{k[0]} {k[1]} の手順 {lack_text(gap)} に求める記録が無い（手順を通した証跡の無い判定にしない）"
                             + ("" if used == n else "。後の回で取り直してあるので判定には使わない") + _screen_hint(gap)))
+    for p in stale_books(root, root / OUT):
+        out.append(("error" if strict else "warn", _where(root, p.parent), f"前の名前の成績書 {p.name} が残っている（今の原本に無い名前。古い判定の冊が混ざるので片付ける）"))
+    for it in spec:   # 直した後の取り直しで版が分かれるのは普通なので、止めずに知らせる
+        vers = sorted({f"{r['run'].get('spec_tag')}・{r['run'].get('commit')}" for (a, _), r in res.items() if a == str(it["id"]) and r["run"] and r["verdict"] in ("OK", "NG")})
+        if len(vers) > 1:
+            out.append(("warn", EVIDENCE, f"{it['id']} の成績書に、違う版の結果が混ざる（{'、'.join(vers)}）。直した後に、前の版で済んだパターンも取り直すかを決める"))
     miss = [f"{a} {b}" for (a, b), r in sorted(res.items(), key=lambda kv: _order(kv[0])) if (a, b) in targets and r["verdict"] == "未実施"]
     if miss:
         out.append(("error" if strict else "warn", EVIDENCE,
@@ -960,9 +1016,33 @@ def _val(v):
     return EC.scrub(v) if type(v) is str else v
 
 
+def _clip(v, width: float, where: str = "記録のファイル") -> str:
+    """1 つのセルに見せられる長さで切り、残りの字数と全文の在りかを書く。Excel は行の高さが 409pt で頭打ちで、超えた分は黙って見えなくなる。"""
+    text = _val(DB.cell_text(v))
+    most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (ST.pt("body", "excel") * DL.LINE)) - 1
+    if len(text) < most and "\n" not in text or DL.lines_needed(text, width) <= most:
+        return text
+    tail = lambda n: f"\n…ほか {n:,} 字（全文は{where}）"   # noqa: E731
+    room = most - DL.lines_needed(tail(len(text)).strip(), width) - 2   # 断りの行と、折り返しの測り方の差の分を残す
+    lo, hi = 0, min(len(text), 20000)
+    while lo < hi:   # 見せられる一番長い所を二分で探す
+        mid = (lo + hi + 1) // 2
+        lo, hi = (mid, hi) if DL.lines_needed(text[:mid], width) <= room else (lo, mid - 1)
+    return text[:lo] + tail(len(text) - lo)
+
+
+def _as_text(c) -> None:
+    """「=」で始まる値を式にしない（証跡の値は文字のまま見せる）。"""
+    if c.data_type == "f":
+        c.data_type = "s"
+        c.quotePrefix = True   # 本物の Excel でセルを開いて確定しても、文字のまま
+
+
 def _cell(ws, row: int, column: int, value):
-    """セルに書く唯一の口。"""
-    return ws.cell(row=row, column=column, value=_val(value))
+    """セルに書く唯一の口（伏せる・制御文字を取る・式にしない）。"""
+    c = ws.cell(row=row, column=column, value=_val(value))
+    _as_text(c)
+    return c
 
 
 def _guard(wb) -> None:
@@ -972,6 +1052,7 @@ def _guard(wb) -> None:
             for c in row:
                 if isinstance(c.value, (str, list)) and EC.leaks(str(c.value)):
                     c.value = EC.scrub(str(c.value))
+                _as_text(c)
 
 
 class Book(DB.Book):
@@ -982,7 +1063,9 @@ class Book(DB.Book):
     COVER_SCALE = PRINT_SCALE
 
     def table(self, name, lead, cols, rows, *args, **kw) -> None:
-        super().table(name, _val(lead), cols, [[_val(v) for v in r] for r in rows], *args, **kw)
+        def cut(v, w):
+            return DB.Link(_clip(v.text, w, "元の文書"), v.target) if isinstance(v, DB.Link) else _clip(v, w, "元の文書と記録のファイル") if isinstance(v, (str, list)) else v
+        super().table(name, _val(lead), cols, [[cut(v, c[1]) for v, c in zip(r, cols)] for r in rows], *args, **kw)
 
     def _cover(self, extra: list[str]) -> None:   # 保存の前に必ず通る（finish が表紙を最後に書く）
         self.cover = [(k, _val(v)) for k, v in self.cover]
@@ -1006,7 +1089,7 @@ def _review(metas: list[dict]) -> list[tuple[str, str]]:
     out = []
     for label, key in REVIEW_KEYS:
         vals = [str(m[key]) for m in metas if m and m.get(key)]
-        out.append((label, vals[-1] if vals else "（未記入。レビュー指摘表に記録した後、回の頭に書いて作り直す）"))
+        out.append((label, vals[-1] if vals else "未記入"))
     return out
 
 
@@ -1045,7 +1128,8 @@ def _project_name(root: pathlib.Path) -> str:
 
 
 def _safe(s: str) -> str:
-    return re.sub(r'[\\/:*?"<>|\[\]]', "", s)
+    """ファイルの名前に使える字だけにし、長さを切る（Linux の上限は 255 バイト。前に付く番号と拡張子の分を残す）。番号が付くので、切っても重ならない。"""
+    return re.sub(r'[\\/:*?"<>|\[\]\n\t]', "", _val(s))[:60].strip()
 
 
 def _nums(bk: DB.Book) -> None:
@@ -1125,7 +1209,7 @@ def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
     width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(1, ncol))
     for k, v in pairs:
         _cell(ws, r, 1, k)
-        c = _cell(ws, r, 2, DL.hard_wrap(_val(str(v)), width * WRAP) if v else "—")
+        c = _cell(ws, r, 2, DL.hard_wrap(_clip(str(v), width, "元の文書"), width * WRAP) if v else "—")
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=ncol)
         ws.row_dimensions[r].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
@@ -1144,9 +1228,11 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, 
     ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=ncol)
     head = r + 1
     body = rows or [["—"] + [""] * (len(cols) - 1)]
+    ws_w = [ws.column_dimensions[chr(65 + j)].width or 9 for j in range(ncol)]
+    span = {j: sum(ws_w[j - 1:]) if j == len(cols) else sum(ws_w[join[0] - 1:join[1]]) if join and j == join[0] else ws_w[j - 1] for j in range(1, len(cols) + 1)}
     for i, row in enumerate([cols] + body):
         for j, v in enumerate(row, 1):
-            cell = _cell(ws, head + i, j, DB.cell_text(v) or None)
+            cell = _cell(ws, head + i, j, _clip(v, span[j], "仕様書" if j == 2 else "記録のファイル") or None)
             cell.alignment = Alignment(wrap_text=True, vertical="top")
             if isinstance(v, DB.Link) and v.target:
                 DB._hyperlink(cell, v.target, "")
@@ -1292,7 +1378,7 @@ def _log_block(ws, row: int, label: str, lines: list[str], fname: str, ncol: int
     if len(lines) > LOG_SHOW:
         show.append(f"…ほか {len(lines) - LOG_SHOW} 行（全文は {fname}）")
     for ln in show:
-        t = DL.hard_wrap(ln, width * WRAP)
+        t = DL.hard_wrap(_clip(ln, width), width * WRAP)
         c = _cell(ws, row, 1, _rich(t, ST.font(), ST.pt("body", "excel"), mono_all=ln in lines))   # ログの行は等幅
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
@@ -1341,7 +1427,7 @@ def _db_rows(t: dict) -> tuple[list[tuple[str, str, dict, dict]], int]:
     return out, same
 
 
-def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
+def _db_block(ws, row: int, label: str, t: dict, ncol: int, fname: str = "") -> int:
     """DB の前後（行ごとに 列・前・後・差 の表。変わったセルに色）。"""
     from openpyxl.styles import Alignment, Font, PatternFill
     row = _head(ws, row, label, ncol)
@@ -1352,7 +1438,8 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
         return row + 2
     fill = PatternFill(fill_type="solid", fgColor=ST.color("indigo_light"))
     show = lambda v: "（空）" if v in (None, "") else ({True: "はい", False: "いいえ"}[v] if isinstance(v, bool) else str(v))   # noqa: E731
-    for nm, kind, b, a in changed:
+    ws_w = [ws.column_dimensions[chr(65 + j)].width or 9 for j in range(ncol)]
+    for nm, kind, b, a in changed[:DB_SHOW]:
         row = _head(ws, row, f"行 {nm}（{kind}）" if nm else kind, ncol)
         head = row
         for j, h in enumerate(("差", "列", "前", "後"), 1):   # 列の名前（論理名）は広い 2 列目、後の値は右の 2 列を結ぶ
@@ -1366,7 +1453,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
             diff = "" if kind == "変わった行" and vb == va else {"新しい行": "追加", "消えた行": "削除"}.get(kind, "変更")
             cname = f"{lab[c]}（{c}）" if lab.get(c) else c   # 発注元も読むので論理名を主に、物理名を括弧で添える
             for j, v in enumerate((diff, cname, show(vb) if b else "—", show(va) if a else "—"), 1):
-                cell = _cell(ws, row, j, _rich(v, ST.font(), ST.pt("body", "excel")) if j == 2 else v)
+                cell = _cell(ws, row, j, _rich(v, ST.font(), ST.pt("body", "excel")) if j == 2 else _clip(v, sum(ws_w[3:]) if j == 4 else ws_w[j - 1]))
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         ST.excel_table(ws, head, 1, row, ncol, id_col=1)
@@ -1375,6 +1462,10 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
                 for x in (4,) if kind != "消えた行" else (3,):
                     ws.cell(row=y, column=x).fill = fill
         DL.fit_rows(ws, head, row)
+        row += 2
+    if len(changed) > DB_SHOW:
+        _cell(ws, row, 1, f"…変わった行は ほか {len(changed) - DB_SHOW} 行（全部は {fname or 'DB の記録のファイル'}）")
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         row += 2
     if same:
         _cell(ws, row, 1, f"変わらない行 {same} 行は省いた（全部は DB の記録のファイル）")
@@ -1443,7 +1534,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
              ("実施者", m.get("executor", "")), ("版", _run_text([m]) if m else ""), ("実施の環境", m.get("env", "")), ("実施の回", prev)]
     row = _kv(ws, 4, pairs, ncol) + 1
     ent = ent or {}   # 表の名前 → 論理名（エンティティ定義）
-    shots: list[tuple] = []   # 下に並べる記録 ("img", 見出し, path, ファイル名と回と時刻) / ("log", 見出し, 行, ファイル) / ("db", 見出し, 表)
+    shots: list[tuple] = []   # 下に並べる記録 ("img", 見出し, path, ファイル名と回と時刻) / ("log", 見出し, 行, ファイル) / ("db", 見出し, 表, ファイル)
     steps = []
     d = r["dir"]
     for i, s in enumerate(_as_list(p.get("steps")), 1):
@@ -1464,7 +1555,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
                 elif t.get("truncated"):
                     cond += f"、上限で切った（全体 {t.get('total_after')} 行）"
                 tname = f"{t['name']}（{t.get('table')}）" if t.get("name") else str(t.get("table"))
-                shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t, ("S", i)))
+                shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t, rec["db"], ("S", i)))
         done = f"NG（ここで止まった。{rec['error']}）" if rec.get("error") else ("実施した" if rec else "記録が無い")
         steps.append([i, s, done, None, "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A4")
@@ -1490,7 +1581,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         if b[0] == "log":
             row = _log_block(ws, row, b[1], b[2], b[3], ncol)
         elif b[0] == "db":
-            row = _db_block(ws, row, b[1], b[2], ncol)
+            row = _db_block(ws, row, b[1], b[2], ncol, b[3])
         else:   # 見出しは折り返す（期待値の確かめの見出しは長く、1 行では日時が切れた。見た目の 4）
             row = _put_image(ws, b[2], _head(ws, row, b[1], ncol, b[3]), width_px) + 1
         if not groups or groups[-1][0] != b[-1]:
@@ -1585,6 +1676,20 @@ def spec_doc(level: str) -> tuple[str, str]:
     return f"{level}テスト仕様書", ""
 
 
+def book_name(it: dict) -> str:
+    return f"DOC-T06_結合テスト成績書_{it['id']}_{_safe(str(it.get('name', '')))}.xlsx"
+
+
+def stale_books(root: pathlib.Path, base: pathlib.Path) -> list[pathlib.Path]:
+    """段のフォルダに残った、今の原本に無い名前の結合テスト成績書（シナリオの名前を変えた・消した後の、前の冊）。道具は消さずに知らせる。"""
+    out = []
+    for lv in IT_LEVELS:
+        d = base / (level_folder(lv) or lv)
+        now = {book_name(it) for it in load_spec(root, lv)}
+        out += [p for p in sorted(d.glob("DOC-T06_*.xlsx")) if p.name not in now and not p.name.endswith("_00_一覧.xlsx")]
+    return out
+
+
 def build_it_levels(root: pathlib.Path, base: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None) -> list[pathlib.Path]:
     """結合テスト成績書を、段（内部結合・外部結合）ごとに、その段の原本から base の下の段のフォルダへ出す（混ぜない）。
     原本の無い・シナリオの無い段は出さない。"""
@@ -1617,7 +1722,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         rs = {str(p["id"]): res[(iid, str(p["id"]))] for p in pats}
         c = counts(rs)
         metas = [r["run"] for r in rs.values() if r["run"]]
-        name = f"DOC-T06_結合テスト成績書_{iid}_{_safe(str(it.get('name', '')))}.xlsx"
+        name = book_name(it)
         bk = Book(f"結合テスト成績書　{it.get('name', '')}",
                      _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project, metas),
                      _about("DOC-T06"), f"この文書は、{sref}のシナリオごとに、テストの実施の結果を残す記録である。"
@@ -1632,7 +1737,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         for p in pats:
             r = rs[str(p["id"])]
             m = r["run"] or {}
-            lst_rows.append([str(p["id"]), DB.Link(str(p.get("name", "")), f"#'{sheets[str(p['id'])]}'!A1") if str(p["id"]) in sheets else str(p.get("name", "")), p.get("aspect", ""), r["verdict"],
+            lst_rows.append([str(p["id"]), DB.Link(str(p.get("name", "")), DB.sheet_ref(sheets[str(p["id"])])) if str(p["id"]) in sheets else str(p.get("name", "")), p.get("aspect", ""), r["verdict"],
                              first_at(r) or "—", m.get("executor", "") or "—", r["runs"] or "—", "、".join(r.get("defects") or []) or "—",
                              r["note"] or "—"])
         n_none = len(pats) - len(shown)
@@ -1655,7 +1760,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         path = out / name
         bk.finish(path, today, f"本書は{sname}の元（シナリオ・パターン・手順・期待値）と、テストの実行の記録（回の頭・結果・画面の画像）から作った。")
         made.append(path)
-        index_rows.append([iid, DB.Link(str(it.get("name", "")), name), len(pats), c["OK"], c["NG"], c["保留"], c["未実施"],
+        index_rows.append([iid, DB.Link(str(it.get("name", "")), name.replace("%", "%25").replace("#", "%23")), len(pats), c["OK"], c["NG"], c["保留"], c["未実施"],
                            _run_text(metas), _period(metas) or "—"])
     total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
     metas = [r["run"] for r in res.values() if r["run"]]
@@ -1736,6 +1841,8 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     lack = [k for k in RUN_KEYS if not meta.get(k)]
     if lack:
         fail(f"回の頭 run.json に {'・'.join(lack)} が無い（pytest の前に evidence_book.py unit-head で書く）", "回の頭が無いか足りない")
+    if odd := EC.head_shape(meta):
+        fail(f"回の頭 run.json の {'・'.join(odd)}", "回の頭の版が決まった形でない")
     try:
         got = junit_results(jpath)
         loose = [c for c in _junit_cases(jpath) if not set(c["uts"]) & set(known)] if jpath.exists() else []
@@ -1814,7 +1921,7 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
             ("テスト", 14, "text"), ("不合格の内容", 21, "text")], rows, sub=i)
         _landscape(bk)
         sheets[stem] = bk.toc[-1][1]
-        sums.append([stem, DB.Link(fns.get(stem, stem), f"#'{sheets[stem]}'!A1"), len(uts), c["OK"], c["NG"], c["未実施"]])
+        sums.append([stem, DB.Link(fns.get(stem, stem), DB.sheet_ref(sheets[stem])), len(uts), c["OK"], c["NG"], c["未実施"]])
     bk.chapter = 0
     bk.table("機能ごとの結果", f"機能ごとのケースの判定の件数を示す。全体で {count_text(c_all)}。機能の名前から各シートへ移る。"
              + (f"仕様のケースに結べないテスト {len(loose)} 件（うち不合格 {sum(c['result'] == 'NG' for c in loose)} 件）は件数に入れていない。" if loose else ""),
@@ -1901,6 +2008,11 @@ def main(argv: list[str] | None = None) -> int:
         made = build_unit(root, out / (level_folder(doc_level("DOC-T07")) or "単体"), today, pathlib.Path(a.junit) if a.junit else None)
     for p in made:
         print(p)
+    if not made:
+        print(f"{'結合テストのシナリオ' if a.cmd == 'it' else '単体テストのケース'}が 0 件。成績書は作らなかった（原本の場所を確かめる）")
+        return 1
+    for p in stale_books(root, out) if a.cmd == "it" else []:
+        print(f"注意: 前の名前の成績書が残っている（{p}）。今の原本に無い名前なので、要らなければ片付ける")
     if old:   # 段のフォルダに分ける前（0.9 より前）の置き場所。Git に入れない所なので #106 の移し替えは見ない
         print(f"注意: 前の置き場所（{out} の直下）に成績書が {len(old)} 冊残っている。作り直した物は段のフォルダにある。"
               f"前の物は要らなければ消す（{'、'.join(old[:5])}{' ほか' if len(old) > 5 else ''}）")

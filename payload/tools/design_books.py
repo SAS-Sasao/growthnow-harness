@@ -1324,7 +1324,7 @@ class Book:
             self.chapter += 1
         n = f"{self.chapter}-{sub}" if sub else str(self.chapter)
         label = f"{n}. {name}"
-        sheet = re.sub(r"[\[\]:*?/\\]", "", f"{n}.{name}")[:31]
+        sheet = re.sub(r"[\[\]:*?/\\]", "", f"{n}.{name}")[:31].rstrip("'")   # シートの名前は ' で終われない
         ws = self.wb.create_sheet(sheet)
         self.toc.append((label, sheet, lead))
         ST.excel_title(ws.cell(row=1, column=1, value=label))
@@ -1590,7 +1590,7 @@ class Book:
                 c = ws.cell(row=r, column=1, value=f"表は次のシート「{label}」にある。")
                 ST.excel_note(c)
                 ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
-                _hyperlink(c, f"#'{sheet}'!A1", "")
+                _hyperlink(c, sheet_ref(sheet), "")
                 after = None
 
     def sections(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, object]]]], base: str = "") -> None:
@@ -1700,7 +1700,7 @@ class Book:
         for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・改版した所・変更の概要・改版者・レビュー者・承認者",
                                                        "出典と生成": "この文書の元になる資料と更新日"}.get(n, "")) for n in extra]:
             c = ws.cell(row=r, column=1, value=label)
-            _hyperlink(c, f"#'{sheet}'!A1", "")
+            _hyperlink(c, sheet_ref(sheet), "")
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
             d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), round(wc * 54 / 56)))
             d.alignment = Alignment(wrap_text=True, vertical="top")
@@ -1765,6 +1765,11 @@ def _split_tall(ws, rows: list, width: float) -> list:
         parts.append("\n".join(part))
         out += [[k if i == 0 else f"{cell_text(k)}（続き）", x] for i, x in enumerate(parts)]
     return out
+
+
+def sheet_ref(sheet: str) -> str:
+    """同じブックのシートへのリンク先。名前の中の ' は 2 つ重ねる（重ねないと、リンクの式として正しくない）。"""
+    return "#'" + sheet.replace("'", "''") + "'!A1"
 
 
 def _hyperlink(c, target: str, base: str) -> None:

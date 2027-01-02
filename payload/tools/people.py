@@ -266,6 +266,7 @@ class Names(People):
         s = str(text)
         if not ANY_ID.search(s):
             return s
+        s = self._named(s)
 
         def paren(m):                      # （ID・ID）/（案。INQ-025 で確かめる）は中の ID の種類で決める
             inner = m.group(1)
@@ -283,6 +284,13 @@ class Names(People):
         s = self._swap(s)
         s = re.sub(r"[^\S\n]{2,}", " ", s).replace(" 。", "。").replace("（）", "")
         return s.strip()
+
+    def _named(self, s: str) -> str:
+        """「ID（その ID の名前）」は名前だけにする（ID を名前に置き換えて「帳票一覧（帳票一覧）」と重ねない）。"""
+        def one(m):
+            got = m.group(2).strip()
+            return (got, True) if got == self.name(m.group(1)) != m.group(1) else (m.group(0), False)
+        return put_names(s, re.compile("(" + ANY_ID.pattern + r")[^\S\n]*[（(]([^（）()\n]+)[）)]"), one)
 
     def _swap(self, s: str) -> str:
         def one(m):

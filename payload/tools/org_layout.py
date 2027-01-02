@@ -107,6 +107,8 @@ def count_of(p: dict) -> int | str | None:
 def count_text(p: dict, gap: str = " ") -> str:
     """人数の出し方（「80 人」「約 80 人」）。人数が無ければ空。gap: 数と「人」の間。"""
     n = count_of(p)
+    if str(n).startswith("TBD") or n == "未定":   # 「TBD 人」と出さない
+        return "人数未定"
     return "" if n is None else str(n) if str(n).endswith("人") else f"{n}{gap}人"
 
 

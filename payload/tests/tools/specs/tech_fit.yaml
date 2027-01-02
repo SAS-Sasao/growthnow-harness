@@ -1,0 +1,155 @@
+# 技術の組と置き場所の照らし（tools/tech_fit.py）の単体の仕様（内の輪）。試験は tests/tools/test_tech_fit.py が、この表から 1 行 1 件で作る。
+#   judge  … 下の table と today で、技術 1 つ × 置き場所 1 つの結果（state）と、理由に入る文字（says）
+#   read   … 文から読む技術と置き場所（「番号」か「番号 版」。書いた順）。これ以外は読まない
+#   stack  … tech-stack.yaml の行（rows）から出る結果。「技術 @ 置き場所 = 結果」の集まりが expect とちょうど同じ
+#            stops: 設計の段で止める数 / problems: 欄の誤りに入る文字 / unread: 表に無い名前の行 / decisions: 決定の記録にある番号
+#   broken … table の欄を変えたときに出る、表の誤りに入る文字
+# 本物の表（templates/standards/tech-fit.yaml）の中身と、全部の組の総当たりは、test_tech_fit.py に直に書く
+target: tools/tech_fit.py
+today: 2027-01-02
+table:
+  schema: 1
+  stale_days: 90
+  near_days: 365
+  techs:
+    java: {kind: 言語, name: Java, names: [Java], bare: [Java EE]}
+    node: {kind: 言語, name: Node.js, names: [Node.js, Node], bare: [TypeScript, JavaScript]}
+    go: {kind: 言語, name: Go, names: [Go 言語, Golang, Go], ignore: [Go/No-Go]}
+    dotnet: {kind: 言語, name: .NET, names: [.NET], bare: ["C#"]}
+    spring: {kind: 枠組み, name: Spring Boot, names: [Spring Boot], language: java}
+    next: {kind: 枠組み, name: Next.js, names: [Next.js], language: node}
+    postgresql: {kind: DB, name: PostgreSQL, names: [PostgreSQL]}
+    mysql: {kind: DB, name: MySQL, names: [MySQL]}
+  places:
+    local: {name: ローカル, names: [Docker, ローカル], checks: [言語, 枠組み, DB], docs: "https://example.com/local"}
+    edge: {name: Edge, names: [Edge], checks: [言語, 枠組み], docs: "https://example.com/edge"}
+    fn: {name: Cloud Fn, names: [Cloud Fn, Fn], checks: [言語, 枠組み], docs: "https://example.com/fn"}
+    box: {name: Cloud Box, names: [Cloud Box], checks: [言語, 枠組み], docs: "https://example.com/box"}
+    pg: {name: PgHost, names: [PgHost], checks: [DB, 言語], docs: "https://example.com/pg"}
+    cloud: {name: Cloud, names: [Cloud], members: [fn, box]}
+  rows:
+    - {tech: java, on: fn, state: 使える, versions: {"21": 2029-06-30, "17": 2027-06-30, "11": 2026-12-31}, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: java, on: box, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: java, on: edge, state: 条件つき, beta: true, condition: コンテナで出す, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: node, on: fn, state: 使える, versions: {"3.10": null, "3.1": null, "24": null}, others: 使えない, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: node, on: edge, state: 使える, checked: 2026-10-04, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: node, on: box, state: 使える, checked: 2026-10-03, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: next, on: edge, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: go, on: edge, state: 使えない, condition: 動かす仕組みが無い, checked: 2026-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: postgresql, on: pg, state: 使える, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+    - {tech: mysql, on: pg, state: 使えない, condition: PostgreSQL だけ, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
+items:
+  # ---- 1 つの組の結果
+  - {id: TF-UT-01, what: 表にあり版も期限も合えば使える, judge: [java, "21", fn], state: 使える}
+  - {id: TF-UT-02, what: 表に無い組は未確認で、確かめる頁を出す, judge: [dotnet, null, fn], state: 未確認, says: "https://example.com/fn"}
+  - {id: TF-UT-03, what: 版が書かれていなければ条件つきで、表の版を出す, judge: [java, null, fn], state: 条件つき, says: "21"}
+  - {id: TF-UT-04, what: 表に無い版は未確認, judge: [java, "25", fn], state: 未確認, says: "25"}
+  - {id: TF-UT-05, what: 頁がほかの版を使えないと言う行だけ、使えない, judge: [node, "20", fn], state: 使えない, says: "20"}
+  - {id: TF-UT-06, what: 期限を過ぎた版は使えると数えない, judge: [java, "11", fn], state: 条件つき, says: 過ぎ}
+  - {id: TF-UT-07, what: 期限が近い版は条件つき, judge: [java, "17", fn], state: 条件つき, says: 2027-06-30}
+  - {id: TF-UT-08, what: 細かい版は表の大きい版に当たる, judge: [java, "21.0.3", fn], state: 使える}
+  - {id: TF-UT-09, what: 版は点で区切って比べる（3.1 と 3.10 は別）, judge: [node, "3.11", fn], state: 使えない}
+  - {id: TF-UT-10, what: 大きい版だけでは、どれに当たるか決まらない, judge: [node, "3", fn], state: 条件つき, says: 細かい版}
+  - {id: TF-UT-11, what: 確かめた日が古い行は未確認に落とす, judge: [node, "24", box], state: 未確認, says: 2026-10-03}
+  - {id: TF-UT-12, what: 決めた日数ちょうどまでは有効, judge: [node, "24", edge], state: 使える}
+  - {id: TF-UT-13, what: 古くても、使えないは使えないのまま（止める側に倒す）, judge: [go, null, edge], state: 使えない, says: 古い}
+  - {id: TF-UT-14, what: ベータの行は条件つきで、ベータと出す, judge: [java, "21", edge], state: 条件つき, says: ベータ}
+  - {id: TF-UT-15, what: まとめの置き場所は、中の置き場所ごとの結果を並べる, judge: [java, "21", cloud], state: 使える, says: Cloud Box}
+  - {id: TF-UT-16, what: まとめの中で結果が分かれれば条件つき, judge: [java, "25", cloud], state: 条件つき, says: サービスによる}
+  - {id: TF-UT-17, what: まとめの中がどれも表に無ければ未確認, judge: [go, null, cloud], state: 未確認}
+  - {id: TF-UT-18, what: 行の無い枠組みは未確認で、土台の言語の結果を添える, judge: [spring, null, edge], state: 未確認, says: Java}
+  - {id: TF-UT-19, what: まとめの中に使えないと未確認しか無ければ、使えるにも条件つきにもしない, judge: [node, "20", cloud], state: 未確認}
+  # ---- 文の読み取り
+  - {id: TF-UT-30, what: 日本語に続く名前と版, read: サーバは Java 21で作り、DB は PostgreSQL17とする。, found: [java 21, postgresql 17]}
+  - {id: TF-UT-31, what: 長い名前が勝つ（JavaScript は Java でない）, read: JavaScript と Java, found: [node, java]}
+  - {id: TF-UT-32, what: 全角の字, read: Ｊａｖａ（２１）, found: [java 21]}
+  - {id: TF-UT-33, what: 似た語を読まない, read: Go/No-Go 判定の後、Google の Django と MongoDB と ASP.NET を見る, found: []}
+  - {id: TF-UT-34, what: 言語と違う番号の名前からは版を読まない, read: "C# 13 と TypeScript 5.9 と Java EE 8", found: [dotnet, node, java]}
+  - {id: TF-UT-35, what: 置き場所の長い名前が勝つ, read: Cloud Fn と Cloud, found: [fn, cloud]}
+  - {id: TF-UT-36, what: 同じ名前は版ごとに 1 回, read: Java 17 から Java 21 へ。Java は続ける, found: [java 17, java 21]}
+  # ---- 技術スタックの行
+  - id: TF-UT-50
+    what: 名前から読んで、言語と置き場所を総当たりで照らす
+    rows: [{id: TS-01, layer: 言語, choice: Java 21}, {id: TS-02, layer: 実行の基盤, choice: Cloud Fn}]
+    expect: [java 21 @ fn = 使える]
+  - id: TF-UT-51
+    what: 使えない組は止める。名前から読んだだけでも止め、決まった値の書き方を出す
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8}, {id: TS-02, layer: RDB の置き場所, choice: PgHost}]
+    expect: [mysql 8 @ pg = 使えない]
+    stops: 1
+    says: "fit:"
+  - id: TF-UT-52
+    what: 決定の記録があれば通す
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: mysql, on: pg, decision: DC-007}]}}, {id: TS-02, layer: x, choice: PgHost}]
+    decisions: [DC-007]
+    expect: [mysql 8 @ pg = 使えない]
+    stops: 0
+  - id: TF-UT-53
+    what: 決定の記録に無い番号では通さない
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: mysql, on: pg, decision: DC-008}]}}, {id: TS-02, layer: x, choice: PgHost}]
+    decisions: [DC-007]
+    expect: [mysql 8 @ pg = 使えない]
+    stops: 1
+    problems: [DC-008]
+  - id: TF-UT-54
+    what: ほかの理由で書いた decided_by では通さない
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, decided_by: [DC-007]}, {id: TS-02, layer: x, choice: PgHost}]
+    decisions: [DC-007]
+    expect: [mysql 8 @ pg = 使えない]
+    stops: 1
+  - id: TF-UT-55
+    what: fit があれば名前を読まない（読み違いを直せる）
+    rows: [{id: TS-01, layer: RDB, choice: PostgreSQL 17（MySQL は使わない）, version: "17", fit: {tech: [postgresql]}}, {id: TS-02, layer: x, choice: PgHost}]
+    expect: [postgresql 17 @ pg = 使える]
+    stops: 0
+  - id: TF-UT-56
+    what: fit の on で、置く場所を絞る
+    rows: [{id: TS-01, layer: 画面, choice: Node.js 24, fit: {tech: [node], on: [edge]}}, {id: TS-02, layer: 裏側, choice: Java 21, fit: {tech: [java], on: [fn]}}, {id: TS-03, layer: x, choice: 2 か所, fit: {place: [edge, fn]}}]
+    expect: [node 24 @ edge = 使える, java 21 @ fn = 使える]
+  - id: TF-UT-57
+    what: 表に無い名前の行を、黙って落とさない
+    rows: [{id: TS-01, layer: 言語, choice: COBOL 2014}, {id: TS-02, layer: x, choice: Cloud Fn}]
+    expect: []
+    unread: [TS-01]
+  - id: TF-UT-58
+    what: 置き場所がどこにも無い技術は未確認
+    rows: [{id: TS-01, layer: 言語, choice: Java 21}]
+    expect: ["java 21 @ - = 未確認"]
+  - id: TF-UT-59
+    what: 枠組みだけを書いた案件は、土台の言語も照らす
+    rows: [{id: TS-01, layer: API, choice: Spring Boot 4}, {id: TS-02, layer: x, choice: Edge}]
+    expect: [spring 4 @ edge = 未確認, java @ edge = 条件つき]
+  - id: TF-UT-60
+    what: 個別の置き場所が書いてあれば、まとめの名前は照らさない
+    rows: [{id: TS-01, layer: 言語, choice: Java 21}, {id: TS-02, layer: x, choice: Cloud（Cloud Fn）}]
+    expect: [java 21 @ fn = 使える]
+  - id: TF-UT-61
+    what: fit の書き間違いは誤りとして出す
+    rows: [{id: TS-01, layer: 言語, choice: Java 21, fit: {tech: [jaba], on: [fnn], plase: [fn]}}]
+    expect: []
+    problems: [jaba, fnn, plase]
+  - id: TF-UT-62
+    what: 引用符の無い版（3.10 が 3.1 になる）は、版として読まずに直させる
+    rows: [{id: TS-01, layer: 言語, choice: Node.js, version: 3.10}, {id: TS-02, layer: x, choice: Cloud Fn}]
+    expect: [node @ fn = 条件つき]
+    problems: [引用符]
+  - id: TF-UT-63
+    what: 削除にした行は照らさない
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, status: 削除}, {id: TS-02, layer: x, choice: PgHost}]
+    expect: []
+  - id: TF-UT-64
+    what: 捨てた案は照らさない
+    rows: [{id: TS-01, layer: RDB, choice: PostgreSQL 17, rejected: ["MySQL: 理由"], candidates: [MySQL]}, {id: TS-02, layer: x, choice: PgHost}]
+    expect: [postgresql 17 @ pg = 使える]
+  # ---- 表の誤り
+  - {id: TF-UT-80, what: 出典の無い行, broken: {rows.0.evidence: []}, says: evidence}
+  - {id: TF-UT-81, what: 引用の無い出典, broken: {rows.0.evidence.0.quote: ""}, says: quote}
+  - {id: TF-UT-82, what: 確かめた日が先の日, broken: {rows.0.checked: 2027-01-03}, says: checked}
+  - {id: TF-UT-83, what: ベータなのに使える, broken: {rows.0.beta: true}, says: ベータ}
+  - {id: TF-UT-84, what: 条件の無い条件つき, broken: {rows.2.condition: null}, says: condition}
+  - {id: TF-UT-85, what: 無い技術, broken: {rows.0.tech: jaba}, says: jaba}
+  - {id: TF-UT-86, what: 同じ組が 2 行, broken: {rows.1.on: fn}, says: 2 行}
+  - {id: TF-UT-87, what: 引用符の無い版, broken: {rows.0.versions: {3.1: null}}, says: 引用符}
+  - {id: TF-UT-88, what: 知らない欄, broken: {rows.0.sorce: x}, says: sorce}
+  - {id: TF-UT-89, what: 決まった語でない結果, broken: {rows.0.state: OK}, says: state}
+  - {id: TF-UT-90, what: 読めない形の番号, broken: {schema: 2}, says: schema}

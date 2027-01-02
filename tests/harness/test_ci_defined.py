@@ -48,6 +48,32 @@ def test_守りを打つ試験は_全部選ばれる():
     assert direct - late <= picked and not picked & late and all(ci_defined.NIGHTLY.values())
 
 
+def test_変わった試験のファイルも選び_選んだ物を記録に出す(tmp_path, capsys):
+    """足した試験を、定義のある案件の中で回さないまま main に入れない。重い物は毎晩のまま。"""
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], check=True, capture_output=True)
+
+    at, late = tmp_path / "payload/tests/tools", next(iter(ci_defined.NIGHTLY))
+    at.mkdir(parents=True)
+    for n in ("test_old", "test_gone", "test_same", "test_hooks"):
+        (at / f"{n}.py").write_text("A = 1\n", encoding="utf-8")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "a")
+    for n in ("test_old", "test_new", "helper", late):
+        (at / f"{n}.py").write_text("A = 2\n", encoding="utf-8")
+    (at / "test_gone.py").unlink()
+    git("add", "-A")
+    git("commit", "-qm", "b")
+    assert ci_defined.changed("HEAD^1", tmp_path) == ["tests/tools/test_new.py", "tests/tools/test_old.py"]
+    assert ci_defined.changed("HEAD", tmp_path) == []
+    with pytest.raises(subprocess.CalledProcessError):                  # 比べる元が読めなければ、今の組だけで通したことにしない
+        ci_defined.changed("nai", tmp_path)
+    assert ci_defined.main(["files", "--base", "HEAD"]) == 0
+    out = capsys.readouterr()
+    assert out.out.split() == ci_defined.files() and "変わった試験 0 本" in out.err
+
+
 @pytest.mark.parametrize("name", ci_defined.NIGHTLY)
 def test_毎晩に回す試験は_この木を案件として渡していない(name):
     """PR から外してよいのは、どの試験も自分で案件を作るファイルだけ。この木を渡す物が入ったら、外さずに PR で回す。"""
@@ -73,6 +99,7 @@ def test_定義のある案件の中で回す_job_がある(name):
     assert re.search(r"cd \"\$RUNNER_TEMP/defined/", run) and "pytest -q -rfEs" in run
     assert "--deselect" not in run and "--ignore" not in run
     if name == "ci":                                                    # PR は守りを打つ試験、毎晩は全部
-        assert "bin/ci_defined.py\" files" in run and job["if"] == "needs.changes.outputs.docs_only != 'true'"
+        assert "bin/ci_defined.py\" files --base HEAD^1" in run and job["steps"][0]["with"]["fetch-depth"] == 2   # HEAD は PR を base に入れた形
+        assert job["if"] == "needs.changes.outputs.docs_only != 'true'"
     else:
         assert run.rstrip().endswith("tests/tools") and "defined" in jobs(name)["report"]["needs"] and "needs.defined.result != 'success'" in jobs(name)["report"]["if"]

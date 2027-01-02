@@ -54,7 +54,9 @@ PERSON_NAME_RE = re.compile(r"(^|_)(last|first|full|family|given|middle|customer
                             r"tanto(sha)?|kokyaku|kanja|riyo(u)?sha|shain|ju(u)?gyo(u)?in|kaiin|shinsei(sha)?|sho(u)?nin(sha)?|daihyo(u)?(sha)?|renrakusaki|uketorinin)_?(name|nm|mei)$", re.I)
 # ログインに使う名前。利用者 ID（user_id）は、値が機械の付けた番号（数・UUID）なら人を指さないので残す（行をたどれなくなる）
 LOGIN_RE = re.compile(r"(^|_)(log_?in|sign_?in)_?(id|user|account|name|cd)(_|$)|(ログイン|サインイン)の?[ _]?(ID|名|アカウント)", re.I)
-USER_RE = re.compile(r"(^|_)user_?(id|account|cd)(_|$)|^user$|(ユーザー?|利用者)の?[ _]?(ID|名|アカウント)", re.I)
+USER_RE = re.compile(r"(^|_)user_?(id|account|cd)(_|$)|^user$|(^|_)(employee|staff|emp)_?id(_|$)|(ユーザー?|利用者)の?[ _]?(ID|名|アカウント)|(社員|従業員|職員|スタッフ)の?[ _]?ID", re.I)
+# 社員番号。人と結び付くので、数だけの番号でも伏せる（承認者などの列 approved_by は、業務の記録として残す）
+STAFF_RE = re.compile(r"(^|_)(employee|staff|emp)_?(no|num|number|code|cd)(_|$)|(社員|従業員|職員|スタッフ)の?[ _]?(番号|コード)", re.I)
 # 商品・施設・画面などの名前。人の名前ではないので、読みがなが付いても伏せない
 THING_RE = re.compile(r"(^|_)(product|item|goods|material|institution|hospital|clinic|facility|department|section|office|branch|warehouse|center|maker|manufacturer|supplier|category|company|shop|store|bank|"
                       r"file|table|column|screen|report|job|system|role)_?name(_?(kana|kanji))?(?=_|$)|^zip_?file|"
@@ -233,7 +235,7 @@ def _kind(name: str) -> str:
     if USER_RE.search(s):
         return "user"
     s = THING_RE.sub("", s)
-    return "pii" if any(rx.search(s) for rx in (PII_RE, WORD_RE, PERSON_NAME_RE)) else ""
+    return "pii" if any(rx.search(s) for rx in (PII_RE, WORD_RE, PERSON_NAME_RE, STAFF_RE)) else ""
 
 
 def hides(name, v, personal: list[str] | tuple = ()) -> bool:
@@ -290,7 +292,7 @@ SHAPES = [(re.compile(rx, re.I), to) for rx, to in (
 )]
 SHAPES[0] = (re.compile(SHAPES[0][0].pattern, re.S), MASK)
 # 名前と値の組（JSON・k=v・URL の問合せ・見出し・YAML）。名前が伏せる物なら値を伏せ、違えば値の中をもう一度見る（入れ子の JSON）
-_KEY = r"((?:(?:api|access|private|secret|pass|credit|session|(?:ログイン|サインイン|ユーザー?|利用者)の?)[ 　])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
+_KEY = r"((?:(?:api|access|private|secret|pass|credit|session|(?:ログイン|サインイン|ユーザー?|利用者|社員|従業員|職員|スタッフ)の?)[ 　])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
 PAIR_RE = re.compile(_KEY + r"([ \t]*(?:=>|:=|[:=：＝])[ \t]*)", re.I)
 VALUE_RE = re.compile(r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\"|$)|\"(?:\\.|[^\"\\\n])*(?:\"|$)|'(?:''|\\.|[^'\\\n])*(?:'|$)|\[[^\]\n]*\]?|\{[^{}\n]*\}?|(?:[^\s,;&\"'}\])、。・]|・(?![\w.\-]{1,60}[=:]))+)", re.I | re.M)
 SQL_RE = re.compile(r"([\w.]{1,60})([ \t]+(?:not[ \t]+)?(?:i?like|in|~~?\*?|<>|!=)[ \t]*)(\((?:'(?:[^'\n]|'')*'|[^)'\n])*\)|'(?:[^'\n]|'')*')", re.I)
@@ -535,7 +537,7 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
             continue
         attrs = [a for a in d.get("attributes") or [] if isinstance(a, dict)]
         out[str(d["table"])] = {"name": str(d.get("name") or ""), "key": [str(a["column"]) for a in attrs if a.get("pk") and a.get("column")],
-                                "personal": [str(a["column"]) for a in attrs if a.get("column") and (a.get("personal") or is_personal(label := str(a.get("name") or "")) and _kind(label) != "user" and not any(rx.search(label) for rx, _ in PLAIN))],   # 略した列の名前（tanto_nm・col_07）は、論理名で分かる
+                                "personal": [str(a["column"]) for a in attrs if a.get("column") and (a.get("personal") or STAFF_RE.search(str(a.get("fk") or "").split(".")[-1]) or is_personal(label := str(a.get("name") or "")) and _kind(label) != "user" and not any(rx.search(label) for rx, _ in PLAIN))],   # 略した列の名前（tanto_nm・col_07）は、論理名で分かる
                                 "labels": {str(a["column"]): str(a.get("name") or "") for a in attrs if a.get("column") and a.get("name")}}
     return out
 

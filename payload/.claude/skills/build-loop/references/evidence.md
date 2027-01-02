@@ -132,7 +132,7 @@ evidence:
 
 記録のファイル（`run.json`・`results.jsonl`・`*.log`・`*.db.json`）と成績書の Excel に書く値は、どれも同じ 1 つの関数（`evidence_capture.scrub`）を通り、次の値を `＊伏せ＊` にする。生の値はどこにも残さない。ファイルに書く口は `put_json`・`put_log`、Excel に書く口は `evidence_book._cell` だけで、ほかから書くと試験が落ちる。
 行の中の JSON（空白の有無・字下げ・入れ子）と Python の値は、読んで名前と値の組として伏せる。伏せ漏れを見つける側（`tools/evidence_leaks.py`）は、伏せる側とは別の作りにしてある。伏せた後も見つける側が鳴る行は、行ごと伏せる。
-伏せるかは、名前と値の組で決める。ログインの名前（`login_id`・`loginId`・ログイン ID）は伏せる。利用者 ID（`user_id`）は、値が数か UUID なら残す（行をたどれるように）。伏せる語を含む名前でも、値が件数・真偽・日時・区分・住所などの番号なら残す（`token_count: 120`・`email_sent: true`・`shipping_address_id: 12`）。商品・施設・画面の名前と読みがなも残す。残したくない列は、エンティティ定義に `personal: true` を書けば値によらず伏せる。
+伏せるかは、名前と値の組で決める。ログインの名前（`login_id`・`loginId`・ログイン ID）は伏せる。利用者 ID（`user_id`）は、値が数か UUID なら残す（行をたどれるように。`employee_id` も同じ）。社員番号（`employee_no`・`staff_code` と、それを指す列）は人と結び付くので、数だけの番号でも伏せる。承認者などの列（`approved_by`）は、業務の記録として要るので伏せない。伏せる語を含む名前でも、値が件数・真偽・日時・区分・住所などの番号なら残す（`token_count: 120`・`email_sent: true`・`shipping_address_id: 12`）。商品・施設・画面の名前と読みがなも残す。残したくない列は、エンティティ定義に `personal: true` を書けば値によらず伏せる。
 
 | 見方 | 伏せる物 | 例 |
 |---|---|---|
@@ -185,7 +185,7 @@ evidence:
 
 ### 済んだ数（テスト結果報告書 DOC-T21・フェーズ完了）
 
-結合テストの段の 計画・実施・合格 の数は、`uv run python tools/stage_report.py collect` がこの記録から段ごとに数えて `docs/00-project/test-counts.yaml` に書く。集計には、パターン（単体はケース）ごとの番号・判定・仕様の文の控えが入る。
+結合テストの段の 計画・実施・合格 の数は、`uv run python tools/stage_report.py collect` がこの記録から段ごとに数えて `docs/00-project/test-counts.yaml` に書く。集計には、パターン（単体はケース）ごとの番号・判定・仕様の控え（文と、回答待ち `pending`・取る物 `evidence`）・使った回の時刻が入る。前に集計した回より古い回の結果に戻ると（NG の回のフォルダを消して集計し直したなど）、合格にできない。後の回を戻すか、取り直す。
 
 | 段 | 件数の出どころ | 合格にできる条件 |
 |---|---|---|

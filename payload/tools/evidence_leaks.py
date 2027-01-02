@@ -17,10 +17,11 @@ SECRET_WORDS = {"password", "passwd", "passphrase", "pwd", "secret", "token", "c
                 "phpsessid", "jsessionid", "sessid", "sessionid", "otp", "totp", "cvv", "csrf", "xsrf", "ssn"}
 SECRET_PAIRS = {("api", "key"), ("access", "key"), ("private", "key"), ("account", "key"), ("auth", "key"), ("signing", "key"), ("encryption", "key"), ("connect", "sid"),
                 ("login", "id"), ("login", "name"), ("login", "user"), ("user", "id"), ("user", "name"), ("user", "account"),
+                *((who, what) for who in ("employee", "staff", "emp") for what in ("no", "number", "code", "cd", "id")),
                 ("recovery", "code"), ("verification", "code"), ("security", "code")}
 ALONE = {"refresh", "bearer"}   # その名前だけのときに秘密（refresh_interval は違う）
 ENDS = ("token", "secret", "password", "csrf", "cookie")   # 区切り無しでつないだ名前（accesstoken）の終わり
-JAPANESE = re.compile(r"(?:ログイン|サインイン|ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ|名|アカウント)|パスワード|暗証番号|(?:認証|確認)コード")
+JAPANESE = re.compile(r"(?:ログイン|サインイン|ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ|名|アカウント)|(?:社員|従業員|職員|スタッフ)の?[ 　]?(?:番号|コード|ID|ＩＤ)|パスワード|暗証番号|(?:認証|確認)コード")
 # 秘密の名前の語を含んでも、値が件数・日時・区分・利用者の番号なら漏れではない（名前の終わりの語, 値の形）
 HARMLESS = [(frozenset(ws), re.compile(rx)) for ws, rx in (
     ("count cnt total length len size limit flg flag sec seconds minutes days ttl timeout in".split(), r"-?[0-9]+(?:\.[0-9]+)?$"),
@@ -43,13 +44,14 @@ COUNT = re.compile(r"^[0-9]{1,3}$|^[0-9]+(?:文字|桁|分|秒|日|時間|回|�
 def _is_secret(name: str) -> bool:
     words = [w.lower() for w in WORDS.findall(name)]
     whole = re.sub(r"[^a-z]", "", name.lower())
-    return bool(JAPANESE.fullmatch(name)) or whole in ALONE or whole.endswith(ENDS) or bool(SECRET_WORDS & {*words, whole}) or any(p in SECRET_PAIRS for p in zip(words, words[1:])) or any(whole.endswith(a + b) for a, b in SECRET_PAIRS)
+    return bool(JAPANESE.fullmatch(name)) or whole in ALONE or whole.endswith(ENDS) or bool(SECRET_WORDS & {*words, whole}) or any(p in SECRET_PAIRS for p in zip(words, words[1:])) or any(whole == a + b or a != "emp" and whole.endswith(a + b) for a, b in SECRET_PAIRS)   # temp_id は emp_id でない
 
 
 def _harmless(name: str, value: str) -> bool:
     value = urllib.parse.unquote(value)
     words = [w.lower() for w in WORDS.findall(name)]
-    if words[-2:] == ["user", "id"] or re.sub(r"[^a-z]", "", name.lower()) == "userid" or re.fullmatch(r"(?:ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ)", name):
+    if words[-1:] == ["id"] and words[-2:-1] and words[-2] in ("user", "employee", "staff", "emp") or re.sub(r"[^a-z]", "", name.lower()) in ("userid", "employeeid", "staffid", "empid") \
+            or re.fullmatch(r"(?:ユーザー?|利用者|社員|従業員|職員|スタッフ)の?[ 　]?(?:ID|ＩＤ)", name):
         return bool(NUMBER_OF_USER.match(value))
     return any(words[-1:] and words[-1] in ends and rx.match(value) for ends, rx in HARMLESS)
 

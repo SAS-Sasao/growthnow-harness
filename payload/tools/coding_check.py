@@ -78,9 +78,15 @@ class NoTool(Exception):
 def tool(s: C.Standard, name: str, *args: str, cwd: pathlib.Path, ok=(0, 1), env: dict | None = None) -> subprocess.CompletedProcess:
     """版を固定した外の道具を走らせる。動かなければ NoTool。"""
     t = s.src.tools[name]
-    cmd = [x.replace("{version}", str(t["version"])) for x in t["run"]]
+    cmd = [*(x.replace("{version}", str(t["version"])) for x in t["run"]), *args]
+    how = {"cwd": cwd, "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace", "timeout": TIMEOUT, "env": {**os.environ, **(env or {})}}
     try:
-        p = subprocess.run([*cmd, *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT, env={**os.environ, **(env or {})})
+        if cmd[0] == "uvx":      # 起こすのは、版を固定して取ってくる 2 つだけ（案件の入口は走らせない）
+            p = subprocess.run(["uvx", *cmd[1:]], **how)
+        elif cmd[0] == "npx":
+            p = subprocess.run(["npx", *cmd[1:]], **how)
+        else:
+            raise NoTool(f"{name} の起動の仕方 {cmd[0]} は使えない（uvx か npx）")
     except (OSError, subprocess.TimeoutExpired) as e:
         raise NoTool(f"{name} {t['version']} が動かない（{type(e).__name__}: {cmd[0]}）") from None
     if p.returncode not in ok:

@@ -8,7 +8,7 @@ import functools
 import operator
 
 from openpyxl.descriptors.serialisable import Serialisable
-from openpyxl.styles import Alignment, Border, Side
+from openpyxl.styles import Alignment
 from openpyxl.utils.indexed_list import IndexedList
 
 _FIELDS: dict[type, object] = {}   # 体裁の種類 → 中身の項目を 1 度に取り出す関数
@@ -36,13 +36,6 @@ def share(value):
 def align(**kw) -> Alignment:
     """そろえ方。同じ指定には同じ 1 つを返す。"""
     return share(Alignment(**kw))
-
-
-@functools.lru_cache(maxsize=None)
-def edges(left: str | None, right: str | None, top: str | None, bottom: str | None) -> Border:
-    """四方の細い線（色。None は引かない）。同じ指定には同じ 1 つを返す。"""
-    return share(Border(**{k: Side(style="thin", color=v) if v else Side()
-                           for k, v in (("left", left), ("right", right), ("top", top), ("bottom", bottom))}))
 
 
 class StyleIndex(IndexedList):

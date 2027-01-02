@@ -501,9 +501,20 @@ def excel_pad(width: float | None = None) -> int:
     return 0 if width is not None and width < rule["min_width"] else rule["indent"]
 
 
+def _make_edges(left: str | None, right: str | None, top: str | None, bottom: str | None):
+    """四方の細い線（色。None は引かない）。"""
+    from openpyxl.styles import Border, Side
+    import style_index
+    return style_index.share(Border(**{k: Side(style="thin", color=v) if v else Side()
+                                       for k, v in (("left", left), ("right", right), ("top", top), ("bottom", bottom))}))
+
+
+# 同じ指定には同じ 1 つを返す。飾り（@）で書くと、スライドの指紋（tools/gen_fingerprint.py）に入り、案件の PowerPoint が古い扱いになる
+_edges = functools.lru_cache(maxsize=None)(_make_edges)
+
+
 def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
     """表の範囲に、種類ごとの線を引く。Excel の表の線の色と引き方を決めるのはここだけ。結合した範囲は、中のセルにも引いてよい（見えない）。"""
-    import style_index
     side = {p: line_color(kind, p) for p in ("frame", "row", "col")}
     side["label"] = side["col"]
     if label := label_line(kind):
@@ -512,7 +523,7 @@ def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
         for c in range(c1, c2 + 1):
             around = ("frame" if c == c1 else "label" if c == c1 + 1 else "col", "frame" if c == c2 else "label" if c == c1 else "col",
                       "frame" if r == r1 else "row", "frame" if r == r2 else "row")
-            ws.cell(row=r, column=c).border = style_index.edges(*[side[k] for k in around])   # 組は多くて十数とおり
+            ws.cell(row=r, column=c).border = _edges(*[side[k] for k in around])   # 組は多くて十数とおり
 
 
 @functools.lru_cache(maxsize=None)

@@ -518,7 +518,7 @@ def web_tests_hit(paths: list[str]) -> str | None:
 targets = written_paths(cmd) + tool_written(cmd)
 g, moving = None, []                       # 作り方の定義の読み手と、動かす元。定義の無い案件は None のまま、下の表で見る
 if agent in DEFINED and (targets or move_sources(cmd)) or lead_session(inp) and agent not in pol["agents"] and move_sources(cmd):
-    g, moving = definition(root(inp)), move_sources(cmd, links=False)
+    g, moving = definition(root(inp)), move_sources(cmd, links=agent in DEFINED)      # ln は、同じ中身に書ける名前を足す
 # 反映の守りが読む値（project.yaml の run.deploy と origin/main の記録）は、守られる側が緩められないようにする
 changed = mode_file_write(cmd, root(inp)) or ("project.yaml への書き込み" if "project.yaml" in targets else None)
 if changed and (source := local_source(root(inp))):

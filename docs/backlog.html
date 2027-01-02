@@ -1273,7 +1273,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">413</td>
 <td data-label="内容"><div class="cw xl"><span class="s">結合テスト成績書の回の並びで、開始時刻（run.json の started）が同じ 2 回はフォルダの名前の順になり、r9 が r10 より後に来る（350 の最後の見直し。起きにくい）。</span><span class="s">同じ時刻のときは results.jsonl のいちばん遅い at で並べるか、check で同じ時刻を注意に出す</span></div></td>
-<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+<td data-label="状態"><div class="cw xl">済み（350。開始時刻が同じ 2 回の判定が違えば悪い方を採り、備考に出す）</div></td>
 </tr>
 <tr>
 <td data-label="番号">448</td>
@@ -1283,7 +1283,32 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">477</td>
 <td data-label="内容"><div class="cw xl"><span class="s">外部結合の成績書を分ける（新しい番号と雛形）。</span><span class="s">原本は external-tests.yaml（#103 で入る）。</span><span class="s">相手の代わり（mock）で行ったシナリオは「相手との結合は未実施」と出し、済みに数えない。</span><span class="s">今は同じ DOC-T06 のまま、外部結合のシナリオを 40-テスト/43-外部結合テスト/ の側に出している（350）</span></div></td>
-<td data-label="状態"><div class="cw xl">未着手（#103 の後。次の版）</div></td>
+<td data-label="状態"><div class="cw xl">一部済み（350。模擬で回した物は未実施と出し、済みに数えない。番号と雛形を分けるのは未着手）</div></td>
+</tr>
+<tr>
+<td data-label="番号">536</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書で、シナリオの名前を変えて作り直すと、前の名前の冊が残り、古い判定の冊が混ざる</div></td>
+<td data-label="状態"><div class="cw xl">済み（350。<code class="nw">it</code> と <code class="nw">check</code> が残った冊を知らせ、<code class="nw">--strict</code> では誤りにする。消すのは人）</div></td>
+</tr>
+<tr>
+<td data-label="番号">537</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書で、DB の前後の表が大きい（200 行 × 40 列の新しい行）と、1 冊に 1 分半・約 8,900 行かかる</div></td>
+<td data-label="状態"><div class="cw xl">済み（350。変わった行は 30 行まで出し、残りの行の数とファイルの名前を書く）</div></td>
+</tr>
+<tr>
+<td data-label="番号">538</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書の 1 冊に、古い版と新しい版の判定が混ざっても <code class="nw">check</code> は何も言わない</div></td>
+<td data-label="状態"><div class="cw xl">済み（350。注意に出す。直した後の取り直しで分かれるのは普通なので止めない）</div></td>
+</tr>
+<tr>
+<td data-label="番号">539</td>
+<td data-label="内容"><div class="cw xl">シナリオや単体テストのケースが 0 件のとき、<code class="nw">evidence_book.py</code> の <code class="nw">it</code>・<code class="nw">unit</code> が何も出さずに終了コード 0 で終わる</div></td>
+<td data-label="状態"><div class="cw xl">済み（350。0 件と出して終了コード 1）</div></td>
+</tr>
+<tr>
+<td data-label="番号">540</td>
+<td data-label="内容"><div class="cw xl">シナリオの名前に <code class="nw">#</code>・<code class="nw">%</code> があると、全体の一覧からファイルへのリンクに符号化せずに入る</div></td>
+<td data-label="状態"><div class="cw xl">済み（350。符号化して入れる。本物の Excel で開けるかは未確認）</div></td>
 </tr>
 </tbody>
 </table>

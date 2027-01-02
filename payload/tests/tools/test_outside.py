@@ -337,6 +337,20 @@ def test_番号が使われていれば_前のアプリを試さずに止まる(
                 assert a.http("GET", "/health").text == "ok"
 
 
+def test_番号を握ったまま固まった物がいても_空いていると読まない(apps):
+    """要求を受け取らないアプリは、溜まると接続にも応えなくなる。"""
+    a, port = apps()
+    with socket.socket() as old, contextlib.ExitStack() as waiting:
+        old.bind(("127.0.0.1", port))
+        old.listen(0)
+        for _ in range(4):
+            s = waiting.enter_context(socket.socket())
+            s.setblocking(False)
+            s.connect_ex(("127.0.0.1", port))
+        with pytest.raises(outside().StackError, match="使われている"), a.scenario():
+            pass
+
+
 def test_組み立てと初期化と起動の順と_シナリオごとの初期化(tmp_path):
     log = "#!/bin/sh\necho NAME >> order.log\n"
     port = project(tmp_path, build=log.replace("NAME", "build"), db_reset=log.replace("NAME", "db_reset"), seed=log.replace("NAME", "seed"), db=True,

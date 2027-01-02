@@ -339,7 +339,7 @@ class Guard:
         self.now |= {f: fp for f in (LOCAL, PYTEST) if (fp := self.small(f))}
         self.extra = ()
         if before and globs != before:              # 範囲が広がった（次の版・権限の表）。前からある物は、commit の中身を正しいとする
-            old = tuple(g.removesuffix("*") for g in before)
+            self.trees, old = {}, tuple(g.removesuffix("*") for g in before)
             for p, fp in (self.tree(self.was["head"]) if self.was["head"] else self.now).items():
                 if not p.startswith(old) and p not in self.was["snap"]:
                     self.was["snap"][p], self.was["seen"][p] = fp, [fp]

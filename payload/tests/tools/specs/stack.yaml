@@ -260,6 +260,16 @@ items:
       - {lang: "注記 #", code: "# UT-001 の細部", source: false, internal: false}
       - {lang: "注記 --", code: "-- 'UT-001 合計'", source: false, internal: false}
       - {lang: ほかの語, code: "INPUT_12 = 1; output_001(); layout-3", source: false, internal: false}
+      - {lang: 閉じた注記の後ろ, code: "/** 合計 */ @Test void UT_001_total() {}", source: true, internal: true}
+      - {lang: 点検を止める注記の後ろ, code: "  /* eslint-disable */ it('UT-001 合計', f)", source: true, internal: true}
+      - {lang: 2 つ続く注記の後ろ, code: "/* a */ /* b */ it('UT-001 合計', f)", source: true, internal: true}
+      - {lang: 前の行からの注記を閉じた後ろ, code: "/* a\n b */ x\n * c */ it('UT-001 合計', f)", source: true, internal: true}
+      - {lang: 注記を閉じる印だけの後ろ, code: "/*\n */ it('UT-001 合計', f)", source: true, internal: true}
+      - {lang: マークアップの注記の後ろ, code: "<!-- a --> <case name=\"UT-001 合計\"/>", source: true, internal: true}
+      - {lang: "注記 /* */ の中", code: "/* 'UT-001 合計' */ total()", source: false, internal: false}
+      - {lang: "注記 /* が次の行へ続く", code: "/* 'UT-001 合計'\n * void UT_001() の細部\n */", source: false, internal: false}
+      - {lang: "注記 <!-- --> の中", code: "<!-- 'UT-001 合計' --> <a/>", source: false, internal: false}
+      - {lang: 閉じた注記の後ろの注記, code: "/* a */ // 'UT-001 合計'", source: false, internal: false}
   - id: SD-UT-132
     what: 括弧の無い題や逆引用符の名前でも、実装の側に置いた契約の試験を止める
     case: {files: {apps/api/src/test/java/app/KtDetailTest.java: "@Test fun `UT-002 新しい`() {}", apps/api/src/test/java/app/RbDetailTest.java: "it \"UT-001 合計\" do", apps/api/src/main/app/a_spec.rb: "it \"UT-001 合計\" do"}}
@@ -356,7 +366,7 @@ items:
   - id: SD-UT-153
     what: 確定の対象。契約の試験と走り方のファイルのほかに、tests/ の下の汎用版の場所（道具の試験を除く）と試験の設定は、定義によらず入る
     definition: {components: [{id: app, roots: [app], files: {source: ["app/**"], test: ["app/t/**"], internal: ["app/i/**"], control: [app/c.ini]}}]}
-    held: {app/t/a.x: true, app/c.ini: true, tests/steps/o/a.x: true, tests/e2e/a.x: true, tests/external/a.x: true, tests/golden/a.x: true, tests/conftest.py: true, tests/tools/a.x: false, tests/steps/.gitkeep: false, app/a.x: false, app/i/a.x: false, docs/a.md: false, tests/mine/a.x: false}
+    held: {app/t/a.x: true, app/c.ini: true, tests/steps/o/a.x: true, tests/e2e/a.x: true, tests/external/a.x: true, tests/golden/a.x: true, tests/conftest.py: true, tests/tools/a.x: false, tests/steps/.gitkeep: false, app/a.x: false, app/i/a.x: false, docs/a.md: false, tests/mine/a.x: true}
   - id: SD-UT-154
     what: 汎用版の場所の中のファイルは、tests の下のどの場所でも、直下を根にした部品の物にならない
     definition: {components: [{id: app, roots: [".", tests], files: {source: ["**"]}}]}
@@ -384,3 +394,32 @@ items:
       - {set: {schema: 0}, finds: [schema]}
   - {id: SD-UT-171, what: 同梱の部品の files が空（値を書き忘れた）}
   - {id: SD-UT-172, what: moved は、比べる元の版の同梱の定義で分ける（同期で同梱の定義が変わった差も出す）}
+  # ---- 守りにつなぐ前の直し
+  - id: SD-UT-173
+    what: tests/ の下は、部品が試験でも走り方でもない物に分けた所と汎用版の道具の試験を除いて、いつも確定の対象（手順が読む補助を outside に書いても外れない）
+    definition: {components: [{id: app, roots: [app, tests/unit], files: {source: ["app/**"], test: ["tests/unit/**", "!tests/unit/i/**"], internal: ["tests/unit/i/**"]}}], outside: [{glob: "tests/**", reason: 補助}]}
+    held: {tests/support/app.x: true, tests/web/calc.x: true, tests/a.x: true, tests/unit/a.x: true, tests/unit/i/a.x: false, tests/tools/a.x: false, tests/support/.keep: false, app/tests/a.x: false}
+  - id: SD-UT-174
+    what: 直下を根にした広い glob では、tests/ の下の物を実装にできない。フォルダを名前で書いたときだけ分けられる
+    definition: {components: [{id: app, roots: ["."], files: {source: ["**"], internal: ["tests/detail/**"]}}]}
+    held: {tests/support/app.x: true, tests/detail/a.x: false, app/a.x: false}
+  - id: SD-UT-175
+    what: 直下を根にした広い glob では、直下の . で始まるファイルとフォルダ（Git の仕掛け・編集の道具の設定）を部品の物にできない。名前で書いたときだけなる
+    definition: {components: [{id: app, roots: ["."], files: {source: ["**"], control: [".rspec", ".cargo/**"]}}]}
+    place: {.husky/pre-commit: app -, .vscode/tasks.json: app -, .gitmodules: app -, .claude.json: app -, .rspec: app control, .cargo/config.toml: app control, app/.env.test: app source}
+  - id: SD-UT-176
+    what: 直下の汎用版のファイルは、1 文字だけの ? の glob でも部品の物にならない
+    definition: {components: [{id: app, roots: ["."], files: {source: ["CLAUDE.m?", "project.y*"], other: [{glob: README.md, reason: x}]}}]}
+    place: {CLAUDE.md: app -, project.yaml: app -, README.md: app other}
+  - {id: SD-UT-177, what: 題の途中に番号がある細部の試験, case: {files: {apps/api/src/test/java/app/ADetailTest.java: "it('合計 UT-002', f)"}}, finds: [[S6, apps/api/src/test/java/app/ADetailTest.java]]}
+  - {id: SD-UT-178, what: シナリオの手順の場所を、細部の試験の根にする, case: {set: {components.0.roots: [apps/api, tests/steps], components.0.files.internal: ["apps/api/src/test/java/**/*DetailTest.java", "tests/steps/**"]}, files: {tests/steps/o/a.java: a}}, finds: [[S5, tests/steps/o/a.java]], says: 確定の対象}
+  - {id: SD-UT-179, what: 走り方のファイルを消した変更も moved に出す}
+  - id: SD-UT-180
+    what: 契約の試験を、その他・依存・生成物・outside に置いても止める。文書とデータの拡張子と、仕様に無い番号は言わない
+    case:
+      set: {components.0.files.other.1: {glob: "apps/api/misc/**", reason: 補助}, components.0.files.depends.1: "apps/api/lib/**", components.0.files.generated: [{glob: "apps/api/gen/**", reason: 道具}], outside: [{glob: "seeds/**", reason: 見本}]}
+      files: {apps/api/misc/A.java: "void UT_001() {}", apps/api/lib/B.java: "void UT_001() {}", apps/api/gen/C.java: "void UT_001() {}", seeds/D.java: "void UT_001() {}", seeds/a.json: '{"id": "UT-001"}', apps/api/misc/E.java: "void UT_888() {}"}
+    finds: [[S6, apps/api/misc/A.java], [S6, apps/api/lib/B.java], [S6, apps/api/gen/C.java], [S6, seeds/D.java]]
+  - {id: SD-UT-181, what: 一覧の UT が、確定したファイルの注記の中にだけある, case: {files: {apps/api/src/test/java/app/CreditTest.java: "// UT-002 は後で\nvoid UT_001() {}", docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}, {"id": "UT-002", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: UT-002}
+  - {id: SD-UT-182, what: 定義の無い案件で、tests/ の下に置いたほかの言語の契約の試験を知らせる（同梱の道具では走らない）。番号の無い補助は言わない}
+  - {id: SD-UT-183, what: moved は、足した部品・outside・own_ddl・部品のどの欄の差も出す（欄の一覧から機械で作る）}

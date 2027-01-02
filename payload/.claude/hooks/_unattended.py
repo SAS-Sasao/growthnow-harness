@@ -27,6 +27,7 @@ tail tee touch tr tree truncate uname unexpand uniq unlink unzip uptime w wc who
 SYSTEM_BIN = ("/bin", "/usr/bin", "/usr/local/bin", "/sbin", "/usr/sbin", "/opt/homebrew/bin")
 VERSION_ONLY = ("--version", "-version", "-v", "-V", "--help")
 SCRIPTS = "docker"                       # tools/ の外で、シェルで走らせてよい台本（*.sh）の置き場。書けるのは担当 env-engineer だけ
+ENTRY = "script/gn"                      # 部品の入口（作り方の定義）。人が承認して main に入った物だけを走らせる
 OPTION_RUNS = {"sort": "--compress-program", "split": "--filter"}      # 後ろの値を走らせる指定
 # 後ろで走る物や、読む設定を差し替える環境の指定。値が SAFE_VALUES なら通す
 RUN_ENV = re.compile(r"NODE_(?!ENV$)\w+|(npm|NPM)_\w+|BASH_ENV|BASH_FUNC_.*|SHELLOPTS|BASHOPTS|PROMPT_COMMAND|PS4|LD_\w+|DYLD_\w+"
@@ -618,15 +619,69 @@ def later_reason(words: list[str]) -> str | None:
     return None
 
 
+# 部品の入口を中で走らせる道具 → 入口を走らせない副命令。ほかの副命令は、入口を直に打つのと同じ承認の照らしを通す（知らない副命令も）。
+# 入口を走らせる道具を足したら、ここに足す（tests/tools/test_entry_tools.py が、載っていない道具を見つけて赤になる）
+ENTRY_TOOLS = {"tools/stacks/environment.py": ("check", "down")}
+
+
+def approved(root: pathlib.Path, head: str, runs) -> str | None:
+    """入口の置き場所が main の記録（人が承認した物）と同じなら空の文、違えばその理由。
+    作り方の定義の無い案件と、runs(定義の読み手) が偽（入口を走らせない）なら None。入口が読む隣のファイルもあるので、置き場所の全部で見る。"""
+    from _definition import entry_changed, own
+    try:
+        g = own(root)
+    except Exception as e:
+        return f"作り方の定義が使えないので、入口を打たない（{e}）"
+    if g is None or not runs(g):
+        return None
+    if (off := entry_changed(root)) is None:
+        return ""
+    return f"{ENTRY}/ の入口（{shown(head)}）が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる"
+
+
+def entry_reason(head: str, where: pathlib.Path, root: pathlib.Path) -> str | None:
+    """部品の入口を打ってよければ空の文、だめならその理由。定義に無い部品の入口なら None（ほかの台本と同じに見る）。"""
+    return approved(root, head, lambda g: g.entry((where / head).resolve().relative_to(root.resolve()).as_posix()))
+
+
+def tool_reason(words: list[str], at: At) -> str | None:
+    """入口を走らせる道具（ENTRY_TOOLS）で、承認の前の入口を走らせる形なら、その理由。道具のファイルがあるかは見ず、書いた名前だけで決める。"""
+    names = {pathlib.PurePosixPath(t).stem: t for t in ENTRY_TOOLS}
+    runner = re.fullmatch(r"python[\d.]*", words[0].rpartition("/")[2])
+    i = next((i for i, w in enumerate(words) if (i == 0 or runner) and (w.endswith(".py") or i and words[i - 1] == "-m")), None)
+    tool = None if i is None else names.get(re.split(r"[/.]", words[i].removesuffix(".py"))[-1])
+    if tool is None:
+        return None
+    args, given, roots = words[i + 1:], [], []
+    while args:
+        a = args.pop(0)
+        if not a.startswith("-"):
+            given.append(a)
+        elif a not in ("-h", "--help"):
+            key, eq, value = a.partition("=")
+            value = value if eq else args.pop(0) if args else ""
+            roots += [value] * (len(key) > 2 and "--root".startswith(key))
+    if len(given) == 1 and given[0] in ENTRY_TOOLS[tool] or words[i + 1:] in (["-h"], ["--help"]):
+        return None
+    for r in roots:
+        if at.where is None or re.search(r"[$`~]", r) or (at.where / r).resolve() != at.root:
+            return f"{tool} の --root に、この案件の外（{shown(r)}）を書かない。そこの入口は、main の記録と比べられない"
+    return approved(at.root, tool, lambda g: any("bundle" not in c.data for c in g.d.components)) or None
+
+
 def head_reason(env: list[str], words: list[str], at: At) -> str | None:
     """1 つのコマンドの名前が、走らせてよい物か。"""
     head, args, where, root = words[0], words[1:], at.where, at.root
     name = head.rpartition("/")[2]
     if head.startswith("$") or "{}" in head:
         return f"走らせる物の名前（{shown(head)}）が後から決まる形は読めない。コマンドをそのまま書く"
+    if reason := tool_reason(words, at):
+        return reason
     if "/" in head:
         if under(head, where, root / "tools"):
             return None
+        if under(head, where, root / ENTRY) and (reason := entry_reason(head, where, root)) is not None:
+            return reason or None
         if name.endswith(".sh") and under(head, where, root / SCRIPTS):
             return f"docker/ の台本は、bash を付けて打つ（bash {head}）"
         place = (where / head).parent if where is not None else pathlib.Path(head).parent

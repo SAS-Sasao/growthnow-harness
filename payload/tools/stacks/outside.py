@@ -2,7 +2,7 @@
 
 手順からは fixture の outside で使う（使い方と起こす順は、汎用版の手引き「作り方の定義」の「シナリオを外から叩く」）。
 画面の試験の前には、次の命令で起こす。
-  up [--check]    DB → 組み立て → DB の初期化 → 起動 → 見本データ。起こしたまま終わる。--check は、起こし方があるかだけを見る
+  up [--check]    組み立て → DB の初期化 → 起動 → 見本データ。起こしたまま終わる。--check は、起こし方があるかだけを見る
   down            up が起こした部品だけを止める
   url <部品>      部品の URL の頭を出す
 
@@ -35,8 +35,10 @@ from stacks import definition as D  # noqa: E402
 ROOT = HERE.parents[2]
 SELF = f"{D.COMPILE.rpartition('/')[0]}/{HERE.name}"     # 知らせに書く命令の頭
 WAIT = 120           # 秒。起こしてから alive の応答を待つ上限
-GRACE = 10           # 秒。止める合図から、止め切るまで
+GRACE = 15           # 秒。止める合図から、止め切るまで。入れ物（コンテナ）を前に出たまま動かす入口は、片付けに 10 秒かかることがある
 LIMIT = 600          # 秒。入口 1 回の上限（定義の timeout が無いとき）
+BODY = 50 << 20      # 応答の本文の上限
+HIDDEN = ("PYTEST_", "GITHUB_", "GH_", "ACTIONS_")       # 部品に渡さない環境変数の頭。試験と CI の道具の物（鍵を含む）
 LOGS = "out/nightly/app"                                 # up が起こした部品の記録。毎晩の実行が、落ちたときに out/nightly を残す
 RECORD = "up.json"
 
@@ -50,14 +52,14 @@ class Unimplemented(AssertionError):
 
 
 # ---------------------------------------------------------------- プロセス
-def child_env() -> dict[str, str]:
-    """部品に渡す環境変数。試験の道具の名前（結果の置き場所など）は、実装から見えないように除く。"""
+def child_env(values: dict[str, str]) -> dict[str, str]:
+    """部品に渡す環境変数。試験の道具の名前（結果の置き場所など）は、実装から見えないように除く。values は DB の接続の値で、手元の設定より勝つ。"""
     from stacks.stack import INNER_NAMES
-    env = {k: v for k, v in os.environ.items() if k not in INNER_NAMES and not k.startswith("PYTEST_")}
+    env = {k: v for k, v in os.environ.items() if k not in INNER_NAMES and not k.startswith(HIDDEN)}
     for k in [k for k in env if k == "PYTHONPATH"]:
         rest = [p for p in env.pop(k).split(os.pathsep) if p and pathlib.Path(p).resolve() != HERE.parents[1]]
         env |= {k: os.pathsep.join(rest)} if rest else {}
-    return env
+    return {**env, **values}
 
 
 def _alive(group: int) -> bool:
@@ -144,8 +146,16 @@ def _http(base: str, method: str, path: str, body: bytes | None = None, headers:
     link = http.client.HTTPConnection(at.hostname, at.port, timeout=timeout)
     try:
         link.request(method, urllib.parse.quote(path, safe="%/:=&?~+!$,;'@()*"), body, headers or {})
-        r = link.getresponse()
-        return Reply(r.status, r.headers, r.read())
+        r, body, limit = link.getresponse(), bytearray(), time.monotonic() + timeout
+        while piece := r.read1(1 << 16):                   # timeout は 1 回の読みの上限なので、少しずつ送り続ける応答は全体の時間で切る
+            body += piece
+            if len(body) > BODY:
+                raise http.client.HTTPException(f"本文が {BODY >> 20} MB を超えた")
+            if time.monotonic() > limit:
+                raise TimeoutError(f"本文が {timeout} 秒で終わらない")
+        if r.length:                                       # read1 は、途中で切れた本文を黙って返す
+            raise http.client.IncompleteRead(bytes(body), r.length)
+        return Reply(r.status, r.headers, bytes(body))
     finally:
         link.close()
 
@@ -154,8 +164,8 @@ def _http(base: str, method: str, path: str, body: bytes | None = None, headers:
 class Part:
     """定義の部品 1 つ。入口を打つ所。"""
 
-    def __init__(self, root: pathlib.Path, component: D.Component, logs: pathlib.Path):
-        self.root, self.id, self.data, self.logs = root, component.id, component.data, logs
+    def __init__(self, root: pathlib.Path, component: D.Component, logs: pathlib.Path, values: dict[str, str]):
+        self.root, self.id, self.data, self.logs, self.values = root, component.id, component.data, logs, values
         self.entry = self.data.get("entry") or {}
         self.proc: subprocess.Popen | None = None
 
@@ -164,6 +174,10 @@ class Part:
         """URL の頭。終わる部品には無い。"""
         url = (self.data.get("alive") or {}).get("url")
         return "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(url)) if url else None
+
+    @property
+    def port(self) -> int:
+        return urllib.parse.urlsplit(self.url).port
 
     @property
     def log(self) -> pathlib.Path:
@@ -196,24 +210,26 @@ class Part:
             return
         code, out, err = self.call(name)
         if code:
-            services = (self.data.get("env") or {}).get("services")
-            hint = f"。DB が起きているかを見る: docker compose -f {services} up -d --wait" if name == "db_reset" and services else ""
-            raise _why(f"部品 {self.id} の {name} が終了コード {code} で落ちた{hint}", err if _tail(err) else out)
+            raise _why(f"部品 {self.id} の {name} が終了コード {code} で落ちた", err if _tail(err) else out)
 
     def _popen(self, command: list[str], **kw) -> subprocess.Popen:
         try:
-            return subprocess.Popen(command, cwd=self.root, env=child_env(), start_new_session=True, **kw)
+            return subprocess.Popen(command, cwd=self.root, env=child_env(self.values), start_new_session=True, **kw)
         except OSError as e:
             raise StackError(f"部品 {self.id} の入口 {command[0]} を走らせられない（{e.strerror}。1 行目の #! と実行の印を見る）") from None
 
-    def start(self, keep: bool = False) -> None:
-        """常駐する部品を起こす。keep は、起こした側が終わっても動かし続ける形。"""
+    def taken(self) -> bool:
+        """番号（ポート）に、答える相手がいるか。"""
         at = urllib.parse.urlsplit(self.url)
         with socket.socket() as s:
             s.settimeout(1)
-            if s.connect_ex((at.hostname, at.port)) == 0:
-                raise StackError(f"部品 {self.id} の番号 {at.port} は、ほかのプロセスに使われている。前に起こした古いアプリを試さないように止めた"
-                                 f"（up で起こした物なら {SELF} down。試験を並べて走らせることはできない）")
+            return s.connect_ex((at.hostname, at.port)) == 0
+
+    def start(self, keep: bool = False) -> None:
+        """常駐する部品を起こす。keep は、起こした側が終わっても動かし続ける形。"""
+        if self.taken():
+            raise StackError(f"部品 {self.id} の番号 {self.port} は、ほかのプロセスに使われている。前に起こした古いアプリを試さないように止めた"
+                             f"（up で起こした物なら {SELF} down。ほかは ss -ltnp 'sport = :{self.port}' で相手を見る。試験を並べて走らせることはできない）")
         command = [str(self.root / self.entry["start"])]
         with open(self.log, "wb") as log:
             self.proc = self._popen(command if keep else [sys.executable, str(HERE), "hold", *command], stdout=log, stderr=log,
@@ -221,7 +237,8 @@ class Part:
 
     def fallen(self) -> StackError | None:
         code = self.proc.poll() if self.proc else None
-        return None if code is None else _why(f"部品 {self.id} が終了コード {code} で終わった", self.log)
+        hint = "。常駐する部品の start は、前に出たまま動かす" if code == 0 else ""
+        return None if code is None else _why(f"部品 {self.id} が終了コード {code} で終わった{hint}", self.log)
 
     def wait(self, limit: float) -> None:
         """alive の応答が来るまで待つ。limit は time.monotonic() の時刻。"""
@@ -247,6 +264,13 @@ class Part:
             p.wait(GRACE * 3)
         elif p:
             end(p.pid, p.poll)
+        if p:
+            limit = time.monotonic() + 3
+            while (held := self.taken()) and time.monotonic() < limit:
+                time.sleep(0.1)
+            if held:
+                raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）。"
+                                 f"ss -ltnp 'sport = :{self.port}' で相手を見て止め、start を前に出たまま動く形にする")
 
 
 class Apps:
@@ -257,11 +281,27 @@ class Apps:
         self._temp = None if logs else tempfile.TemporaryDirectory(prefix="stack-")
         self.logs = logs or pathlib.Path(self._temp.name)
         self.definition = D.load(self.root)
-        self.parts = {c.id: Part(self.root, c, self.logs) for c in self.definition.components if (c.data.get("entry") or {}).get("start")}
+        self.database = self._database()
+        values = dict(self.database.values) if self.database else {}
+        self.all = {c.id: Part(self.root, c, self.logs, values) for c in self.definition.components}
+        self.parts = {c.id: self.all[c.id] for c in self.definition.components if (c.data.get("entry") or {}).get("start")}
         self.residents = [p for p in self.parts.values() if p.url]
-        self.built, self.broken = False, None
+        self.built, self.broken, self.unimplemented = False, None, None
         if not self.parts:
             raise StackError(f"起動の入口（entry.start）を持つ部品が無い。{D.DEFINITION} に書く")
+
+    def _database(self):
+        """DB を使う案件で、DB を戻す道具。db_reset はデータを消すので、自分が起こした DB かを確かめる道具に任せ、ここからは打たない。"""
+        if not any((c.data.get("env") or {}).get("services") and "bundle" not in c.data for c in self.definition.components if self.definition.own):
+            return None
+        try:
+            from stacks import environment
+        except ImportError:
+            raise StackError("DB を使う部品（env.services）があるが、DB をそろえて戻す道具 tools/stacks/environment が無い。汎用版を同期する") from None
+        try:
+            return environment.Environment(self.root)
+        except (environment.Failed, environment.CannotRun) as e:
+            raise StackError(f"DB をそろえられない: {e}") from None
 
     # ---- 起こす・止める
     def build(self) -> None:
@@ -271,8 +311,14 @@ class Apps:
             self.built = True
 
     def reset(self) -> None:
-        for c in self.definition.components:               # DB だけを受け持つ部品の初期化も打つ
-            (self.parts.get(c.id) or Part(self.root, c, self.logs)).must("db_reset")
+        if self.database:
+            from stacks import environment
+            try:
+                return self.database.reset()
+            except (environment.Failed, environment.CannotRun) as e:
+                raise StackError(f"DB を戻せない: {e}") from None
+        for p in self.all.values():                        # DB だけを受け持つ部品の初期化も打つ
+            p.must("db_reset")
 
     def start(self, keep: bool = False, started=lambda: None) -> None:
         for p in self.residents:
@@ -283,15 +329,25 @@ class Apps:
             p.wait(limit)
 
     def stop(self) -> None:
+        """全部を止める。止めきれない物があっても、ほかを止めてから言う。"""
+        left = []
         for p in self.residents:
-            p.stop()
+            try:
+                p.stop()
+            except StackError as e:
+                left.append(str(e))
+        if left:
+            raise StackError("\n".join(left))
 
     @contextlib.contextmanager
-    def scenario(self, files=()):
-        """シナリオ 1 本。files は、その手順のファイル。"""
+    def scenario(self, files=(), failed=lambda: True):
+        """シナリオ 1 本。files は、その手順のファイル。failed は、手順が落ちたか（fixture が渡す。渡さなければ、知らせを飲み込んだかは見ない）。"""
+        def refuse(who: str, inner: str) -> StackError:
+            return StackError(f"{who} が、部品の中（{inner}）を import している。外から叩く手順は、部品の中を読まない")
+
         for f in files:
             if inner := self.peek(pathlib.Path(f)):
-                raise StackError(f"{pathlib.Path(f).relative_to(self.root).as_posix()} が、部品の中（{inner}）を import している。外から叩く手順は、部品の中を読まない")
+                raise refuse(pathlib.Path(f).relative_to(self.root).as_posix(), inner)
         if self.broken:                                    # 起きないと分かった物を、シナリオの数だけ待たない
             raise StackError(str(self.broken))
         if fallen := self._fallen():
@@ -304,8 +360,10 @@ class Apps:
                 self.start()
         except StackError as e:
             self.broken = e
-            self.stop()
+            with contextlib.suppress(StackError):          # 初めの理由を言う
+                self.stop()
             raise
+        loaded, self.unimplemented = set(sys.modules), None
         try:
             yield self
         finally:
@@ -313,6 +371,11 @@ class Apps:
                 self.stop()                                # 次のシナリオの前に起こし直す
         if fallen:
             raise fallen
+        if self.unimplemented and not failed():
+            raise StackError(f"手順が、未実装の知らせ（{self.unimplemented}）を except か raises で飲み込んだ。実装の前から通って見えるので、受けない形に直す")
+        for name in set(sys.modules) - loaded:             # 文には見えない読み方（手伝いのファイルの先・名前を文字で渡す形）
+            if inner := self._inner(pathlib.Path(getattr(sys.modules[name], "__file__", None) or "/")):
+                raise refuse("手順", inner)
 
     def _fallen(self) -> StackError | None:
         return next((why for p in self.residents if (why := p.fallen())), None)
@@ -337,15 +400,26 @@ class Apps:
             for base in (spec.submodule_search_locations or ()) if spec else ():
                 at = pathlib.Path(base, *rest)
                 found += [at.with_name(at.name + path.suffix), at / f"__init__{path.suffix}"]
-            for f in found:
-                if f.is_file() and f.resolve().is_relative_to(self.root):
-                    rel = f.resolve().relative_to(self.root).as_posix()
-                    place = self.definition.place(rel)
-                    if place.component in self.parts and place.kind in ("source", "generated"):
-                        return rel
+            if inner := next(filter(None, map(self._inner, found)), None):
+                return inner
         return None
 
+    def _inner(self, path: pathlib.Path) -> str | None:
+        """起動の入口を持つ部品の実装なら、案件の根からのパス。"""
+        if not path.is_file() or not path.resolve().is_relative_to(self.root):
+            return None
+        rel = path.resolve().relative_to(self.root).as_posix()
+        place = self.definition.place(rel)
+        return rel if place.component in self.parts and place.kind in ("source", "generated") else None
+
     # ---- 叩く
+    def _seek(self, part: Part, text: str) -> None:
+        try:
+            part.seek(text)
+        except Unimplemented as e:
+            self.unimplemented = e
+            raise
+
     def _resident(self, component: str | None) -> Part:
         names = [p.id for p in self.residents]
         if component is None and len(names) == 1:
@@ -369,7 +443,8 @@ class Apps:
             reply = _http(part.url, method, path, data.encode("utf-8") if isinstance(data, str) else data, headers, timeout)
         except (OSError, http.client.HTTPException) as e:
             raise _why(f"部品 {part.id} が {method} {path} に応えない（{type(e).__name__}: {e}）", part.log) from None
-        part.seek(reply.text)
+        if reply.status not in (404, 405):                 # どの道筋にも印を返す骨組みだと、道筋の打ち間違いが未実装に見える
+            self._seek(part, reply.text)
         return reply
 
     def run(self, component: str, *args, input: str | None = None) -> Result:
@@ -378,7 +453,7 @@ class Apps:
             raise StackError(f"{component} は、終わる部品（alive が exit）でない。ある: {'・'.join(k for k, p in self.parts.items() if not p.url) or '無い'}")
         code, out, err = part.call("start", *args, input=input)
         out, err = (p.read_text(encoding="utf-8", errors="replace") for p in (out, err))
-        part.seek(out + err)
+        self._seek(part, out + err)
         return Result(code, out, err, code == part.data["alive"]["exit"])
 
 
@@ -407,13 +482,9 @@ def up(root: pathlib.Path) -> None:
     logs = root / LOGS
     logs.mkdir(parents=True, exist_ok=True)
     apps = Apps(root, logs)
-    parts = apps.definition.components
-    for c in parts:
+    for c in apps.definition.components:
         if c.id not in apps.parts:
             print(f"起こさない部品: {c.id}（{(c.data.get('absent') or {}).get('start')}）")
-    for file in dict.fromkeys(s for c in parts if c.id in apps.parts and (s := (c.data.get("env") or {}).get("services"))):
-        if code := subprocess.run(["docker", "compose", "-f", file, "up", "-d", "--wait"], cwd=root).returncode:
-            raise StackError(f"{file} の DB などが起きない（終了コード {code}）")
 
     def note() -> None:                                    # 起こすたびに書く。途中で止め切られても、down で止められる
         rows = [{"id": p.id, "pid": p.proc.pid, "born": _born(p.proc.pid)} for p in apps.residents if p.proc]
@@ -428,7 +499,8 @@ def up(root: pathlib.Path) -> None:
         if not any(p.entry.get("seed") for p in apps.parts.values()):
             print("見本データの入口（entry.seed）を持つ部品が無い。見本データは空のまま")
     except BaseException:
-        apps.stop()
+        with contextlib.suppress(StackError):              # 初めの理由を言う
+            apps.stop()
         (logs / RECORD).unlink(missing_ok=True)
         raise
     for p in apps.residents:

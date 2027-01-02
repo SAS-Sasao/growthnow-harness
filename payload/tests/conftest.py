@@ -87,7 +87,8 @@ def outside(request, _stack_apps):
     使った試験には印を付ける（赤の確かめが、未実装の印の無い落ち方を、打ち間違いの疑いと読めるように）。"""
     request.node.user_properties.append(("outside", "1"))
     here, top = request.node.path, pathlib.Path(__file__).resolve().parent
-    with _stack_apps.scenario([here, *(d / "conftest.py" for d in here.parents if top in d.parents)]):
+    before = request.session.testsfailed                 # 手順の結果は、後始末より先に数えられる
+    with _stack_apps.scenario([here, *(d / "conftest.py" for d in here.parents if top in d.parents)], lambda: request.session.testsfailed > before):
         yield _stack_apps
 
 

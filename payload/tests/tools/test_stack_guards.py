@@ -750,6 +750,21 @@ def test_試験の入口が無いのに確定した試験がある部品を知�
     assert "decision" not in out and "部品 api" in out["systemMessage"]
 
 
+def test_同梱の部品の試験は_走らせたのに走らせていないと言わない(tmp_path):
+    root = project(tmp_path, "go", BUNDLES)
+    put(root, {"tests/unit/order/test_order.py": "def test_UT_001(): pass\n"})
+    lock(root, "order")
+    assert stop(root, "#!/bin/sh\nexit 0\n") == {}
+
+
+def test_部品の試験の入口に_手元の環境変数を全部は渡さない(tmp_path, monkeypatch):
+    root = project(tmp_path, "go")
+    lock(root, "order")
+    monkeypatch.setenv("DATABASE_URL", "x")
+    out = stop(root, "#!/bin/sh\n[ -z \"$DATABASE_URL\" ] || { echo 渡った; exit 1; }\necho '<a/>' > \"$1/a.xml\"\n")
+    assert out == {}, out
+
+
 def test_まだ試験の無い部品は_走った跡を求めない(tmp_path):
     root = project(tmp_path, "go")
     for f in ("apps/api/order/price_test.go", "apps/api/order/price_detail_test.go", "tests/steps/order/test_order.py"):

@@ -687,7 +687,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>人がいない間に打てる命令</td>
-<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる</span></div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる。</span><span class="s">同じ照らしを、入口を起こす直前にも <code class="nw">tools/stacks/launch.py</code> がする。</span><span class="s">道具・シェルの台本・pytest のどこから呼んでも止まる（台本に <code class="nw">script/gn/</code> の入口を直に書いた分は見えないので、入口は必ず道具から打つ）</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -918,6 +918,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>配る <code class="nw">ci.yml</code> と <code class="nw">nightly.yml</code> は、<code class="nw">parts.py prepare</code> からこの道具を呼ぶ。案件が足す job では、checkout と <code class="nw">uv sync</code> の後に <code class="nw">uses: ./tools/stacks/env</code> と書いて呼ぶ（<code class="nw">with: {component: 部品}</code>）。接続の値は、後の段に環境変数で渡る</li>
 <li>試験の間に戻す道具は、<code>environment.Environment(root)</code> を 1 度作り、試験ごとに <code class="nw">reset()</code> を呼ぶ。接続の値は、その後の <code class="nw">values</code> にある。同じ DB を取り合うので、試験は 1 本ずつ回す</li>
 <li>終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）</li>
+<li><code class="nw">setup</code> が取り寄せる物は、OS と機械の種類（<code class="nw">uname -s</code>・<code class="nw">uname -m</code>）で選ぶ。用意の無い種類なら、取り寄せる前に止まる。書き方は手本の「機械の種類」</li>
+<li><code class="nw">--past</code> は、赤の見直しの道具が、別の場所に作った写しに付ける指定である。人がいない間でも、main が前に指した版の入口と丸ごと同じなら打てる。手で付けるものではない</li>
 <li><code class="nw">versions.txt</code> は <code class="nw">setup</code> の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ <code class="nw">PATH</code> の文を読む</li>
 </ul>
 <p><code class="nw">db_reset</code> はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、<code class="nw">prepare</code> と <code class="nw">reset</code> のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は <code class="nw">db_reset</code> に渡さない。つなぐ先の Docker がこの機械の物でなければ（<code class="nw">DOCKER_HOST</code>・<code class="nw">DOCKER_CONTEXT</code>・<code class="nw">docker context</code>）、起こす・戻す・止めるのどれもしない。</p>
@@ -958,6 +960,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><code class="nw">volumes</code></td>
 <td><div class="cw xl">この組だけの入れ物は名前だけを書く。手元のフォルダは、読むだけ（<code class="nw">:ro</code>）の時だけ付けられる</div></td>
+</tr>
+<tr>
+<td>変数</td>
+<td><div class="cw xl"><code class="nw">${名前}</code> と、値の無い環境変数は誤り。手元の環境変数が DB に入り、手元と CI で違う物になる。入れ物の中で読む変数は <code class="nw">$$</code> と書く</div></td>
 </tr>
 <tr>
 <td>書ける欄</td>

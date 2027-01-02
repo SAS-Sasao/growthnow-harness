@@ -491,6 +491,7 @@ services:
 """
     made = tool().served(text)
     data = yaml.load(made, Loader=yaml.BaseLoader)
+    assert made.count("ports:") == 2                                        # 同じ欄が 2 つあると、compose は読まない
     assert "x-env" not in data and data["services"]["db"]["ports"] == ["127.0.0.1::5432"]
     assert data["services"]["b"]["ports"] == ["127.0.0.1::6379", "127.0.0.1::80", "127.0.0.1::81"]
     assert data["services"]["db"]["environment"] == {"A": "yes", "B": "no", "C": "0777", "D": "2024-01-01", "E": "${X:-1}"}
@@ -516,8 +517,9 @@ def test_SE_UT_67_見ていない事を言う(home, sh):
 def test_SE_UT_68_入口に渡る物(home, sh):
     look = '#!/bin/sh\n[ "$PWD" = "$(cd "$(dirname "$0")/../../.." && pwd)" ] || exit 7\ncat "$COMPOSE_FILE" > ../file || exit 8\n'
     root = project(home, files={"script/gn/api/db_reset": look + RESET})
-    p = sh(root, "prepare")
+    p = sh(root, "prepare", DOCKER_HOST="unix:///run/user/1/docker.sock")      # 入口の docker も、DB を起こした Docker に当たる
     assert p.returncode == 0, p
+    assert sh.seen.read_text(encoding="utf-8").count("DOCKER_HOST=unix:///run/user/1/docker.sock\n") == 2
     assert list(yaml.safe_load((root.parent / "file").read_text(encoding="utf-8"))["services"]) == ["db"]
     put(root, {"script/gn/api/db_reset": "#!/bin/sh\nexit 9\n"})
     assert sh(root, "reset").returncode == 1

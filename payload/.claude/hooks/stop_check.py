@@ -49,12 +49,12 @@ except Exception as e:                    # 定義が使えなければ、どの
     if not type(e).__module__.startswith("stacks"):
         raise
     block(f"作り方の定義が使えない: {e}。直してから終える")
-for name, cmd, limit in [*([("単体テスト", [sys.executable, "-m", "pytest", "-q", "tests/unit", "-x"], 300)]
+for name, cmd, limit in [*([("単体テスト", ["-m", "pytest", "-q", "tests/unit", "-x"], 300)]
                            if g is None or g.given("tests/unit/a/test_a.py") else []),
-                         ("テストの確定", [sys.executable, "tools/test_lock.py", "check", "--require-all"], 30),
-                         ("spec-check", [sys.executable, "tools/spec_check.py", "--build"], 480)]:
+                         ("テストの確定", ["tools/test_lock.py", "check", "--require-all"], 30),
+                         ("spec-check", ["tools/spec_check.py", "--build"], 480)]:
     try:
-        p = subprocess.run(cmd, cwd=base, capture_output=True, text=True, timeout=limit)
+        p = subprocess.run([sys.executable, *cmd], cwd=base, capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired:     # 時間切れは「通った」にしない
         fails.append(f"{name} が {limit} 秒で終わらない")
         continue
@@ -66,8 +66,9 @@ if g:
     from stacks import results            # 結果のファイルを読み、確定した UT と照らす（0 件・飛ばし・失敗の印・壊れた結果・前の結果を通さない）
     locked = g.locked_parts(f for lock in test_locks().load(base)[0].values() for f in lock["files"])
     (base / ".claude/state/tmp").mkdir(parents=True, exist_ok=True)
+    ran = {c.id for c in [g.component("tests/unit/a/test_a.py")] if c and g.given("tests/unit/a/test_a.py")}      # 上の pytest で走らせた部品
     suites = g.suites()
-    if left := sorted(locked - {part for part, _, _ in suites}):
+    if left := sorted(locked - ran - {part for part, _, _ in suites}):
         tell.append(f"部品 {'・'.join(left)} は、確定した試験があるのに試験の入口（entry.test）が定義に無い。終わりの確かめでは走らせていない")
     if suites and (off := entry_changed(base)):        # 承認の前の入口は走らせない。走らせられる形にするのは人
         fails.append(f"部品の試験を確かめていない。入口（script/gn/）が main に入った物と違い、人の承認を待っている（{off}）。入口の変更は、定義の PR で先に入れる。"

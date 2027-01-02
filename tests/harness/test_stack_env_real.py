@@ -89,6 +89,8 @@ def test_手本の例で_道具と_DB_がそろい_前の試験の行が残ら�
     try:
         said = ok(sh(root, step, COMPONENT="", GITHUB_ENV=str(later)))       # GitHub が打つ段と同じ文
         assert ("go 1.27" in said) == ("MySQL" in name), said
+        if (root / "script/gn/api/env.sh").is_file():                        # 申告でなく、後の段（別のプロセス）が使う道具の版
+            assert "go1.27" in ok(sh(root, ". script/gn/api/env.sh && go version"))
         values = dict(x.split("=", 1) for x in later.read_text(encoding="utf-8").splitlines())
         port = next(v for k, v in values.items() if k.endswith("PORT"))
         assert int(port) != USUAL[name]

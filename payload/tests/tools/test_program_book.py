@@ -136,6 +136,22 @@ def test_文書や配った道具が増えただけでは_古いと言わない(
     assert code == 0 and "古い" not in out, out
 
 
+def test_仕上げの関数を通しても_行の高さは作った時のまま(tmp_path, monkeypatch):
+    """改頁は作った高さで数えて入れる。後から行が伸びると、表が頁の境で割れ、図の上のリンクもずれる。"""
+    import program_scan
+    import render_forms
+    from openpyxl import load_workbook
+    before = {}
+    finish = render_forms.finish_book
+    monkeypatch.setattr(render_forms, "finish_book", lambda wb, lay: (before.update({(s.title, r): d.height for s in wb for r, d in s.row_dimensions.items()}), finish(wb, lay)))
+    root = project(tmp_path)
+    (root / program_list.BOOK).parent.mkdir(parents=True)
+    program_list.make_book(program_scan.measure(root), root / program_list.BOOK)
+    assert before
+    after = {(s.title, r): d.height for s in load_workbook(root / program_list.BOOK) for r, d in s.row_dimensions.items()}
+    assert {k: (v, after.get(k)) for k, v in before.items() if v and abs((after.get(k) or 0) - v) > 0.01} == {}
+
+
 def test_集計の表は_本と一緒に出る(made):
     root, _, _ = made
     book = root / program_list.BOOK

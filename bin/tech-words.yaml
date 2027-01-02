@@ -62,9 +62,11 @@ entries:
   - {file: payload/.claude/rules/tech-stack.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 2}}
   - {file: payload/.claude/rules/testing.md, kind: そのまま, why: 外部結合の打ち方。どの技術でも Python で回す, counts: {Python の試験: 1, Python の道具: 1}}
   - {file: payload/.claude/rules/ui.md, kind: そのまま, why: 決まりを読み込む条件。同梱の置き場所だけに効き、ほかの技術では担当が決まりを名指しで読む, counts: {置き場所: 1}}
-  - {file: payload/.claude/skills/build-loop/SKILL.md, kind: 後で直す, why: 実装のループの手順。別の変更が直しているので、その後に読み替えの決まりを指す, counts: {Node の道具: 2, Python の試験: 7, Python の道具: 4, 置き場所: 6}}
+  - {file: payload/.claude/skills/build-loop/SKILL.md, kind: そのまま, why: PoC に出すときの道具（Vercel CLI）が使う Node。アプリの技術によらない, counts: {Node の道具: 1}}
+  - {file: payload/.claude/skills/build-loop/SKILL.md, kind: そのまま, why: 外部結合の打ち方と、未実施の数の出方。どの技術でも Python で回す, counts: {Python の試験: 2, Python の道具: 1}}
   - {file: payload/.claude/skills/build-loop/references/evidence.md, kind: そのまま, why: 伏せる値の形の例, counts: {PostgreSQL: 1}}
   - {file: payload/.claude/skills/build-loop/references/evidence.md, kind: そのまま, why: 証跡を撮る道具の使い方。シナリオと画面の試験は、どの技術でも Python で回す, counts: {Python: 2, Python の試験: 5}}
+  - {file: payload/.claude/skills/build-loop/references/scope.md, kind: そのまま, why: 範囲の外を変えた記録の書き方の例, counts: {置き場所: 1}}
   - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: HTTP と JSON の API は、作る技術によらずこの形で書く。ほかの形のつなぎの書き方も同じ所にある, counts: {API の形: 5}}
   - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: 既定の DB の決まりと書き方の例、表の作成の文が PostgreSQL だけであることの断り, counts: {PostgreSQL: 3}}
   - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: シナリオと外部結合の打ち方。どの技術でも Python で回す, counts: {Python の試験: 3}}
@@ -86,4 +88,5 @@ entries:
   - {file: payload/templates/standards/customer-words.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 3}}
   - {file: payload/templates/standards/customer-words.yaml, kind: そのまま, why: 語の形の書き方の説明（正規表現）, counts: {Python: 1}}
   - {file: payload/templates/standards/data.yaml, kind: そのまま, why: 既定の DB の予約語と長さの上限。ほかの DB では、その DB の上限に直して使う標準, counts: {PostgreSQL: 4}}
+  - {file: payload/templates/standards/overlap-places.yaml, kind: そのまま, why: 同梱の置き場所の共通の所。ほかの技術の案件は、案件の表に足す, counts: {置き場所: 1}}
   - {file: payload/templates/standards/ui-parts.yaml, kind: そのまま, why: 部品の元の道具の例。技術スタックに合わせて直す雛形, counts: {画面の技術: 3}}

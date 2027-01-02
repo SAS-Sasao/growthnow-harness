@@ -10,7 +10,7 @@ color: green
 
 実装のコードを書き、テストを通す。置き場所と命令は、下では同梱の組み合わせ（裏側が Python、画面が React）で書く。モジュールの依存の向きは設計のモジュール構成に従う。
 
-**最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`、作り方の定義 `docs/02-design/00-architecture/build-definition.yaml`（あれば必ず）と、その読み替え `.claude/rules/build-definition.md`
+**最初に読むもの**: `CLAUDE.md`、コードの決まり `.claude/rules/coding.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`、作り方の定義 `docs/02-design/00-architecture/build-definition.yaml`（あれば必ず）と、その読み替え `.claude/rules/build-definition.md`
 
 ## 読むもの
 - `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`

@@ -94,7 +94,7 @@ def _mine(root: pathlib.Path, me: str):
 
 def _lines(run, root: pathlib.Path, *args: str) -> list[str] | None:
     got = run(["git", "-c", "core.quotepath=off", *args], root, 60)
-    return got[1].splitlines() if got and got[0] == 0 else None
+    return [x for x in got[1].split("\0") if x] if got and got[0] == 0 and "-z" in args else got[1].splitlines() if got and got[0] == 0 else None
 
 
 # ---------------------------------------------------------------- GitHub と枝を読む
@@ -136,7 +136,7 @@ def _branches(root: pathlib.Path, run, res: Result, base: str, prs: list[dict], 
         when, ref = line.split(" ", 1)
         name = ref.removeprefix(f"refs/remotes/{remote}/")
         if name not in known and int(when) >= since:
-            files = _lines(run, root, "diff", "--name-only", "--no-renames", f"{base}...{ref}")
+            files = _lines(run, root, "diff", "--name-only", "--no-renames", "-z", f"{base}...{ref}")
             res.branches = res.branches and files is not None
             out.append((name, set(files or [])))
     return out

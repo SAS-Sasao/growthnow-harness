@@ -342,7 +342,7 @@ class Book:
         s.put(top, 1, "実コードの多いファイル 10 本: 直しの規模を見るときに、先に確かめる", font(12, INDIGO, bold=True))
         ws.row_dimensions[top].height = 20
         big = sorted((r for r in self.counted if r["code"] is not None), key=lambda r: (-r["code"], r["path"]))[:10]
-        rows = [["業務機能", "ファイル", "順", "実コード（行）", "キロ\nライン", "処理の概要"], *([self.name(r), self.plan.short(r["path"]), i, r["code"], round(r["code"] / 1000, 2), self.said(r)] for i, r in enumerate(big, 1))]
+        rows = [["業務機能", "ファイル", "順", "実コード（行）", "キロ\nライン", "処理の概要"], *([self.name(r), self.plan.short(r["path"]), i, r["code"], round(r["code"] / 1000, 2), r["desc"] or NO_TEXT] for i, r in enumerate(big, 1))]
         for k, row in enumerate(rows):
             r, room = top + 1 + k, sum(s.widths[5:]) - 8
             for c in range(1, 12):
@@ -356,7 +356,7 @@ class Book:
                 if isinstance(v, (int, float)):
                     x.number_format = "#,##0.00" if isinstance(v, float) else "#,##0"
             ws.merge_cells(start_row=r, start_column=6, end_row=r, end_column=11)
-            ws.row_dimensions[r].height = min(409, max(rows_in(row[5], room), rows_in(row[1], s.widths[1] - 8, True), rows_in(row[4], 60) if not k else 1) * ROW + (PAD if k else 6) + (ROW if not k else 0))
+            ws.row_dimensions[r].height = min(409, max(rows_in(row[5], room), rows_in(row[1], s.widths[1] - 8, True), rows_in(row[4], 60) if not k else 1) * ROW + (PAD if k else 6))
         s.next = top + 1 + len(rows)
 
     def _picture(self, s: Sheet, file: pathlib.Path, r: int, w: float, h: float) -> int:

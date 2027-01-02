@@ -223,6 +223,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li><a href="#s-使い方">使い方</a></li>
 <li><a href="#s-終わりの値と-止まる物-知らせる物">終わりの値と、止まる物・知らせる物</a></li>
+<li><a href="#s-Excel-の本">Excel の本</a></li>
 <li><a href="#s-実コードの数え方">実コードの数え方</a></li>
 <li><a href="#s-分け方の欄">分け方の欄</a></li>
 <li><a href="#s-ほかの言語を足す-読み手">ほかの言語を足す（読み手）</a></li>
@@ -282,6 +283,51 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p><code class="nw">check --book</code> は納める前に使う。分け方か Excel が無い・Excel が一覧より古いときも止める。</p>
+<h2 id="s-Excel-の本">Excel の本</h2>
+<p><code class="nw">book</code> は、一覧と同じソースから <code>deliverables/50-実装/プログラム一覧/プログラム一覧.xlsx</code> を作る。同じソースからは、いつ・どこで作っても同じバイトの本になる。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>シート</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>読み方・サマリ</td>
+<td><div class="cw">列の意味と、業務機能ごとの本数・実コード・試験の数・実コードの多いファイル 10 本</div></td>
+</tr>
+<tr>
+<td>関連図・関連の表</td>
+<td><div class="cw">モジュールどうしの呼び合い。業務機能の箱を押すと、その業務機能のシートへ移る</div></td>
+</tr>
+<tr>
+<td>○○の関連図</td>
+<td><div class="cw">業務機能ごとの、ファイルどうしの図。1 枚に入らない業務機能は、フォルダの切れ目で分かれる</div></td>
+</tr>
+<tr>
+<td>設計とのずれ</td>
+<td><div class="cw">循環・層の逆向きと、モジュール構成の「使う相手」に無い読み込み</div></td>
+</tr>
+<tr>
+<td>関連の表（ファイル）</td>
+<td><div class="cw">ファイルごとの全部の相手・テーブル・設計書</div></td>
+</tr>
+<tr>
+<td>業務機能ごと</td>
+<td><div class="cw">1 行 1 ファイルの一覧</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>図の箱と線の置き場所は計算で決まる。人が決めるのは、どのファイルを 1 枚にまとめるか（分け方の <code class="nw">figures</code>）だけである</li>
+<li>線が箱や字を横切る図は出さない。避けて引けない線は図から外し、外した組と数を図の下に書く</li>
+<li>隣に出る <code class="nw">プログラム一覧_規模.tsv</code> は、見積の道具が読むための同じ集計である</li>
+<li>和文の字体（BIZ UDPGothic か Noto Sans CJK JP）が要る。無いときは作らずに止める</li>
+<li>説明の文はソースから写す。説明に社内の語があると本にも出るので、<code class="nw">check</code> が知らせた所をソースで直してから作る</li>
+</ul>
 <h2 id="s-実コードの数え方">実コードの数え方</h2>
 <p>実コードは、空行・コメントだけの行・説明の文字列（先頭と途中の docstring）を除いた行である。空行＋コメント＋実コードは、いつも全部の行になる。</p>
 <ul>

@@ -754,3 +754,76 @@ def test_TF_UT_156_読めない理由の改行と制御文字は_1_行に直す(
     tool().main(["--root", str(tmp_path), "--today", "2027-01-02", "recheck"])
     out = capsys.readouterr().out
     assert not set(out) & set("\r\x1b\u2028") and all(" × " in x or x.startswith(("見直す行", "期限")) for x in out.splitlines())
+
+
+def frozen(root, release="spec"):
+    """凍結の検査が出す、技術の組の指摘（重さ, 番号, 文）。"""
+    import spec_check
+    return [(i["level"], i["code"], i["msg"]) for i in spec_check.run(root, release, False).items if i["code"] in ("TF1", "TF2")]
+
+
+def test_TF_UT_157_要件に印があるのに_設計の原本がファイルごと無ければ_凍結を止める(tmp_path):
+    stops = lambda release="spec": [m for level, code, m in frozen(tmp_path, release) if (level, code) == ("error", "TF1")]      # noqa: E731
+    for mark in ({"fit_required": True}, {"fit_required": "true"}, {"required_fit": True}, {"fit_required": False}):
+        put(tmp_path, DRAFT, {**BAD, **mark})
+        assert len(stops()) == 1 and STACK in stops()[0], mark
+        assert not stops(None) and not stops("req"), mark                       # 設計を書く前の段では言わない
+    put(tmp_path, OWN, "rows: [ruby]\n")                                        # 表が読めなくても消えない
+    assert any(STACK in m for m in stops())
+    (tmp_path / OWN).unlink()
+    for mark in ({}, {"fit_required": False, "fit_off": OFF}):                  # 前の版の案件と、理由をつけて外した案件
+        put(tmp_path, DRAFT, {**OLD, **mark})
+        assert not stops(), mark
+    put(tmp_path, DRAFT, {**OLD, "fit_required": True})
+    put(tmp_path, STACK, {"items": [{"id": "TS-01", "choice": "x", "fit": {"none": "技術でない"}}]})
+    assert not stops()
+
+
+def test_TF_UT_158_決定で通した行は_一覧に決定の番号が出る(tmp_path):
+    """使えない組の、決定の有無・在る決定か・行の組み合わせの総当たりで、一覧の行と、実際の判定が合う。"""
+    told = {"items": [{"id": "DC-001"}, {"id": "DC-002"}, {"id": "DC-003", "supersedes": ["DC-002"]}]}
+    accepts = [None, "DC-001", "DC-002", "DC-009"]
+    seen = set()
+    for first, second in itertools.product(accepts, accepts):
+        fits = [{**NG_FIT, **({"accept": [{**ACCEPT, "decision": dc}]} if dc else {})} for dc in (first, second)]
+        rep = tool().check_stack({"fit_required": True, "items": [{**BAD["items"][0], "id": "TS-01", "fit": fits[0]}, {**BAD["items"][0], "id": "TS-02", "fit": fits[1]},
+                                                                  {**BAD["items"][1], "id": "TS-03"}]}, real(), told)
+        for rid, dc, line in zip(("TS-01", "TS-02"), (first, second), rep.rows):
+            passed = not any(rid in r.rows for r in rep.stops())
+            seen.add(passed)
+            assert passed == (dc == "DC-001") and "使えない（" in line, line
+            assert line.count("決定 DC-001 で通した") == passed and ("で通した" in line) == passed, line
+    assert seen == {True, False}
+    put(tmp_path, "docs/00-project/decisions.yaml", told)
+    put(tmp_path, STACK, {**BAD, "items": [{**BAD["items"][0], "fit": {**NG_FIT, "accept": [ACCEPT]}}, BAD["items"][1]]})
+    assert any("決定 DC-001 で通した" in m for _, _, m in frozen(tmp_path))
+
+
+def test_TF_UT_159_一覧と知らせの文は_長くても切らない(tmp_path):
+    long = "あ" * 300
+    put(tmp_path, STACK, {"fit_required": True, "items": [
+        {"id": "TS-01", "choice": f"{long} COBOL 2014 を使う", "version": f"{long} 8.4", "fit": {"none": f"{long} 対象外の理由"}},
+        {"id": "TS-02", "choice": f"{long} 7.1", "fit": {"tech": ["other"], "name": f"{long} 社内の部品"}},
+        {"id": "TS-03", "choice": f"{long} Java 8", "fit": {"tech": ["java@21"]}}]})
+    got = [m for _, _, m in frozen(tmp_path)]
+    line = {i: next(m for m in got if m.startswith(f"{i}「")) for i in ("TS-01", "TS-02", "TS-03")}
+    assert all(x in line["TS-01"] for x in ("COBOL 2014 を使う", "8.4", "対象外の理由")) and "社内の部品" in line["TS-02"]
+    assert any(m.startswith("TS-03: fit の java@21 の版が") and "Java 8" in m for m in got)
+    put(tmp_path, STACK, {**OLD, "fit_required": False, "fit_off": {"reason": f"{long} 外した訳", "approved_by": "承認した人"}})
+    assert any("外した訳" in m for _, _, m in frozen(tmp_path))
+
+
+@pytest.mark.parametrize("top,row", [({"required_fit": True}, {}), ({"must_fit": True}, {}), ({"meta": {"fit_required": True}}, {}), ({"meta": {"requires_fit": True}}, {}), ({}, {"fit_required": True})],
+                         ids=["required_fit", "must_fit", "meta の中", "meta の中の似た名前", "行の中"])
+@pytest.mark.parametrize("rel", [STACK, DRAFT])
+def test_TF_UT_160_印の場所か名前が違えば_1_行で知らせ_凍結では止める(tmp_path, rel, top, row):
+    put(tmp_path, STACK, OLD)
+    assert not [x for x in frozen(tmp_path) if x[0] == "error"]
+    put(tmp_path, rel, {**OLD, **top, "items": [{**OLD["items"][0], **row}, *OLD["items"][1:]]})
+    got = [m for level, code, m in frozen(tmp_path) if (level, code) == ("error", "TF1")]
+    assert len(got) == 1 and "印の場所か名前が違う" in got[0] and list({**top.get("meta", top), **row})[0] in got[0], got
+
+
+def test_TF_UT_161_印に似ていない欄は_止めない(tmp_path):
+    put(tmp_path, STACK, {**OLD, "meta": {"title": "x", "benefit": "y", "required": True}, "profit": 1, "items": [{**r, "outfit": "x", "required": True} for r in OLD["items"]]})
+    assert not [x for x in frozen(tmp_path) if x[0] == "error"]

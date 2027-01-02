@@ -38,7 +38,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 ```
 
 - フォルダは成果物 ID の工程の文字で決まる（目録に dir は書かない）。1 つの文書の HTML・Word・Excel・PowerPoint は同じフォルダ
-- 前の置き場所 `docs/rendered/` に生成物が残っていると、render が消して「移した」と出す。`git add -A docs/rendered deliverables` で記録する
+- 前の置き場所 `docs/rendered/` に生成物が残っていると、render が消して「移した」と出す。`git add -A docs/rendered deliverables .harness/made-files.txt` で記録する
 
 ## 出るもの
 

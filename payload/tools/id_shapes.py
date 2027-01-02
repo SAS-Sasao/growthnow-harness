@@ -172,6 +172,29 @@ SHAPE_RE = re.compile(rf"(?<![A-Za-z0-9_]){NOT_IN_METHOD}(?:{CANDIDATE_LOOSE}|(?
 LOOSE_RE = re.compile(rf"{NOT_IN_METHOD}(?:C{_SEP}+)?(?:{_KIND_ALT})(?:{_SEP}+\d+|\d{{2,}})(?:[-_.]?[A-Za-z]{{1,3}})?", re.I)
 
 
+def opened(text: str, kinds: tuple[str, ...]) -> list[str]:
+    """文にある kinds の番号（出た順・重なりなし）。「API-086〜093」「PA-02〜06・13」も 1 つずつに開く。"""
+    one = "|".join(kinds)
+    run = re.compile(rf"(?<![A-Za-z0-9]){NOT_IN_METHOD}({one})-(\d+)((?:\s*[〜・、]\s*(?:(?:{one})-)?\d+(?![\d.]))*)")
+    out = []
+    for m in run.finditer(text):
+        kind, last = m[1], m[2]
+        out.append(f"{kind}-{last}")
+        for mark, other, n in re.findall(rf"([〜・、])\s*(?:({one})-)?(\d+)", m[3]):
+            kind = other or kind
+            if mark == "〜" and int(n) - int(last) < 200:
+                out += [f"{kind}-{x:0{len(last)}d}" for x in range(int(last) + 1, int(n) + 1)]
+            else:
+                out.append(f"{kind}-{n}")
+            last = n
+    return list(dict.fromkeys(out))
+
+
+def without_tail(text: str, kinds: tuple[str, ...]) -> str:
+    """文の終わりにある、番号だけの括弧（「受注の登録（FN-001・SC-02〜04）。」）を除く。"""
+    return re.sub(rf"\s*[(（](?:(?:{'|'.join(kinds)})-\d+|[\d・〜。、,~ ])+[)）](?=。?$)", "", text)
+
+
 def malformed(value: str, id_only: bool) -> bool:
     """参照の項目の値が、ID の形に合わないのに黙って通るものか。
 

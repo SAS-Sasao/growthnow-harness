@@ -4,7 +4,11 @@
 「共通のカラムはどのテーブルでも持つべき」「履歴が必要なテーブルは絶対ある」「『受注の明細』はない、名詞にするべき」
 「第 3 正規化まで考えるとテーブル数明確に足りなくね？」「ER 図の作図本当に出来る？」
 """
+import pathlib
 import re
+import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -15,6 +19,17 @@ import spec_check
 import test_spec_check as T
 
 STD = DS.load_standard()
+# DB で違う値（予約語・長さ）は、案件がその DB の値に直す。試験はここに固定した値で見て、案件の値に左右されない
+FIXED = {"max_bytes": 63, "reserved_words": ["all", "column", "group", "order", "select", "table", "user", "when", "where"]}
+
+
+@pytest.fixture(autouse=True)
+def fixed_names(tmp_path_factory, monkeypatch):
+    std = DS.load_standard()
+    std["naming"]["table"].update(FIXED)
+    at = tmp_path_factory.mktemp("std") / "data.yaml"
+    at.write_text(yaml.safe_dump(std, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(DS, "STANDARD", at)
 COMMON = [c["column"] for c in STD["common_columns"]]
 
 ORDER = {"id": "EN-001", "name": "受注ヘッダ", "table": "order_header", "concept": "CE-012", "history": {"way": "履歴テーブル"},
@@ -188,7 +203,7 @@ def _tbl(tmp_path, ents, release=None):
 def test_命名規則表は標準のファイルにあり_決まりと例と予約語を持つ():
     rule = STD["naming"]["table"]
     assert rule["header_suffix"] == "_header" and rule["detail_suffix"] == "_detail"
-    assert {"order", "user", "group", "table"} <= set(rule["reserved_words"])
+    assert rule["reserved_words"] and all(w == w.lower() for w in rule["reserved_words"]) and rule["max_bytes"] > 0      # 中身は DB で違う
     rows = rule["rules"]
     assert all(r["item"] and r["rule"] and r["example"] for r in rows)
     assert {"論理名", "文字種", "単数", "区切り", "ヘッダと明細", "略語", "予約語", "論理名との対応"} <= {r["item"] for r in rows}
@@ -495,3 +510,20 @@ def test_D25_伝票の写しと取引の単価は見ない(tmp_path):
     assert _d25(tmp_path / "a", tran) == []
     snap = _swap(TAX, attributes=[TAX["attributes"][0], {**TAX["attributes"][1], "snapshot": "取引の時点の率"}])
     assert _d25(tmp_path / "b", snap) == []
+
+
+def test_DB_の値に直した案件でも_ここの試験は通る(tmp_path):
+    """PostgreSQL のほかの DB の案件は、標準の予約語と長さを直す。試験が配った値を決め打ちしていると、その案件の CI が落ちて進めなくなる。"""
+    home, root = pathlib.Path(DS.HERE), tmp_path / "case"
+    for name in ("tools", "templates", "docs", ".claude", "tests/tools"):
+        shutil.copytree(home / name, root / name, ignore=shutil.ignore_patterns("node_modules", "__pycache__", "state", "worktrees"), symlinks=True)
+    shutil.copy(home / "pyproject.toml", root)                # 道具の置き場所の設定（pythonpath）
+    at = root / "templates/standards/data.yaml"
+    text, n = re.subn(r"reserved_words: \[[^\]]*\]", "reserved_words: [access, comment, number, rowid]", at.read_text(encoding="utf-8"))
+    text, m = re.subn(r"max_bytes: \d+", "max_bytes: 128", text)
+    assert (n, m) == (1, 1)
+    at.write_text(text, encoding="utf-8")
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/tools/test_data_std.py", "-k",
+                        "(長すぎる or 予約語 or 命名規則表) and not DB_の値"], cwd=root, capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-500:]
+

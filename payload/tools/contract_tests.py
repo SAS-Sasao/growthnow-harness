@@ -49,8 +49,10 @@ def groups(root: pathlib.Path, files: list[str]) -> list[tuple[str, list[str]]]:
 
 def run(root: pathlib.Path) -> list[tuple[str, str]]:
     """飛ばし・除外・失敗を (場所, 中身) で返す。無ければ空。"""
+    g = test_lock.own(root)                # 案件が自分で書いた部品の試験は、その部品の入口で走らせる（tools/stacks/results.py。CI の parts と終わりの守り）
     files = [f for f in test_lock.contract_files(root)
-             if f.endswith(".py") and (pathlib.PurePosixPath(f).name.startswith("test_") or f.endswith("_test.py"))]
+             if not (g and g.component(f) and not g.given(f) and not f.startswith("tests/steps/"))
+             and f.endswith(".py") and (pathlib.PurePosixPath(f).name.startswith("test_") or f.endswith("_test.py"))]
     out = []
     for part in groups(root, files):   # 1 組が時間切れでも、ほかの組は走らせて結果を全部出す
         out += run_part(root, part, PART_TIMEOUT)

@@ -233,7 +233,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html">ほかの技術で作るとき</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./program-list.html">プログラム一覧</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -604,7 +604,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <p class="step"><span class="no">2</span><strong>依存を足す</strong></p>
 <p>版は、汎用版の <code class="nw">payload/pyproject.toml</code> と同じにする。もう入っている物は、打っても変わらない。案件で版を変えた物は、並びから外す。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv add --dev pytest==9.2.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \">uv add --dev pytest==9.2.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \</span><span class="ln cont" data-text="  gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \">  gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \</span><span class="ln cont" data-text="  pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0">  pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv add --dev pytest==9.2.0 pytest-xdist==3.8.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \">uv add --dev pytest==9.2.0 pytest-xdist==3.8.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \</span><span class="ln cont" data-text="  gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \">  gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \</span><span class="ln cont" data-text="  pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0">  pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span></code></pre></figure>
 
 <p class="step"><span class="no">3</span><strong>新しい設定のファイルが無ければ写す</strong></p>
 <p><code class="nw">docs/lists.yaml</code> と <code>docs/00-project/harness-feedback.yaml</code> が案件に無ければ、汎用版の <code class="nw">payload/docs/</code> から写す。<code class="nw">docs/documents.yaml</code> は同期で入るので、写さない。</p>
@@ -618,7 +618,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <p class="step"><span class="no">6</span><strong>PR の CI に合格したら、マージする</strong></p>
 <h2 id="s-案件の-CI-と毎晩の検査">案件の CI と毎晩の検査</h2>
-<p>PR のテストは <code class="nw">ci.yml</code>、毎晩の検査は <code class="nw">nightly.yml</code> が回す。必須の検査は、まとめの <code class="nw">test</code> だけでよい。</p>
+<p>PR のテストは <code class="nw">ci.yml</code>、毎晩の検査は <code class="nw">nightly.yml</code> が回す。必須の検査は、まとめの <code class="nw">test</code> だけでよい。作り方の定義（<a href="stack-definition.html">stack-definition.md</a>）を書いた案件では、<code class="nw">test</code> がまとめる job に、部品ごとの <code class="nw">parts</code> が加わる。</p>
 <p>PR では、ほかに 2 つが回る。</p>
 <ul>
 <li><code class="nw">spec-check.yml</code>: 全部の PR。原本のつながりと、成果物が原本と合うかを見る</li>

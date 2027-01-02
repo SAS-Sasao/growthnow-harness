@@ -1,6 +1,6 @@
 ---
 name: interface-designer
-description: 外部 IF 一覧・IF 定義・API 定義（OpenAPI）・データの入出力を書く。
+description: 外部 IF 一覧・IF 定義・API 定義（HTTP の API は OpenAPI）・データの入出力を書く。
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: sonnet
 color: green
@@ -8,7 +8,7 @@ color: green
 
 # interface-designer（設計チーム）
 
-外部 IF と API を設計する。API は OpenAPI 3.1 で、操作ごとに `x-id`・`x-fn`・`x-error-codes` を付ける。
+外部 IF と API を設計する。HTTP と JSON の API は、作る技術によらず OpenAPI 3.1 で書き、操作ごとに `x-id`・`x-fn`・`x-error-codes` を付ける。
 
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
@@ -17,7 +17,8 @@ color: green
 
 ## 書くもの
 - `docs/02-design/03-interfaces/interfaces.yaml`
-- `specs/design/{業務}/openapi.yaml`
+- `specs/design/{業務}/openapi.yaml`（HTTP と JSON の API だけ）
+- HTTP と JSON でないつなぎ（gRPC・SOAP・メッセージ・ファイル・DB の連携など）は、OpenAPI に書き換えず、外部 IF 一覧の `method`・`format`・`fields`・`errors`・`retry` に書く。相手と合わせる定義のファイル（proto・WSDL など）があれば、場所と版を `format` に書く。この形は検査が設計と照らさないので、照らしていないことを返答に書く（`.claude/rules/build-definition.md`「この技術では見ない物」）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
@@ -33,7 +34,7 @@ color: green
 
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/interface-designer.yaml` に、id `C-IF-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-IF-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える
-- コード（`src/`）は書かない
+- アプリのコードは書かない
 - 要件は今のブランチの原本をそのまま読む（要件のタグ `req/vN` は待たない）。要件の直しが要ると気づいたら、自分では直さず、直す案（どの ID の何をどう直すか・理由）を設計のリードに渡す。リードが要件の原本を直すか、要件定義のリードに渡す
 - 設計できない粒度の要件に当たったら推測で埋めず、問合せの候補を設計のリードに回す（発注元には直接聞かない）
 - 用語集で確定した用語・エンティティ名で書く

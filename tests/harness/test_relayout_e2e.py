@@ -40,6 +40,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.skipif(not ENABLED, reason="GROWTHNOW
 REPORT: list[str] = []
 INNER_TMP: list[str] = []
 JOBS = os.environ.get("GROWTHNOW_E2E_JOBS") or "auto"
+XDIST = re.search(r'"pytest-xdist==([\d.]+)"', (ROOT / "payload/pyproject.toml").read_text(encoding="utf-8")).group(1)   # 版を書くのは pyproject.toml
 
 
 def sh(cmd, cwd: pathlib.Path, check: bool = True, timeout: int = 3600) -> subprocess.CompletedProcess:
@@ -217,7 +218,7 @@ def test_案件の_CI_の手順が通る(trial, synced):
             last = run.strip().splitlines()[-1]
             cmd = run
             if last == "uv run pytest -q":   # 案件の pytest はファイル単位で並列に回す（中身は同じ）
-                cmd = run.replace(last, f'uv run --with pytest-xdist==3.8.0 pytest -q -n {JOBS} --dist loadfile -m "not needs_office"')
+                cmd = run.replace(last, f'uv run --with pytest-xdist=={XDIST} pytest -q -n {JOBS} --dist loadfile -m "not needs_office"')
             cmd = cmd.replace(" -rs ", " -rfEs ")   # 案件の ci.yml の -rs だけだと、落ちたテストの ID が出力に残らない
             r = sh(cmd, project, check=False, timeout=7200)
             note(f"- {name}: `{cmd.strip().splitlines()[-1][:60]}` → {r.returncode}")

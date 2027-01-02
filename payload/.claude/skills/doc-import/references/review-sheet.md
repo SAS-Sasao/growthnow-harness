@@ -56,6 +56,6 @@ docs/00-project/review-analysis.yaml          客先に出さない社内の記�
 
 ## 4. PR
 
-- コミットに入れるもの: `docs/01-requirements/04-plan/plan.yaml`（WBS を書いたとき）・作り直した `deliverables/`（成果物のフォルダの `_レビュー/` の台帳と、DOC-P15 の `_集計/` を含む）・`deliverables/_incoming/done/{日時}/review/`
+- コミットに入れるもの: `docs/01-requirements/04-plan/plan.yaml`（WBS を書いたとき）・作り直した `deliverables/`（成果物のフォルダの `_レビュー/` の台帳と、DOC-P15 の `_集計/` を含む）・`.harness/made-files.txt`・`deliverables/_incoming/done/{日時}/review/`
 - PR の本文の頭に `out/intake/review/pr.md`（台帳の数・指摘の数・残り・対応が要る指摘の数・確認の指摘の記号ごとの数・WBS に書いた欄の数）を貼り、続けて確認の警告で共有の場に直しを頼むものを並べる
 - 対応が要る指摘は、直す作業（原本の直し → 作り直し → 共有の場の台帳に対応内容を書く）として PR の本文に一覧で残す

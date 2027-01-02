@@ -2,6 +2,7 @@
 
   uv run python tools/red_check.py [対象 ...]           # 対象は pytest の書き方（ファイル・ディレクトリ・ファイル::テスト）。
                                                         # 無ければ tests/unit と tests/steps（tests/unit/internal は除く）
+                                                        # 作り方の定義のある案件は、部品の試験のファイルかフォルダも書ける。無ければ、まだ確定していない試験
   uv run python tools/red_check.py tests/unit/test_x.py -k "UT_001 or UT_007"   # 改訂: 変わったテストに絞る
   uv run python tools/red_check.py <対象> --allow docs/00-project/runs/<実行の記録>.yaml
   uv run python tools/red_check.py <対象> --json
@@ -18,6 +19,8 @@
 
 import のパッケージ名（一番上の名前）は src/ にあるもの。src/ がまだ空なら app
 （別の名前は pyproject.toml の [tool.red_check] package）。
+作り方の定義（build-definition.yaml）で案件が自分で書いた部品の試験は、部品の入口で走らせ、落ちた知らせに未実装の印（red.marker）があるときだけ
+未実装とする（tools/stacks/red.py）。その部品を外から叩くシナリオも、印が文に無い「期待の値と違う」は未確認とする。
 許す一覧（--allow の YAML の red_allow: [{test, reason}]）で許せるのは「通る」と「未確認」で、reason が空の行は数えない。
 終了コード: 0 = テストの誤り 0・許していない「通る」「未確認」0・対象 1 件以上 / 1 = それ以外 / 2 = 走らせられない。
 分けは例外の種類と名前からの推定なので、合わないと思ったら出力の理由を読んで人が判断する。
@@ -37,13 +40,16 @@ import sys
 import tempfile
 import tomllib
 
+import test_lock
+from stacks import rows as red_rows
+from stacks.rows import ALLOWED, BROKEN, GREEN, MISSING, UNSURE, read_allow, to_markdown
+
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 DIRS = ("tests/unit", "tests/steps")
 INTERNAL = "tests/unit/internal"
 TIMEOUT = 360
 PACKAGE = "app"
-MISSING, BROKEN, UNSURE, GREEN, ALLOWED = "未実装", "テストの誤り", "未確認", "通る", "許した"
 
 
 # ---------------------------------------------------------------- pytest の中で動く部分（-p red_check）
@@ -74,6 +80,7 @@ def _facts(exc: BaseException) -> dict:
             "name": getattr(exc, "name", None) if isinstance(exc, (ImportError, AttributeError, NameError)) else None,
             "name_from": getattr(exc, "name_from", None), "argname": getattr(exc, "argname", None),
             "origin": _attr_origin(getattr(exc, "obj", None)) if is_attr else None,
+            "marked": any(m in str(exc) for m in json.loads(os.environ.get("RED_CHECK_MARKS") or "[]")),      # 文は後で切るので、ここで見る
             "frames": frames}
 
 
@@ -301,7 +308,19 @@ def classify_failure(root: pathlib.Path, exc: dict, when: str, tg: dict) -> tupl
     return BROKEN, f"{side}で {kind}: {msg}（{where}。返り値の形が違うだけなら、先に assert で確かめる）"
 
 
-def classify(root: pathlib.Path, t: dict, tg: dict) -> tuple[str, str]:
+def classify_outside(root: pathlib.Path, t: dict, tg: dict, marks: list[str]) -> tuple[str, str]:
+    """自分の定義の部品を外から叩くシナリオの分け。応答か出力に未実装の印があるときだけ赤とする
+    （「期待の値と違う」だけでは、呼ぶ道筋の打ち間違いと見分けられない）。"""
+    kind, reason = classify_failure(root, t["exc"], t["when"], tg)
+    mro = set(t["exc"]["mro"])
+    if t["exc"].get("marked") and t["when"] == "call" and not mro & {"NameError", "SyntaxError", "ImportError", "StepDefinitionNotFoundError", "FixtureLookupError", "StackError"}:      # StackError は環境か入口の誤り。文に部品の記録が付くので、印が混ざる
+        return MISSING, f"未実装の印が返った: {t['exc']['msg'].splitlines()[0][:200] if t['exc']['msg'] else ''}"
+    if kind == MISSING and "AssertionError" in mro:
+        return UNSURE, f"{reason}。未実装の印（{'・'.join(marks)}）が文に無い（呼ぶ道筋の打ち間違いかもしれない。assert の文に、応答の本文を入れる）"
+    return kind, reason
+
+
+def classify(root: pathlib.Path, t: dict, tg: dict, marks: list[str] = ()) -> tuple[str, str]:
     o = t["outcome"]
     if t.get("deselected"):
         return BROKEN, "集めた後に外された（conftest の pytest_collection_modifyitems や addopts。走っていない）"
@@ -317,7 +336,7 @@ def classify(root: pathlib.Path, t: dict, tg: dict) -> tuple[str, str]:
         return BROKEN, "xfail の印（落ちる理由が分からない）"
     if o is None:
         return BROKEN, "走っていない"
-    return classify_failure(root, t["exc"], t["when"], tg)
+    return classify_outside(root, t, tg, marks) if marks else classify_failure(root, t["exc"], t["when"], tg)
 
 
 # ---------------------------------------------------------------- 走らせる
@@ -333,23 +352,23 @@ def test_files(root: pathlib.Path, paths: list[str]) -> list[str]:
     return out
 
 
-def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout: int) -> tuple[dict | None, int, str]:
-    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "red_check", "-p", "no:cacheprovider",
+def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout: int, marks: list[str] = ()) -> tuple[dict | None, int, str]:
+    args = ["-m", "pytest", "-q", "-p", "red_check", "-p", "no:cacheprovider",
            "--continue-on-collection-errors", "--maxfail=0", f"--rootdir={root}"]
     conf = root / "pyproject.toml"
     if conf.is_file() and "[tool.pytest" in conf.read_text(encoding="utf-8"):
-        cmd += ["-c", str(conf)]
+        args += ["-c", str(conf)]
     if not any(p.startswith(INTERNAL) for p in paths):
-        cmd.append(f"--ignore={INTERNAL}")
+        args.append(f"--ignore={INTERNAL}")
     if kexpr:
-        cmd += ["-k", kexpr]
-    cmd += paths
+        args += ["-k", kexpr]
+    args += paths
     with tempfile.TemporaryDirectory() as tmp:
         report = pathlib.Path(tmp) / "report.json"
-        env = dict(os.environ, RED_CHECK_REPORT=str(report),
+        env = dict(os.environ, RED_CHECK_REPORT=str(report), RED_CHECK_MARKS=json.dumps(list(marks)),
                    PYTHONPATH=os.pathsep.join(p for p in (str(TOOLS), os.environ.get("PYTHONPATH")) if p))
         try:
-            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run([sys.executable, *args], cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             now = pathlib.Path(f"{report}.now")
             at = f"止まっていたテスト: {now.read_text(encoding='utf-8')}" if now.is_file() else "テストを集めている途中"
@@ -358,16 +377,8 @@ def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout:
     return data, p.returncode, p.stdout + p.stderr
 
 
-def read_allow(path: pathlib.Path) -> list[dict]:
-    import source_yaml as yaml
-    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    return [x for x in doc.get("red_allow") or [] if isinstance(x, dict) and str(x.get("reason") or "").strip()]
-
-
-def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow: list[dict] | None = None,
-          timeout: int = TIMEOUT) -> dict:
-    """走らせて分ける。走らせられなければ RuntimeError。"""
-    data, code, out = run_pytest(root, paths, kexpr, timeout)
+def rows_by_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout: int, marks: list[str] = ()) -> list[dict]:
+    data, code, out = run_pytest(root, paths, kexpr, timeout, marks)
     tail = " / ".join(out.strip().splitlines()[-4:])[-400:]
     rows: list[dict] = []
     if data is None:
@@ -381,7 +392,7 @@ def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow:
             hint = "。まだ無いモジュールは、テストや手順の関数の中で import する" if "No module named" in msg or "cannot import" in msg else ""
             rows.append({"test": nodeid or "tests/", "kind": BROKEN, "reason": f"収集のエラー: {msg}{hint}"})
         for nodeid, t in sorted(data["tests"].items()):
-            kind, reason = classify(root, t, tg)
+            kind, reason = classify(root, t, tg, marks if nodeid.startswith("tests/steps/") else [])
             rows.append({"test": nodeid, "kind": kind, "reason": reason})
         if not kexpr:
             seen = {n.split("::")[0] for n in data["collected"]} | {n for n, _ in data["collect"]}
@@ -389,34 +400,40 @@ def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow:
                      for f in test_files(root, paths) if f not in seen]
         if code not in (0, 1, 5) and not data["collect"]:
             raise RuntimeError(f"pytest の終了コードが {code}: {tail}")
-    used = set()
     for row in rows:
         row["reason"] = row["reason"].replace(f"{root}{os.sep}", "")
-        if row["kind"] not in (GREEN, UNSURE):
-            continue
-        for a in allow or []:
-            name = str(a.get("test") or "")
-            if row["test"] == name or row["test"].startswith(name + "["):
-                row.update(kind=ALLOWED, reason=f"許した理由: {a['reason']}")
-                used.add(name)
-                break
-    counts = {k: sum(r["kind"] == k for r in rows) for k in (MISSING, BROKEN, UNSURE, GREEN, ALLOWED)}
-    return {"ok": bool(rows) and not (counts[BROKEN] or counts[UNSURE] or counts[GREEN]), "counts": counts, "rows": rows,
-            "unused_allow": sorted({str(a.get("test")) for a in allow or []} - used)}
+    return rows
 
 
-def to_markdown(res: dict) -> str:
-    c, order = res["counts"], {BROKEN: 0, UNSURE: 1, GREEN: 2, ALLOWED: 3, MISSING: 4}
-    cell = lambda s: s.replace("|", "\\|").replace("\n", " ")  # noqa: E731
-    lines = [f"## 赤の確かめ: {'確かめた' if res['ok'] else '確定しない'}", "",
-             f"対象 {len(res['rows'])} 件: 未実装 {c[MISSING]}・テストの誤り {c[BROKEN]}・未確認 {c[UNSURE]}・通る {c[GREEN]}（ほかに理由を書いて許した {c[ALLOWED]}）", ""]
-    if not res["rows"]:
-        return "\n".join(lines + ["テストが 1 本も無い。"])
-    lines += ["| 分け | テスト | 理由 |", "|---|---|---|"]
-    lines += [f"| {r['kind']} | {cell(r['test'])} | {cell(r['reason'])} |" for r in sorted(res["rows"], key=lambda r: (order[r["kind"]], r["test"]))]
-    if res["unused_allow"]:
-        lines += ["", "使わなかった許し: " + ", ".join(res["unused_allow"])]
-    return "\n".join(lines)
+def check(root: pathlib.Path, paths: list[str], kexpr: str | None = None, allow: list[dict] | None = None,
+          timeout: int = TIMEOUT) -> dict:
+    """走らせて分ける。走らせられなければ RuntimeError。作り方の定義のある案件では、自分の定義の部品の試験を、その入口で走らせる（tools/stacks/red.py）。"""
+    rows, rest, marks = [], paths, []
+    if g := test_lock.own(root):
+        from stacks import red
+        rows = red.rows(root, g, paths, red.numbers_in(kexpr))
+        rest, marks = [p for p in paths if p.startswith("tests/steps") or _for_pytest(g, p)], red.marks(g)
+        if not rows and not rest:
+            raise RuntimeError(f"対象に、走らせられる試験が無い: {', '.join(paths)}")
+    if rest:
+        rows += rows_by_pytest(root, rest, kexpr, timeout, marks)
+    return red_rows.count(rows, red_rows.allow(rows, allow))
+
+
+def defaults(root: pathlib.Path) -> list[str]:
+    """対象を書かなかったときの対象。作り方の定義のある案件では、まだ確定していない試験。"""
+    if g := test_lock.own(root):
+        from stacks import red
+        steps = [f for f in test_lock.unlisted(root) if f.endswith(".py") and (f.startswith("tests/steps/") or g.given(f))]
+        return red.unlocked_files(root, g) + [f for f in steps if pathlib.PurePosixPath(f).name.startswith("test_") or f.endswith("_test.py")]
+    return [d for d in DIRS if (root / d).is_dir()]
+
+
+def _for_pytest(g, path: str) -> bool:
+    """pytest で走らせる対象か（同梱の部品の試験か、どの部品の物でもない tests/ の下）。"""
+    p = path.split("::")[0].rstrip("/")
+    files = [f for f in g.files() if (f == p or f.startswith(p + "/")) and f.endswith(".py")]
+    return any(g.given(f) or g.component(f) is None and f.startswith("tests/") for f in files)
 
 
 def trailer(res: dict) -> str:
@@ -437,14 +454,21 @@ def main() -> int:
     ap.add_argument("--trailer", action="store_true", help="最後に赤の記録の行（Red-Check: …）を出す。テストのコミットの本文に写す")
     a = ap.parse_args()
     root = a.root.resolve()
-    paths = a.paths or [d for d in DIRS if (root / d).is_dir()]
     try:
+        paths = a.paths or defaults(root)
         gone = [p for p in paths if not (root / p.split("::")[0]).exists()]
         if gone or not paths:
             raise RuntimeError(f"対象が無い: {', '.join(gone) or ', '.join(DIRS)}")
         res = check(root, paths, a.kexpr, read_allow(a.allow) if a.allow else None, a.timeout)
     except (RuntimeError, OSError, ValueError) as e:
         print(f"red_check: {e}", file=sys.stderr)
+        return 2
+    except MemoryError:
+        raise
+    except Exception as e:                        # 定義が使えなければ、どの試験をどう走らせるかが決まらない
+        if not type(e).__module__.startswith("stacks"):
+            raise
+        print(f"red_check: 作り方の定義が使えない: {e}", file=sys.stderr)
         return 2
     print(json.dumps(res, ensure_ascii=False, indent=1) if a.json else to_markdown(res))
     if a.trailer:

@@ -8,6 +8,7 @@ dependencies = []
 [dependency-groups]
 dev = [
   "pytest==9.2.0",
+  "pytest-xdist==3.8.0",   # 試験を並べて回す（CI）
   "pytest-bdd==9.0.1",
   "pyyaml==6.0.5",
   "openpyxl==3.1.5",

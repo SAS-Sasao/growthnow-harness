@@ -253,6 +253,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[1])
     root = ap.parse_args().root.resolve()
+    if (g := test_lock.own(root)) and (c := g.component(f"{test_lock.WEB}/package.json")) and not g.given(f"{test_lock.WEB}/package.json"):
+        summary(f"{test_lock.WEB} は、作り方の定義で案件が自分で書いた部品 {c.id} の物。試験は部品の入口で走らせる（CI の parts の組）")
+        return 0
     if bad := misnamed(root):
         return fail(f"名前か置き場所が違うので、走らず確定の一覧にも入らない試験がある（{'・'.join(bad)}）。{NAMES} にする")
     # __tests__/ の下の補助（試験の文が無いもの）は、走る数に入れない

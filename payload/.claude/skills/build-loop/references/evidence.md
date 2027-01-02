@@ -111,7 +111,7 @@ rec.expect("IT-01", "P1", 1, actual="…", result="OK", page=page)
 |---|---|---|
 | 画面 | 手順の後に `page.screenshot`（5 章の決まり） | `IT-01_P01_S02.png`（`image`） |
 | ログ | api は標準出力に 1 行 1 件（JSON。`request_id` を含める）で出す。手順の始まりから終わりまでを `docker compose logs --no-color --timestamps --since <始まり> --until <終わり> api` で取り、要求の ID（画面からの要求に付けた見出し `X-Request-ID: IT-01_P01_S02`）を含む行に絞る。要求の ID を持たない処理（バッチ）は `rid=None` で時刻だけで絞る。0 行でもファイルを置く（取っていないのと分ける） | `IT-01_P01_S02.log`（`log`） |
-| DB | 手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。主キーの降順で新しい行を必ず含める。条件のある表は 200 行まで取り、超えたら切り捨てを `truncated` に記録して `check` の誤りにする。条件の無い表は新しい 20 行だけ）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, total_before, total_after, truncated, newest, before, after}], masked: [列]}` |
+| DB | 同梱の組み合わせの DB（PostgreSQL）だけを取る。手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。主キーの降順で新しい行を必ず含める。条件のある表は 200 行まで取り、超えたら切り捨てを `truncated` に記録して `check` の誤りにする。条件の無い表は新しい 20 行だけ）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, total_before, total_after, truncated, newest, before, after}], masked: [列]}` |
 
 `IT-01_P01_S02.db.json` の `before` と `after` は主キー（エンティティ定義の `pk`）で結び、成績書には変わった行だけを「差・列・前・後」の表で出す（変わったセルに色と太字。差の列に追加・変更・削除）。表と列は発注元も読むので、エンティティ定義の論理名を主にし物理名を括弧で添える（受注ヘッダ（order_header）・受注番号（order_no））。
 
@@ -132,7 +132,7 @@ evidence:
 
 記録のファイル（`run.json`・`results.jsonl`・`*.log`・`*.db.json`）と成績書の Excel に書く値は、どれも同じ 1 つの関数（`evidence_capture.scrub`）を通り、次の値を `＊伏せ＊` にする。生の値はどこにも残さない。ファイルに書く口は `put_json`・`put_log`、Excel に書く口は `evidence_book._cell` だけで、ほかから書くと試験が落ちる。
 行の中の JSON（空白の有無・字下げ・入れ子）と Python の値は、読んで名前と値の組として伏せる。伏せ漏れを見つける側（`tools/evidence_leaks.py`）は、伏せる側とは別の作りにしてある。伏せた後も見つける側が鳴る行は、行ごと伏せる。
-伏せるかは、名前と値の組で決める。ログインの名前（`login_id`・`loginId`・ログイン ID）は伏せる。利用者 ID（`user_id`）は、値が数か UUID なら残す（行をたどれるように）。伏せる語を含む名前でも、値が件数・真偽・日時・区分・住所などの番号なら残す（`token_count: 120`・`email_sent: true`・`shipping_address_id: 12`）。商品・施設・画面の名前と読みがなも残す。残したくない列は、エンティティ定義に `personal: true` を書けば値によらず伏せる。
+伏せるかは、名前と値の組で決める。ログインの名前（`login_id`・`loginId`・ログイン ID）は伏せる。利用者 ID（`user_id`）は、値が数か UUID なら残す（行をたどれるように。`employee_id` も同じ）。社員番号（`employee_no`・`staff_code` と、それを指す列）は人と結び付くので、数だけの番号でも伏せる。承認者などの列（`approved_by`）は、業務の記録として要るので伏せない。伏せる語を含む名前でも、値が件数・真偽・日時・区分・住所などの番号なら残す（`token_count: 120`・`email_sent: true`・`shipping_address_id: 12`）。商品・施設・画面の名前と読みがなも残す。残したくない列は、エンティティ定義に `personal: true` を書けば値によらず伏せる。
 
 | 見方 | 伏せる物 | 例 |
 |---|---|---|
@@ -185,7 +185,7 @@ evidence:
 
 ### 済んだ数（テスト結果報告書 DOC-T21・フェーズ完了）
 
-結合テストの段の 計画・実施・合格 の数は、`uv run python tools/stage_report.py collect` がこの記録から段ごとに数えて `docs/00-project/test-counts.yaml` に書く。集計には、パターン（単体はケース）ごとの番号・判定・仕様の文の控えが入る。
+結合テストの段の 計画・実施・合格 の数は、`uv run python tools/stage_report.py collect` がこの記録から段ごとに数えて `docs/00-project/test-counts.yaml` に書く。集計には、パターン（単体はケース）ごとの番号・判定・仕様の控え（文と、回答待ち `pending`・取る物 `evidence`）・使った回の時刻が入る。前に集計した回より古い回の結果に戻ると（NG の回のフォルダを消して集計し直したなど）、合格にできない。後の回を戻すか、取り直す。
 
 | 段 | 件数の出どころ | 合格にできる条件 |
 |---|---|---|
@@ -193,11 +193,13 @@ evidence:
 | 総合テスト・受入テスト・移行テスト | 人がするテストなので、`test-results.yaml` の `counts` に手で書く | 数えた場所（`place`）・数えた日（`counted_on`。YYYY-MM-DD）・数えた人（`counted_by`）の 3 つがそろう |
 
 段の名前が上の名前でない（「結合試験」など）ときは、`test-results.yaml` のその段に `test_level: 内部結合テスト` のように決まった値を書く。書かなければ合格にできない。
+大日程のフェーズの名前が上の名前でない（「UAT」「検収」「ST」「結合・総合テスト」など）ときは、`plan.yaml` の `master_schedule.phases` のその行に、そこで終わる段を `test_level: [受入テスト]` のように書く（複数可。計画の段の名前でもよい。終わる段の無いフェーズは `[]`）。書けば、名前によらずそれだけで決まる。計画の段が 1 つでもどのフェーズにも当たらないうちは、どのテストのフェーズも「満たす」にならない。
+単体・結合の仕様か記録があるのに、計画（`test-plan.yaml` の `levels`）に数える段が無いと、検査（TR3）の誤りになる。
 フェーズ完了（`phase_close.py check`）は同じ件数を見て、段ごとに「実行の記録から数えた」か「手で記入: 場所・日・人」かを言う。落ちた時の文には、次に打つ物が順に書いてある。違う版の結果が混ざる段は、版の一覧を出して知らせる（止めない）。
 
 ## 7. 単体テスト
 
-画面が無いので画像は撮らない。pytest の前に `evidence_book.py unit-head` で回の頭 `out/evidence/unit/run.json` を書き（今の仕様のケースの控えが入る）、pytest に `--junitxml=out/evidence/unit/junit.xml` を付ける。`tests/conftest.py` が、回した時の commit を `junit.xml` に書く。
+画面が無いので画像は撮らない。ここは同梱の組み合わせの pytest だけが対象で、ほかの技術の単体テストの結果は、まだこの記録に入らない（入っていないと PR の本文に書く）。pytest の前に `evidence_book.py unit-head` で回の頭 `out/evidence/unit/run.json` を書き（今の仕様のケースの控えが入る）、pytest に `--junitxml=out/evidence/unit/junit.xml` を付ける。`tests/conftest.py` が、回した時の commit を `junit.xml` に書く。
 
 回の頭が無い・欠けている、`junit.xml` が回の頭より古い・途中で切れている・時刻が未来、`junit.xml` の commit が回の頭と違うか無い（回の頭を使い回して pytest だけを回し直した）、仕様のケースが実施の後に変わった、同じ番号のケースが 2 つある、ケースの試験の一部が飛ばし、のどれかなら OK にしない（未実施）。仕様のケースに結べない試験は件数を成績書の「機能ごとの結果」の頭に出し、不合格があれば `check` の誤りにする。
 テストの名前に UT 番号を入れる（`test_ut_001_数量1は登録できる`。spec_check の U3 と同じ）。不合格は失敗の内容の先頭 8 行を成績書に出す。

@@ -61,20 +61,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 決まりの見張り（配るもの）
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           files=$(python3 ../bin/ci_quick.py payload)
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal $files
+          uv run pytest -q -rs -n logical --dist worksteal $files
       - name: 決まりの見張り（汎用版の根）
         if: ${{ !cancelled() }}   # 上が落ちても回し、違反を 1 度に全部知らせる
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           files=$(python3 bin/ci_quick.py root)
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal $files
+          uv run pytest -q -rs -n logical --dist worksteal $files
 
   root:
     needs: changes
@@ -84,17 +86,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 管理コマンドのテストと手順書の HTML
         run: |
           set -euo pipefail
-          uv sync
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal tests
+          uv sync --locked
+          uv run pytest -q -rs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check
       - name: 配るもの（payload）の検査
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           uv run python tools/spec_check.py
           uv run python tools/methods.py --check
 
@@ -110,15 +114,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 配るもの（payload）のテスト
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 10)
           # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
           # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"
+          uv run pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"
       - name: 組分けの目安とのずれ
         working-directory: payload
         run: python3 tools/ci_shard.py --measured "$RUNNER_TEMP/pytest.txt"
@@ -131,19 +137,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 日本語のフォント
         run: bash payload/tools/ci_apt.sh fonts
       - name: Chromium（Playwright）
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           uv run playwright install chromium
           # 起動できないとテストは飛んで緑になるので、ここで落とす
           uv run python -c "from playwright.sync_api import sync_playwright as p; c = p().start(); c.chromium.launch().close(); c.stop()"
       - name: Chromium が要るテスト
         working-directory: payload
-        run: uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal -m needs_chromium --durations=0 --durations-min=1 tests
+        run: uv run pytest -q -rs -n logical --dist worksteal -m needs_chromium --durations=0 --durations-min=1 tests
       - name: 手引きの入口の図が、開いた 1 画面目にあるか
         run: uv run --project payload pytest -q -rs tests/harness/test_guide_screen.py
 
@@ -174,10 +182,12 @@ jobs:
         if: needs.changes.outputs.docs_only == 'true'
       - uses: astral-sh/setup-uv@v6
         if: needs.changes.outputs.docs_only == 'true'
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 根のテストと手順書の HTML（文書だけの変更）
         if: needs.changes.outputs.docs_only == 'true'
         run: |
           set -euo pipefail
-          uv sync
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal tests
+          uv sync --locked
+          uv run pytest -q -rs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check

@@ -47,6 +47,9 @@ def _xml_commit(config):
         return
     if head:
         xml.add_global_property("commit", head)
+        left = subprocess.run(["git", "-C", str(config.rootpath), "status", "--porcelain", "--", ".", ":(exclude)out", ":(exclude)docs/00-project"], capture_output=True, text=True)
+        if left.stdout.strip():   # コミットしていない直しで通した結果。成績書は、どの版の結果か決まらないとして合格に数えない（テストは止めない）
+            xml.add_global_property("dirty", "1")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -105,6 +108,18 @@ def outside(request, _stack_apps):
     before = request.session.testsfailed                 # 手順の結果は、後始末より先に数えられる
     with _stack_apps.scenario([here, *(d / "conftest.py" for d in here.parents if top in d.parents)], lambda: request.session.testsfailed > before):
         yield _stack_apps
+
+
+@pytest.fixture(autouse=True)
+def _own_revision_rows():
+    """改版履歴と作成者の行（render_forms の 1 つの値）を、試験ごとに空から始める。残ると、同じ処理で後に回る別の本の目次が変わる。"""
+    def clear():
+        m = sys.modules.get("render_forms")
+        if m:
+            m.REVISIONS, m.BYLINE = None, []
+    clear()
+    yield
+    clear()
 
 
 @pytest.fixture(autouse=True)

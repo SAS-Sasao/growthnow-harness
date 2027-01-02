@@ -25,12 +25,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 公式の頁と見直す
         id: recheck
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           out="$RUNNER_TEMP/recheck.txt"
           code=0
           uv run --no-sync python tools/tech_fit.py recheck > "$out" || code=$?

@@ -91,6 +91,7 @@ KEEP += [("user_id", UUID), ("userId", 1024), ("user_type", "社員"), ("user_st
 KEEP += [(n, "テスト品Ｘ") for n in ("product_name", "product_name_kana", "institution_name_kana", "item_name", "商品の名前", "商品名", "施設の名前", "部署の名前", "医療機関名", "倉庫の名前", "画面の名前")]
 KEEP += [("メール送信件数", 3), ("メール送信済み", True), ("メールの状態", "送信済み"), ("電話の件数", 2), ("住所の件数", 4), ("トークンの数", 120), ("ログイン日時", "2028-02-15 10:00:00"), ("利用者区分", "社員")]
 KEEP += [("employee_id", UUID), ("staffId", 1024), ("employee_count", 12), ("staff_type", "正社員"), ("approved_by", "E00001"), ("registered_by", "E00002"), ("承認者", "E00001")]
+KEEP += [(n, "A00123456") for n in ("temp_id", "temp_code", "tempNo", "template_no", "attempt_no", "item_code", "plugin_id", "exempt_code")]   # emp・login を一部に含むだけの名前
 KEEP += [("author", "SYS"), ("cancel_key", "K1"), ("institution_code", "H000000001"), ("request_id", "IT-01_P01_S02"), ("order_no", "J0000001"), ("refresh_interval", 30), ("approved_by", UUID),
          ("担当", "佐藤"), ("contact_no", "C00000001"), ("contact_status", "担当中"), ("refreshed", True), ("zip_file", "IF01_000001.csv")]
 

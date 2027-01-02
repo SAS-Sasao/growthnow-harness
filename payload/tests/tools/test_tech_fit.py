@@ -610,3 +610,36 @@ def test_TF_UT_146_空の原本の_fit_は_番号と版で書くと分かる():
         row = yaml.safe_load((ROOT / "templates/blank/原本" / rel).read_text(encoding="utf-8"))["items"][0]["fit"]
         text = str(row)
         assert "java@21" in text and "日時" not in text and "none を" not in text, (rel, row)
+
+
+def test_TF_UT_147_頁の見直しは_変わった行と_読めなかった行を分ける(tmp_path, monkeypatch, capsys):
+    """読めない頁（429・時間切れ・途中で切れた・壊れた返事）を「変わりなし」とも「文が消えた」とも言わない。終わりの値も分ける。"""
+    import http.client
+    import urllib.error
+    import urllib.request
+    fails = [urllib.error.HTTPError("https://e", 429, "Too Many Requests", {}, None), urllib.error.URLError("x"), TimeoutError("時間切れ"),
+             http.client.IncompleteRead(b""), http.client.BadStatusLine("x"), ConnectionResetError("切れた")]
+    monkeypatch.setattr(tool(), "load", lambda root, today: table())
+
+    def every(page):
+        def fetch(*a, **k):
+            if isinstance(page, Exception):
+                raise page
+            import io
+            return io.BytesIO(page)
+        monkeypatch.setattr(urllib.request, "urlopen", fetch)
+        code = tool().main(["--root", str(tmp_path), "--today", "2027-01-02", "recheck"])
+        return code, capsys.readouterr().out
+    for f in fails:
+        code, out = every(f)
+        assert code == 2 and "見直す行 0 件" in out and "読めなかった行" in out and "読めなかった行 0 件" not in out, f
+    code, out = every(b"<html>\\xe5\\xbc\\x95\\xe7\\x94\\xa8</html>")
+    assert code == 1 and "見直す行 0 件" not in out and "読めなかった行 0 件" in out
+    code, out = every(b"a q b")
+    assert code == 0 and "見直す行 0 件" in out and "読めなかった行 0 件" in out
+
+
+def test_TF_UT_148_照らした時は_見ていない項目の名前を毎回出す():
+    rep = tool().check_stack({"items": rows_of([{"fit": {"tech": ["java@21"], "at": ["fn"]}}])}, table(), {})
+    line = next(x for x in rep.text().splitlines() if x.startswith("見ていない物"))
+    assert all(w in line for w in ("使用許諾", "大きさ", "時間", "地域"))

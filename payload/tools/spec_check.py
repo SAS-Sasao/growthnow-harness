@@ -159,6 +159,8 @@
      が無い・提供元が無い（警告）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
      オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
      提供元と違う（警告）
+  TF 技術の組と置き場所（tools/tech_fit.py が fit の欄を読む。表は templates/standards/tech-fit.yaml）: TF1 設計で確定した技術が置き場所で使えない・
+     fit の誤りか抜け（警告。--release spec でエラー。部分の凍結でも）/ TF2 要件の案の同じ物・照らした組の数と条件つき・未確認の名前（情報）。凍結の時は、全部の行の扱いを 1 行ずつ
   TR テスト結果報告書（tools/stage_report.py。原本は docs/00-project/test-results.yaml）: 番号の意味は道具の説明にある
   OM 運用保守の原本（tools/ops_docs.py。原本は docs/03-operations/）: 同上
   DU 文書を書く時期（tools/doc_due.py）: DU1 目録に due のある文書が、作るフェーズの実施中に無い（警告）・終わるときに無い（エラー）
@@ -2348,6 +2350,13 @@ def check_infra(repo: "Repo", rep: Report, release: str | None):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
 
 
+def check_tech_fit(repo: "Repo", rep: Report, release: str | None):
+    """TF1 設計で確定した技術の組が置き場所で使えない・fit の誤り / TF2 要件の案の同じ物と、止めない知らせ（tools/tech_fit.py の spec_findings）。"""
+    import tech_fit
+    for level, code, where, msg in tech_fit.spec_findings(repo.root, freeze=release == "spec"):
+        rep.add(level, code, where, msg)
+
+
 def check_wbs(repo: "Repo", rep: Report):
     """W1 詳細な WBS（plan.yaml の wbs）を作れない（フェーズ・タスクが無い・日付の前後が逆）/
     W2 抜けと食い違い（担当・成果物・予定の日付が無い・状況と実績が合わない・schedule と二重・フェーズの期間の外・フェーズの古い名前）/
@@ -2686,6 +2695,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_plan_review(repo, rep)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)
+    check_tech_fit(repo, rep, release)
     check_wbs(repo, rep)
     check_screens(repo, rep)
     check_subsystems(repo, rep)

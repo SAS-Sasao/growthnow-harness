@@ -634,10 +634,26 @@ data_protection:
 
 ```yaml
 meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: "2"}]}
+fit_required: true                     # 全部の行に fit を求める印。新しい案件では消さない
 items:
-  - {id: TS-03, layer: RDB, choice: PostgreSQL 17, status: 確定, version: "17", decided_by: [DC-004], nf: [NF-13]}
-  - {id: TS-07, layer: 帳票, choice: TBD, status: 確定, inquiry: [INQ-031]}   # 新しく決めたもの（新しい ID）
+  - {id: TS-03, layer: RDB, choice: PostgreSQL 17, status: 確定, version: "17", fit: {tech: [postgresql@17], at: [aws-rds]}, decided_by: [DC-004], nf: [NF-13]}
+  - {id: TS-07, layer: 帳票, choice: TBD, status: 確定, fit: {none: 未決（INQ-031）}, inquiry: [INQ-031]}   # 新しく決めたもの（新しい ID）
 ```
+
+`tools/tech_fit.py` が、行の `fit` の欄だけを読んで、技術が置き場所で動くかを対応の表と照らす。`choice`・`version` の文では、止める・通すを決めない。`fit` は `uv run python tools/tech_fit.py draft` で下書きを出し、確かめて書く（要件の案にも書く）。値は `templates/standards/tech-fit.yaml` の `techs`・`places` の番号で、どれも並びで書く。1 行に書くのは、技術（`tech`）・置き場所（`place`）・どちらでもない理由（`none`）のどれか。
+
+| 欄 | 意味 | 例 |
+|---|---|---|
+| `fit.tech` | この行の技術。`番号@版` の形で、版を 1 つに決めて書く（範囲・「または」・`latest` は誤り。SQLite のような組み込みの DB だけは版を省ける） | `fit: {tech: [spring-boot@4.2, java@21]}` |
+| `fit.at` | この行の技術を置く場所。書かなければ、原本に出る置き場所の全部と照らす | `fit: {tech: [java@21], at: [aws-ecs]}` |
+| `fit.place` | この行が表す置き場所 | `fit: {place: [aws-ecs, aws-rds]}` |
+| `fit.none` | 技術でも置き場所でもない行の理由 | `fit: {none: 認証の仕組み}` |
+| `other` と `fit.name` | 表に無い技術・置き場所と、その名前。結果は必ず未確認になる | `fit: {tech: [other], name: COBOL 2014}` |
+| `fit.accept` | 使えない組を、決定の記録で通す。後の決定の `supersedes` で取り消された番号では通らない | `fit: {tech: [sqlite], at: [vercel], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}` |
+
+`fit` の無い行・空の `fit`・表に無い番号・知らない欄は、設計の凍結で止まる（TF1）。要件の案と設計の確定の**どちらかに** `fit_required: true` があれば、全部の行に `fit` が要る（片方で書き忘れても外れない）。どちらにも無い案件（前の版から来た物）では、`fit` の無い行は件数を知らせるだけで、止めない。使うときは全部の行に `fit` を書いてから、両方の原本にこの印を足す。
+
+求めるのをやめるときは、両方を `fit_required: false` にし、どちらかに `fit_off: {reason: 外した理由, approved_by: 承認した人の名前}` を書く。書かないと、`false` にしただけで凍結が止まる。印があるのに設計の原本がファイルごと無いとき、印を `meta` や行の中に書いたとき・似た名前で書いたときも止まる。
 
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
 

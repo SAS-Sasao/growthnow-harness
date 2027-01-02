@@ -945,6 +945,24 @@ def test_up_は_起きた後に見本データを入れ_起こしたまま終わ
     assert cli(tmp_path, "down").returncode == 0          # 起きていないときに打っても、何も止めない
 
 
+@pytest.mark.parametrize("marked", [False, True], ids=["人がいる", "人がいない"])
+def test_承認していない入口は_人がいる時だけ_up_で起きて動き続ける(tmp_path, marked):
+    """up が終わると、見張りは切り離された処理になり、承認していない入口を新しく起こせない。起きた部品はそのまま動き、down で止まる。"""
+    port = with_db(tmp_path, seed="#!/bin/sh\n: > seeded\n")           # 入口は、どこの main にも入っていない
+    there = {"GROWTHNOW_LOOP": "1" if marked else "0"}
+    p = subprocess.run(up_command(tmp_path, "up"), capture_output=True, text=True, env=up_env(tmp_path, **there), timeout=120)
+    try:
+        if marked:
+            assert p.returncode == 1 and "人の承認の前" in p.stderr and "端末か会話から打つ" in p.stderr and not used(port), p.stdout + p.stderr
+            return
+        assert p.returncode == 0 and (tmp_path / "seeded").exists(), p.stdout + p.stderr
+        time.sleep(2)
+        assert used(port)
+    finally:
+        q = cli(tmp_path, "down")
+    assert q.returncode == 0 and gone(port, 0), q.stdout + q.stderr
+
+
 def test_起こし直しても_見本データの件数は増えない(tmp_path):
     with_db(tmp_path, db_reset="#!/bin/sh\n: > rows\n", seed="#!/bin/sh\necho 得意先 >> rows\n")
     for _ in range(2):

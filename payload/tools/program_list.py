@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import pathlib
 import shutil
@@ -96,8 +97,21 @@ def added(root: pathlib.Path, base: str) -> set[str] | None:
         return None
 
 
-def digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+def _plain(x):
+    """JSON にできる形。集合は並べ、組の鍵は文字にする。知らない型は json が止める（毎回変わる字を指紋に入れないため）。"""
+    if isinstance(x, dict):
+        return {"→".join(map(str, k)) if isinstance(k, tuple) else str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, (set, frozenset)):
+        return sorted(map(_plain, x), key=str)
+    return [_plain(v) for v in x] if isinstance(x, (list, tuple)) else x
+
+
+def digest(m: dict) -> str:
+    """本に出る中身の指紋。一覧に無い説明・呼び合い・設計の名前・分け方も入れる。日付とソースの控えは入れない（中身が同じなら古くない）。"""
+    d, keys = m["design"], ("areas", "modules", "rows", "skipped", "tests", "edges", "missing_modules")
+    refs = sorted({x for r in m["rows"] for x in r["ids"]} | {*m["missing_modules"]})
+    shown = [table(m), {k: m[k] for k in keys}, m["plan"].data, {x: d.name(x) for x in refs}, d.table_names]
+    return hashlib.sha256(json.dumps(_plain(shown), ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
 def check(root: pathlib.Path, base: str | None, book: bool) -> int:
@@ -136,8 +150,8 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     notes += [f"{r['path']}: 先頭の説明に社内の語がある（{'・'.join(w)}）。一覧にそのまま出るので書き換える" for r in m["rows"] if (w := customer_words.find(r["desc"], root))]
     if (root / BOOK).is_file():
         import program_book
-        if program_book.made_from(root / BOOK) != digest(now):
-            (bad if book else notes).append(f"{BOOK} が一覧より古い。作り直す: uv run python tools/program_list.py book")
+        if program_book.made_from(root / BOOK) != digest(m):
+            (bad if book else notes).append(f"{BOOK} が一覧より古い（ソース・設計の名前・分け方のどれかが変わった）。作り直す: uv run python tools/program_list.py book")
     elif book:
         bad.append(f"{BOOK} が無い。作る: uv run python tools/program_list.py book")
     for x in notes:
@@ -189,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         import program_book
         text = table(m)
         out = pathlib.Path(a.out) if a.out else root / BOOK
-        program_book.build(m, out, digest(text))
+        program_book.build(m, out, digest(m))
         out.with_name(out.stem + "_規模.tsv").write_text(size(text, m["areas"]), encoding="utf-8", newline="\n")
         print(f"{out} を作った")
         return 0

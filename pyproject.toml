@@ -23,6 +23,29 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# この案件に入れていない workflow（公開・版・定期など）を読む道具の試験を外す
+addopts = [
+  "--deselect=tests/tools/test_agent_models.py::test_lead_skills_and_actions_use_lead_model",
+  "--deselect=tests/tools/test_build_pages.py::test_確認依頼の枝からは_作った物の一覧も取り出して置く",
+  "--deselect=tests/tools/test_build_pages.py::test_一覧だけを直したコミットでも_公開を回す",
+  "--deselect=tests/tools/test_change_gate.py::test_承認の_workflow_は人の入力だけを使い_main_へ直に書かない",
+  "--deselect=tests/tools/test_change_gate.py::test_承認の_workflow_は_main_の台帳と中身を読む",
+  "--deselect=tests/tools/test_change_gate.py::test_承認の_workflow_は_承認の依頼が開いている間は_番号が違っても理由を出して断る",
+  "--deselect=tests/tools/test_change_gate.py::test_承認の_workflow_は_起動した人を残し_台帳の_Excel_も作り直す",
+  "--deselect=tests/tools/test_change_gate.py::test_承認の壁の口は_CI_の検査から毎回動く",
+  "--deselect=tests/tools/test_internal_pages.py::test_Pages_の_workflow_は_PyYAML_を入れて組み立て_プレビューの原本も渡す",
+  "--deselect=tests/tools/test_publish_keys.py::test_公開の鍵を読む_job_は_environment_を使う",
+  "--deselect=tests/tools/test_coding_rules.py::test_CD_UT_114_表の定義の照合と_仕様との照合は_今ある検査が止める",
+  "--deselect=tests/tools/test_build_scope.py::test_workflow_は_一覧の答えが出てから_ループの_job_を動かす",
+  "--deselect=tests/tools/test_deploy_gate.py::test_deploy_workflow_runs_gate_before_deploy",
+  "--deselect=tests/tools/test_deploy_gate.py::test_build_loop_workflow_gates_issue_mode",
+  "--deselect=tests/tools/test_deploy_gate.py::test_deploy_workflow_pins_vercel_and_node",
+  "--deselect=tests/tools/test_headless_env.py::test_Actions_の_build_loop_は裏の担当を待つ環境で回す",
+  "--deselect=tests/tools/test_work_overlap.py::test_案件の_PR_の検査が_紙に書き足し_落ちても止めない",
+  "--deselect=tests/tools/test_visual_check_triggers.py::test_全部を撮る条件は_どれも_workflow_が起動する",
+  "--deselect=tests/tools/test_internal_pages.py::test_Pages_の組み立ては_repo_を受けて公開の範囲を確かめ_workflow_は_repo_を渡す",
+  "--deselect=tests/tools/test_build_scope.py::Test判定の段",
+]
 pythonpath = ["src", "tools"]
 bdd_features_base_dir = "specs/features"
 markers = ["e2e", "api", "wip", "内部結合: アプリの中で完結する結合（外の相手は模擬）", "外部結合: 外のシステムとつなぐ結合（tests/external/。相手の検証環境が要る）", "総合: 業務フローを通しで確かめる"]

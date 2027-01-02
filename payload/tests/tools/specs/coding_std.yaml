@@ -57,18 +57,18 @@ stacks:      # 案件の形。files は案件に置くファイル
       components:
         - {id: front, roots: [front], files: {source: ["front/**/*.{ts,mts,cts}"], test: ["front/**/*.test.ts"]}}
 pick:        # 技術の選び方。count は決まりの数、auto は自動で見る決まりの数
-  - {id: CD-UT-001, stack: sample, techs: [Python, FastAPI, TypeScript, React, CSS, PostgreSQL], missing: [], count: 46, auto: 28, only: 4}
+  - {id: CD-UT-001, stack: sample, techs: [Python, FastAPI, TypeScript, React, CSS, PostgreSQL], missing: [], count: 46, auto: 28, only: 2}
   - {id: CD-UT-002, stack: empty, techs: [], missing: [], undecided: true, count: 20, auto: 0, only: 0}
   - {id: CD-UT-003, stack: java_no_def, techs: [PostgreSQL], missing: [Java], count: 27, auto: 2, only: 0}
   - {id: CD-UT-004, stack: java, techs: [], missing: [Java], count: 20, auto: 0, only: 0}
   - {id: CD-UT-005, stack: go, techs: [], missing: [Go], count: 20, auto: 0, only: 0}
   - {id: CD-UT-006, stack: wide, techs: [], missing: [Kotlin], count: 20, auto: 0, only: 0}
-  - {id: CD-UT-007, stack: java_react, techs: [TypeScript, React, CSS], missing: [Java], count: 31, auto: 11, only: 2}
+  - {id: CD-UT-007, stack: java_react, techs: [TypeScript, React, CSS], missing: [Java], count: 31, auto: 11, only: 0}
   - {id: CD-UT-008, stack: two_python, techs: [Python], missing: [], count: 26, auto: 15, only: 2}
 ways:        # 決まり 46 件の確かめ方（sample の案件）。1 件ずつ、決まりの文の全部を道具が見るかを確かめて決めた
-  道具: [CS-301, CS-401, CS-506, CS-509]
+  道具: [CS-301, CS-401]
   道具と人: [CS-101, CS-102, CS-103, CS-202, CS-204, CS-206, CS-303, CS-304, CS-305, CS-306, CS-307, CS-308, CS-402, CS-403, CS-407, CS-501, CS-502, CS-503, CS-504,
-         CS-508, CS-601, CS-602, CS-701, CS-702]
+         CS-506, CS-508, CS-509, CS-601, CS-602, CS-701, CS-702]
   人: [CS-104, CS-201, CS-203, CS-205, CS-207, CS-208, CS-302, CS-404, CS-405, CS-406, CS-408, CS-409, CS-410, CS-505, CS-507, CS-603, CS-604, CS-703]
 edits:       # 案件の足し引き。error があれば、何も作らずに止まる
   - {id: CD-UT-020, title: 理由のある外し, text: "drop: [{id: CS-509, reason: 画面の枠組みが既定の公開を求める}]", gone: [CS-509], count: 45}
@@ -325,6 +325,21 @@ changes:
     after: {src/app/build/a.py: "def f(x):\n    return x\n", src/app/dist/b.py: "def f( x: int ) -> int:\n    return( x )\n", src/web/shared/dist/a.ts: "export const read = (no: any) => no;\n"}
     code: 1
     stop: [[CS-401, src/app/build/a.py], [CS-301, src/app/dist/b.py], [CS-501, src/web/shared/dist/a.ts]]
+  - id: CD-UT-177
+    title: 整形を止める範囲の印を止める
+    after: {src/app/a.py: "# fmt: off\nX = [1,2]\n"}
+    code: 1
+    stop: [[外しの印, src/app/a.py]]
+  - id: CD-UT-178
+    title: 1 行の整形を止める印は、理由が無ければ止める
+    after: {src/app/a.py: "X = [1,2]  # fmt: skip\n"}
+    code: 1
+    stop: [[外しの印, src/app/a.py]]
+  - id: CD-UT-179
+    title: 1 行の整形を止める印は、理由を書けば通る
+    after: {src/app/a.py: "X = [1,2]  # fmt: skip # 表の形のまま読む\n", src/web/shared/a.ts: "// biome-ignore format: 表の形のまま読む\nexport const a = [1,2];\n"}
+    code: 0
+    waived: {CS-301: 2}
 layers:      # 層の向き。modules は設計のモジュール構成、files は置いてあるプログラム。stop は出る番号
   modules: |
     items:

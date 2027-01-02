@@ -18,7 +18,7 @@
   D12 網羅: 概念データモデルの概念のエンティティに論理のエンティティが無い（除外は crud.yaml の concepts_excluded に理由つき）・
       元の概念のエンティティ（concept）が無い・業務の状態（業務要件の states）を持つエンティティが無いか、状態の列の値が業務の状態の並びを覆わない（警告）
   D13 正規化: 番号だけ違う繰り返しの列（第 1 正規形。明細に分ける）・外部キーで引けるマスタの属性の写し（第 3 正規形。
-      写すのが正しいとき〈受注の時点の単価など〉は属性に snapshot: 理由）（警告）
+      写すのが正しいとき〈受注の時点の単価など〉は属性に snapshot: 理由。master_values の into に書いた残す先は、理由をそこに書いたので見ない）（警告）
   D14 ER: 主キーが無い・外部キーの先のエンティティか列が無い（エラー）/ どのエンティティとも外部キーでつながらない（警告。理由は standalone）/
       置き場所の欄（crud.yaml の er_layout）の形・知らない ID・図に出ないエンティティ・根拠の文の無い at_least_one（警告）/ D14.線 ER 図に残った線の交わりの数（低）
   D15 規模の目安: 属性（共通カラムを除く）が目安より少ない・業務が使う概念のエンティティより論理のエンティティが少ない（警告。目安の根拠は標準のファイル）
@@ -66,6 +66,12 @@ def attrs(e: dict) -> list[dict]:
 
 def col_of(a: dict) -> str:
     return _s(a.get("column")) or _s(a.get("name"))
+
+
+def kept_items(e: dict) -> set[str]:
+    """マスタの値を残すと決めた、残す先の項目の名前（tools/master_values.py の into）。"""
+    rows = [d for a in attrs(e) for d in (a["master_values"] if isinstance(a.get("master_values"), list) else [a.get("master_values")]) if isinstance(d, dict)]
+    return {_s(x) for d in rows if isinstance(d.get("into"), list) for x in d["into"]}
 
 
 def common_columns(e: dict, std: dict) -> list[dict]:
@@ -452,6 +458,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
                 out.warn("D13", where, f"{eid}（{nm}）に番号だけ違う繰り返しの列 {'・'.join(members)} がある（第 1 正規形でない）。"
                                        f"明細のエンティティ（{_norm(nm)}{detail_suffix} など）に分ける")
         # D13 正規化: マスタの属性の写し（推移的な従属）
+        kept = kept_items(e)
         for a in at:
             fk = _s(a.get("fk"))
             tgt = by_id.get(fk.partition(".")[0]) if fk else None
@@ -466,7 +473,7 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
                 names = {tn + bn, tn + "の" + bn} | ({tn + "名"} if bn in ("名前", "名称") else set())
                 colnames = {f"{prefix}_{bc}"} if prefix and bc else set()
                 for x in at:
-                    if x is a or x.get("snapshot"):
+                    if x is a or x.get("snapshot") or _s(x.get("name")) in kept:
                         continue
                     if _s(x.get("name")) in names or _s(x.get("column")) in colnames:
                         out.warn("D13", where, f"{eid}（{nm}）の属性「{x.get('name')}」は、外部キー「{a.get('name')}」で引ける {tgt.get('id')}（{tn}）の"

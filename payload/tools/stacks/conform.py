@@ -101,6 +101,7 @@ class Step:
     also: set[str] = dataclasses.field(default_factory=set)
     some: set[str] = dataclasses.field(default_factory=set)
     proof: object = None                      # 指摘の文が、この件の変更の事を言っているか
+    hint: str = ""                            # 違った時の直し方
 
     def ok(self) -> bool:
         codes = {s.code for s in self.got}
@@ -121,6 +122,13 @@ class Feature:
     def fill(self, **more) -> dict[str, str]:
         return {"name": self.name, "Name": self.name.capitalize(), "route": self.name, "nonce": self.nonce, "note": "適合の試し", "ut1": str(self.uts[0]), "ut2": str(self.uts[1]), "n1": str(self.n[0]),
                 "n2": str(self.n[1]), "want1": str(self.want[0]), "want2": str(self.want[1]), **more}
+
+
+def last(text: str, size: int) -> str:
+    """道具の出力の終わり。渡さなかった環境変数の名前は長く並んで理由を押し出すので、外して最後に言う。"""
+    lines = text.splitlines()
+    told = [x for x in lines if not x.startswith(launch.LEFT)]
+    return "\n".join(told)[-size:] + ("" if len(told) == len(lines) else "（入口に渡さなかった環境変数がある。名前は parts.py で同じ入口を打つと出る）")
 
 
 # ---------------------------------------------------------------- 例
@@ -416,7 +424,7 @@ class Box:
             except BaseException:                                              # すぐに止め切ると、hooks が起こした入口が残る。片付ける間を置く
                 p.send_signal(signal.SIGINT)
                 with contextlib.suppress(subprocess.TimeoutExpired):
-                    p.wait(10)
+                    p.wait(launch.SETTLE + 5)
                 p.kill()
                 raise
         return subprocess.CompletedProcess(p.args, p.returncode, out, err)
@@ -461,7 +469,7 @@ class Box:
             raise Broken(f"入口を起こせない: {why}")
         code, tail = results.environment_run(self.root, c, "prepare", results.WAIT, GITHUB_ENV="")
         if code != 0:
-            raise Broken(f"部品 {part} の用意（道具と DB）が落ちた（終了コード {code}）: {tail[-800:]}")
+            raise Broken(f"部品 {part} の用意（道具と DB）が落ちた（終了コード {code}）: {last(tail, 800)}")
 
     def close(self) -> None:
         for c in self.ready:
@@ -483,7 +491,7 @@ class Box:
             code, tail = r.code, r.tail
         else:
             code, tail = results.enter(self.root, c, entry)
-        return [] if code == 0 else [Seen("走らせられない" if code is None or code in results.NOT_RUN else "落ちた", entry, f"終了コード {code}: {tail[-300:]}")]
+        return [] if code == 0 else [Seen("走らせられない" if code is None or code in results.NOT_RUN else "落ちた", entry, f"終了コード {code}: {last(tail, 300)}")]
 
     def must(self, entry: str) -> None:
         """この入口が要る件で、無ければ当たらない。"""
@@ -891,8 +899,9 @@ def _(b: Box):
     b.must("build")
     f = b.a()
     code = {p: t for p, t in b.example("impl", f).items() if b.guards().kind(p) == "source"}
-    b.put(b.example("impl", f) | {p: "".join(f"{line}\n}}{{ )(\n" for line in t.splitlines()) for p, t in code.items()})      # 閉じる括弧が先に来る行は、どの言語の文でもない
-    yield Step("壊れたソースで、組み立てが落ちる", b.fell("build"), need={"落ちた"})
+    b.put(b.example("impl", f) | {p: "".join(f"{line}\n{' ' * 8}}}{{ )(\n" for line in t.splitlines()) for p, t in code.items()})
+    # 閉じる括弧が先に来る行は、どの言語の文でもない。行の頭の桁（番号や続きの印の欄）を読まない言語があるので、空白の後に置く
+    yield Step("壊れたソースで、組み立てが落ちる", b.fell("build"), need={"落ちた"}, hint="組み立ての入口が失敗を飲み込んでいないかを見る。ソースを読まない組み立てなら、構文を見る命令を足すか、build を無いとする")
 
 
 @case("K86")
@@ -901,7 +910,12 @@ def _(b: Box):
     f = b.a()
     if "lint" not in b.examples[f.part].files:
         raise Unseen(f"例 {D.ENTRY}/{f.part}/conform/lint/（点検が止める違反が 1 つある実装）が無いので、点検が違反で止まるかを見ていない")
-    b.put(b.example("impl", f) | b.example("lint", f))
+    b.put(b.example("impl", f))
+    yield Step("正しい実装の組み立て", b.fell("build"))                          # 組み立てた物が無いだけで落ちる点検を、違反で止めたと数えない
+    yield Step("正しい実装の点検", b.fell("lint"))
+    b.put(b.example("lint", f))
+    if why := b.fell("build"):
+        raise Unseen(f"例 {D.ENTRY}/{f.part}/conform/lint/ が組み立てで止まり、点検が止めるかを見ていない。組み立ては通り、点検だけが止める違反にする（{why[0].message}）")
     yield Step("違反のある実装で、点検が落ちる", b.fell("lint"), need={"落ちた"})
 
 
@@ -1057,7 +1071,7 @@ def judge(b, run) -> tuple[str, str, list[dict], bool]:
                 want = "・".join(sorted(s.need)) or ("・".join(sorted(s.some)) + " のどれか" if s.some else "指摘が 0 件")
                 told = " / ".join(f"{x.code} {x.where}: {' '.join(x.message.split())[:300]}" for x in s.got[:4]) or "何も止まらなかった"
                 odd = "（符号は合うが、この件の変更を指していない）" if s.proof and dataclasses.replace(s, proof=None).ok() else ""
-                return WRONG, f"{s.what}: 期待は {want}。出たのは {told}{odd}", steps, False
+                return WRONG, f"{s.what}: 期待は {want}。出たのは {told}{odd}" + (f"。{s.hint}" if s.hint else ""), steps, False
     except NotHere as e:
         return OFF, str(e), steps, False
     except Unseen as e:

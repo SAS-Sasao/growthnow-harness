@@ -240,13 +240,15 @@ jobs:
         with:
           fetch-depth: 0   # 入口を main の記録と照らすため
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 適合の試し（この部品の定義と入口で、守りが効くか）
         run: |
           set -euo pipefail
           base=()
           if [ -n "${GITHUB_BASE_REF:-}" ]; then git fetch --no-tags origin "$GITHUB_BASE_REF"; base=(--base FETCH_HEAD); fi
-          uv run python tools/stacks/conform.py run "$PART" "${base[@]}" --limit "$(( (MINUTES - 5) * 60 ))"   # job より先に時間切れにし、どこまで進んだかを出す
+          uv run python tools/stacks/conform.py run "$PART" "${base[@]}" --limit "$(( (MINUTES - 5) * 60 ))"   # job より先に時間切れにし、表を出す（1 件が 5 分を超えると、1 件ごとの行だけが残る）
 
   test:
     needs: [plan, tools, app, web, parts, conform]

@@ -693,6 +693,26 @@ def test_V2_日付と実施者の名前が_語の途中で折れない幅にす�
     assert head["実施日時"] >= need + 0.5 and head["実施者"] >= need + 0.5 and sum(head.values()) <= EB.WIDE
 
 
+def test_V2_備考の決まった文は_語の途中で折れない幅にする(tmp_path):
+    root = TE.project(tmp_path)
+    TE.run_dir(root, "order", [r for r in TE.good_records() if r["pattern"] == "P1"])
+    ws = load_workbook(next(p for p in EB.build_it(root, root / "b", today="2028-02-16") if "_IT-01_" in p.name))["1.結果の一覧"]
+    c = next(c for c in ws["I"] if c.value == "実施の記録が無い")   # 記録の無いパターンの全部の行に出る文
+    assert DL.text_lines(c.value, DL.text_width_pt(ws, ws.column_dimensions["I"].width, c.alignment.indent), c.font.sz) == 1
+
+
+def test_画像は撮れたが_求めていない記録の取り込みで失敗した手順は_OK_にしない(tmp_path):
+    root = TE.project(tmp_path)
+    TE.run_dir(root, "order", TE.good_records())
+    assert TE._p1(root)["verdict"] == "OK"
+    f = root / "out/evidence/order/results.jsonl"
+    rows = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()]
+    step = next(r for r in rows if r["kind"] == "step" and r["pattern"] == "P1")
+    step["capture_error"] = "RuntimeError: ログを取れない"
+    f.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    TE._not_ok(root, "取り込みの失敗")
+
+
 def test_V3_手順と期待値の題は_証跡の見出しと同じ間を空けて表の上に置く(tmp_path):
     root = TE.project(tmp_path)
     TE.run_dir(root, "order", TE.good_records())

@@ -179,7 +179,7 @@ def limit_of(c) -> int:
 
 
 def environment():
-    """部品の道具と DB をそろえる物（environment.py）。それが無い版の汎用版では None。"""
+    """部品の道具と DB をそろえる物（environment）。それが無い版の汎用版では None。"""
     try:
         from stacks import environment
     except ImportError:

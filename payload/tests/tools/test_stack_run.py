@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import collections
+import importlib
 import itertools
 import json
 import os
@@ -20,6 +21,7 @@ import pytest
 import red_check as RC
 import source_yaml as yaml
 import test_lock as TL
+from own_tools import own
 from test_stack_guards import DEF, RED, define, git, put
 from test_stack_guards import stop as guard_stop
 
@@ -106,7 +108,7 @@ def lock(root, feature: str) -> None:
 
 
 def tool(root, *args, env=None):
-    return subprocess.run([sys.executable, str(ROOT / "tools/stacks/parts.py"), "--root", str(root), *args], capture_output=True, text=True,
+    return subprocess.run([sys.executable, str(own() / "tools/stacks/parts.py"), "--root", str(root), *args], capture_output=True, text=True,
                           env={**{k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}, **(env or {})})
 
 
@@ -138,6 +140,14 @@ def zz(text: str) -> str:
 
 
 SPECS = {"apps/api/f1/a_spec.zz": zz("UT-001 a 1\nUT-002 b 2\n"), "apps/api/f1/a.zz": "a=1\nb=2\n"}
+
+
+@pytest.fixture(autouse=True)
+def alone(monkeypatch):
+    """この過程の中で呼ぶ分も、そこから起こす道具（@environment）も、隣の試験を無人の作業と見ない（own_tools.py）。別の過程で打つ分は、own() の写しを打つ。"""
+    launch = importlib.import_module("stacks.launch")
+    monkeypatch.setattr(launch, "working", lambda root: None)
+    monkeypatch.setattr(launch, "HOME", own())
 
 
 @pytest.fixture(scope="module")
@@ -437,7 +447,7 @@ def test_赤は_未実装の印で落ちた試験だけ(row, tmp_path):
 
 
 def red(root, *args):
-    return subprocess.run([sys.executable, str(ROOT / "tools/red_check.py"), "--root", str(root), *args], capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(own() / "tools/red_check.py"), "--root", str(root), *args], capture_output=True, text=True)
 
 
 def test_赤の確かめは_今と同じ命令と同じ記録の行で使える(tmp_path):
@@ -779,7 +789,7 @@ def test_見直しの途中で止めても_作業の木と枝は変わらない(
     put(w.root, {"apps/api/f1/a.zz": "書きかけ\n"})
     look = lambda: [git(w.root, *a) for a in (("status", "--porcelain"), ("rev-parse", "HEAD"), ("worktree", "list"), ("branch", "-a"))]  # noqa: E731
     was = look()
-    p = subprocess.Popen([sys.executable, str(ROOT / "tools/stacks/parts.py"), "--root", str(w.root), "replay", "api", "--base", "main"], stdout=subprocess.DEVNULL, start_new_session=True)
+    p = subprocess.Popen([sys.executable, str(own() / "tools/stacks/parts.py"), "--root", str(w.root), "replay", "api", "--base", "main"], stdout=subprocess.DEVNULL, start_new_session=True)
     time.sleep(3)
     assert p.poll() is None
     os.killpg(p.pid, signal.SIGKILL)
@@ -993,7 +1003,7 @@ def ci(root, here: pathlib.Path) -> tuple[list[str], list[str]]:
     for f in bins.iterdir():
         f.chmod(0o755)
     if not (root / "tools").exists():
-        (root / "tools").symlink_to(ROOT / "tools")
+        (root / "tools").symlink_to(own() / "tools")
     env = {"PATH": f"{bins}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(out), "HOME": os.environ.get("HOME", "")}
 
     def sh(step, **more):

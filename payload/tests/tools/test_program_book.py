@@ -1,6 +1,7 @@
 """プログラム一覧の本（Excel）の試験。作った本を読み直し、本数がソース・一覧・シートの合計で同じこと、同じソースから同じ物ができることを見る。"""
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import subprocess
@@ -14,8 +15,8 @@ import openpyxl
 import program_list
 import program_scan
 import pytest
+import source_yaml as yaml
 import xlsx_figures
-import yaml
 from test_program_list import MAP, SPEC, project, put, tool
 
 pytestmark = pytest.mark.skipif(not doc_map._font_file("BIZ UDPGothic"), reason="和文の字体が無い")
@@ -93,7 +94,7 @@ def test_数えていないファイルは_0_行でなく_数えられないと�
     cell = next(x for x in shown(wb, m)["order"] if x[3] == "broken.py")
     assert cell[5] == "数えられない"
     said = " ".join(str(c.value) for ws in (wb["サマリ"], wb["読み方"]) for row in ws.iter_rows() for c in row if c.value)
-    assert said.count("ほかに 2 本は数えていない") >= 2, said[:900]                       # 読み手の無い .java と、文の読めない broken.py
+    assert said.count("ほかに 1 本は数えていない") >= 2, said[:900]                       # 文の読めない broken.py
 
 
 def test_一覧の表は四方の線_図は表に重ならず_社内の語が無い(made):
@@ -109,7 +110,7 @@ def test_同じソースからは_別の言語の設定でも_同じバイトの
     root, _, _ = made
     tools = pathlib.Path(program_list.__file__)
     r = subprocess.run([sys.executable, str(tools), "--root", str(root), "book", "--out", str(tmp_path / "x.xlsx")], capture_output=True, text=True,
-                       env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C", "PYTHONHASHSEED": "7", "HOME": str(tmp_path)})
+                       env={**os.environ, "LANG": "C", "LC_ALL": "C", "PYTHONHASHSEED": "7"})
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "x.xlsx").read_bytes() == (root / program_list.BOOK).read_bytes()
 

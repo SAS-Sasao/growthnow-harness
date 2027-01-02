@@ -140,7 +140,7 @@ write:
     src/web/shared/money.ts: [implementer]
     src/web/shared/money.test.ts: [test-writer]
     src/web/package.json: [env-engineer]
-    src/web/vitest.config.ts: []                  # 名前の決まりが実装の担当を、分類が環境の担当を止める
+    src/web/vitest.config.ts: [env-engineer]      # 同梱の部品の中は、担当の表のまま
     src/app/a.py: []
 
 bash:

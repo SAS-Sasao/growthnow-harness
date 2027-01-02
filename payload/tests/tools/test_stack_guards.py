@@ -57,8 +57,10 @@ def define(root, definition: dict) -> None:
 def project(root: pathlib.Path, tech: str, definition: dict | None = None) -> pathlib.Path:
     """技術 tech の小さな案件。main に入った形で返す。"""
     t = SPEC["techs"][tech]
+    root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "-q", "-b", "main")
-    put(root, {**t["files"], ".gitignore": ".claude/state/\n"})
+    rights = "templates/standards/lead-authority.yaml"
+    put(root, {**t["files"], rights: (ROOT / rights).read_text(encoding="utf-8"), ".gitignore": ".claude/state/\n"})
     define(root, definition or t["definition"])
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "docs: 設計")
@@ -103,8 +105,8 @@ def test_定義が決めない担当は今の表のまま(made):
     for agent in ("system-architect", "release-engineer", "review-quality", "spec-writer"):
         assert H.write(root, agent, "apps/api/order/price.go"), agent
     assert H.write(root, "loop-main", "apps/api/order/price.go") and H.write(root, "", "apps/api/order/price.go") is None
-    assert H.write(root, "", "apps/api/order/price.go", "GROWTHNOW_LEAD")
-    assert H.bash(root, "", "mv apps/api/order/price_test.go .claude/state/tmp/a", "GROWTHNOW_LEAD")      # リードも、契約の試験を動かして消せない
+    assert "担当の Subagent が書く" in H.write(root, "", "apps/api/order/price.go", "GROWTHNOW_LEAD")
+    assert "契約の試験" in H.bash(root, "", "mv apps/api/order/price_test.go .claude/state/tmp/a", "GROWTHNOW_LEAD")      # リードも、契約の試験を動かして消せない
 
 
 @pytest.mark.parametrize("name", ["写しが古い", "写しが壊れた", "写しが無い", "原本が無い", "原本の名前の誤り", "読めない番号"])
@@ -518,7 +520,7 @@ def test_K95_部品の試験が落ちたまま終わらせない(tmp_path, entry
     root = project(tmp_path, "go")
     lock(root, "order")
     out = stop(root, entry)
-    assert (out == {}) if says is None else (out["decision"] == "block" and says in out["reason"] and "pytest" not in out["reason"]), out
+    assert (out == {}) if says is None else (out["decision"] == "block" and says in out["reason"] and "単体テスト" not in out["reason"]), out
 
 
 def test_まだ試験の無い部品は_走った跡を求めない(tmp_path):

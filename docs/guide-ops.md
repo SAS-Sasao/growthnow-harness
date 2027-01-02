@@ -363,7 +363,7 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `task_completed` | `TaskCompleted` | **完了にしない**: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている | ○ | — |
 | `session_end` | `SessionEnd` | 実行の記録を手元に残す（Git には入れない） | ○ | ○ |
 
-書いてよい場所は `.claude/hooks/policy.json` が決める。守りはコマンドの文字列を見るので、見分けられない形が残る。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
+書いてよい場所は `.claude/hooks/policy.json` が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（[作り方の定義](./stack-definition.md)）。守りはコマンドの文字列を見るので、見分けられない形が残る。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
 
 ## AI の利用量と費用（`/usage-report`）
 

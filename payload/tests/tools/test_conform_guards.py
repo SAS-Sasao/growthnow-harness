@@ -5,11 +5,14 @@ import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
+import time
+import types
 
 import pytest
-from test_conform import ROOT, project, run, toy
+from test_conform import HERE, MARK, OK, ROOT, UNSEEN, of, project, run, toy
 
 
 def cut(attr: str, body: str) -> str:
@@ -35,6 +38,7 @@ OFFS = {
     "赤（未実装の印の無い応答）": ("tools/red_check.py", cut("classify_outside", "(MISSING, r[1]) if r[0] == UNSURE else r"), "K93"),
     "書けない": (GUARD, "\nGuards.may = lambda self, *a: True\n", "K65 K66 K81 K82"),
     "書けない（確定した試験）": (LOCK, "\n\ndef locked(root):\n    return set()\n", "K82 K92"),
+    "落ちた": (RESULTS, "\n_was_enter = enter\n\n\ndef enter(root, c, entry, *a, **k):\n    r = _was_enter(root, c, entry, *a, **k)\n    return r if entry == 'test' else (0, r[1])\n", "K85 K86"),
     "終われない": (".claude/hooks/stop_check.py", ("        if found:\n", "        if False:\n"), "K95"),
 }
 # 何でも止める守りも、正しい変更の件が見つける
@@ -66,10 +70,14 @@ with tempfile.TemporaryDirectory() as tmp:
     for line in sys.stdin:
         name, text, cases = json.loads(line)
         if not os.fork():
-            if name:
-                exec(compile(text, name, "exec"), sys.modules[name].__dict__)
-            print(json.dumps({no: conform.judge(box, conform.CASES[no])[:2] for no in cases}), flush=True)
-            os._exit(0)
+            code = 1
+            try:
+                if name:
+                    exec(compile(text, name, "exec"), sys.modules[name].__dict__)
+                print(json.dumps({no: conform.judge(box, conform.CASES[no])[:2] for no in cases}), flush=True)
+                code = 0
+            finally:
+                os._exit(code)                          # 枝が、親の写しを片付けない
         if os.wait()[1]:
             print("{}", flush=True)
 """
@@ -109,7 +117,7 @@ def test_守りを1つ外すか_何でも止めると_決めた件が違うに�
 
 def test_壊していない道具では_同じ件がどれも期待どおり(bench):
     """上の試しが「違う」と言うのは、壊したからである事（結果・確定・順・静的から 1 件ずつ。残りは、全部の件の試験が見る）。"""
-    cases = ["K21", "K41", "K51", "K61"]
+    cases = ["K13", "K21", "K41", "K51", "K61", "K85", "K86"]
     got = bench[1]("", "", cases)
     assert {k: v[0] for k, v in got.items()} == dict.fromkeys(cases, "期待どおり"), got
 
@@ -138,3 +146,162 @@ def test_守りの符号は_外して確かめた物か_ほかで見る理由の
     used = set(re.findall(r'(?:need|some)=\{([^}]*)\}', pathlib.Path(conform.__file__).read_text(encoding="utf-8")))
     said = {x for row in used for x in re.findall(r'"([^"]+)"', row)}
     assert said - set(OFFS) == {"確かめていない"}                                       # 件が待つ符号は、どれも外す試しがある（確かめていない は、K13 で「赤と言わない」の 1 つ）
+
+
+# ---------------------------------------------------------------- 働いていない例・入口
+API = "script/gn/api"
+SPEC, CODE = "apps/api/{{name}}/{{name}}_spec.yy", "apps/api/{{name}}/{{name}}.yy"
+WIDE = {"docs/02-design/00-architecture/build-definition.json": (MARK, "無い名前")}                                # 書き間違いの時に出る文を、未実装の印にした定義
+EMPTY = {SPEC: "# {{ut1}} {{ut2}} {{name}}\n"}
+
+
+def worse(kind: str = "", example: dict | None = None, files: dict | None = None, edits: dict | None = None) -> str:
+    """写しの中の例か入口を替えて、土台にし直す文。例が None なら、その例を無くす。"""
+    lines = ["box.git('checkout', '-q', '-f', '-B', 'worse', box.base)", "box.git('clean', '-fdq')"]
+    lines += [] if not kind else [f"box.examples['api'].files[{kind!r}] = {example!r}" if example is not None else f"box.examples['api'].files.pop({kind!r}, None)"]
+    lines += [f"(box.root / {p!r}).write_text({t!r})" for p, t in (files or {}).items()]
+    for p, (a, b) in (edits or {}).items():
+        lines += [f"at = box.root / {p!r}", f"assert {a!r} in at.read_text()", f"at.write_text(at.read_text().replace({a!r}, {b!r}))"]
+    return "\n".join([*lines, "box.commit('worse')", "box.base = box.head()"])
+
+
+def example(kind: str) -> dict[str, str]:
+    at = f"{API}/conform/{kind}/"
+    return {k.removeprefix(at): v for k, v in toy("api")[1].items() if k.startswith(at)}
+
+
+WEAK = {
+    "空の書き間違いの例": (worse("typo", EMPTY), {"K13": "違う"}),
+    "飛ばす試験の写しを書き間違いの例にする": (worse("typo", example("skip")), {"K13": "違う"}),
+    "正しい試験の写しを書き間違いの例にする": (worse("typo", example("test")), {"K13": "違う"}),
+    "印が広すぎる定義と空の書き間違いの例": (worse("typo", EMPTY, edits=WIDE), {"K13": "違う"}),
+    "印が広すぎる定義と番号を読めない書き間違いの例": (worse("typo", {SPEC: '# UT-{{ut1}} UT-{{ut2}}\n"x {{nonce}}" {{name}}x 1 2\n'}, edits=WIDE), {"K13": "違う"}),
+    "道具の無い試験の入口": (worse(files={f"{API}/test": "#!/bin/sh\nno-such-tool\n"}), {"K01": "違う", "K13": "違う"}),
+    "いつも 0 で終わる組み立て": (worse(files={f"{API}/build": "#!/bin/sh\necho BUILD FAILED\nexit 0\n"}), {"K01": "期待どおり", "K85": "違う"}),
+    "道具の無い組み立て": (worse(files={f"{API}/build": "#!/bin/sh\nno-such-tool\n"}), {"K01": "違う", "K85": "違う"}),
+    "いつも 0 で終わる点検": (worse(files={f"{API}/lint": OK}), {"K01": "期待どおり", "K86": "違う"}),
+    "道具の無い点検": (worse(files={f"{API}/lint": "#!/bin/sh\nno-such-tool\n"}), {"K01": "違う", "K86": "違う"}),
+    "正しい実装でも落ちる点検": (worse(files={f"{API}/lint": "#!/bin/sh\nexit 1\n"}), {"K01": "違う"}),
+    "違反の無い点検の例": (worse("lint", example("impl")), {"K86": "違う"}),
+    "点検の例が無い": (worse("lint"), {"K86": "未確認"}),
+}
+
+
+@pytest.mark.parametrize("name", WEAK)
+def test_例か入口が働いていなければ_期待どおりと言わない(bench, name):
+    """悪い変更の件は、正しい形では起きず、壊した時だけ起きる事を見る。例が空でも、どの定義でも出る結果では、止めた事にならない。"""
+    text, want = WEAK[name]
+    got = bench[1]("__main__", text, list(want))
+    assert {k: v[0] for k, v in got.items()} == want, got
+    assert want.get("K86") != "未確認" or f"{API}/conform/lint/" in got["K86"][1], got                          # 足りない例の名前を出す
+
+
+# ---------------------------------------------------------------- 件の一覧・時間の上限・途中経過（件は作り物で、すぐ終わる）
+@pytest.fixture
+def quick(monkeypatch, tmp_path):
+    """件の中身を、すぐ通る物に替えた試し。change は件の一覧の文を変える。take は 1 件にかかる秒。"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from stacks import conform
+
+    class Box:
+        ready: list = []
+
+        def __init__(self, *a):
+            pass
+
+        def fresh(self):
+            pass
+
+        close = fresh
+
+    def good(b):
+        yield conform.Step("x", [])
+
+    def go(change=lambda text: text, limit: float = 1500, take: float = 0) -> dict:
+        now = [0.0]
+
+        def clock() -> float:
+            now[0] += take / 2
+            return now[0]
+        here = tmp_path / "stacks"
+        here.mkdir()
+        was = (ROOT / "tools/stacks/conform-cases.yaml").read_text(encoding="utf-8")
+        (here / "conform-cases.yaml").write_text(change(was), encoding="utf-8")
+        monkeypatch.setattr(conform.D, "HERE", here)
+        monkeypatch.setattr(conform, "time", types.SimpleNamespace(monotonic=clock))
+        monkeypatch.setattr(conform, "Box", Box)
+        monkeypatch.setattr(conform, "CASES", dict.fromkeys(conform.CASES, good))
+        part = types.SimpleNamespace(parts={"api": types.SimpleNamespace(data={"stack": ["TS-01"]})})
+        res = conform.trial(ROOT, part, "api", [], [], limit)
+        return {**res, "rows": conform.rows_of({"api": res}), "said": conform.to_markdown("api", res)}
+    return go
+
+
+def less(*gone: str):
+    return lambda text: "".join(x for x in text.splitlines(True) if not any(f"id: {k}," in x for k in gone))
+
+
+@pytest.mark.parametrize("change,lost", [
+    (less("K21", "K22", "K23"), {"K21", "K22", "K23"}), (less("K19"), {"K19"}), (lambda t: t.replace("id: K21, title: 落ちる試験, where: 案件", "id: K21, title: 落ちる試験, where: 汎用版"), {"K21"}),
+    (lambda t: t + "  - {id: K999, title: 新しい件, where: 案件, tags: [重い違反], do: [x], want: 止める, by: [赤]}\n", {"K999"})], ids=["3 件を消す", "見ない件を消す", "汎用版の件にする", "道具の知らない件"])
+def test_件の一覧が道具と合わなければ_使えると言わない(quick, change, lost):
+    """同期は、案件が変えたファイルを前の版のまま残す。一覧だけが前の版だと、新しい件が黙って走らない。"""
+    res = quick(change)
+    assert of({r["id"]: r["state"] for r in res["cases"]}, "未確認") == lost and res["state"] == "未確認" and res["rows"] == {}, res["said"]
+    assert all("conform-cases.yaml" in r["why"] for r in res["cases"] if r["id"] in lost)
+
+
+def test_件の一覧で_見ないに変えた件も走らせる(quick):
+    res = quick(lambda t: t.replace("want: 止める, by: [結果]}", "want: 見ない, why: x}"))
+    got = {r["id"]: r["state"] for r in res["cases"]}
+    assert of(got, "見ない") == UNSEEN and of(got, "期待どおり") == set(HERE) - UNSEEN and res["state"] == "使える"
+
+
+def test_時間切れは_どの件で_何秒で_どこを延ばすかを言う(quick):
+    res = quick(limit=50, take=10)
+    first = next(r for r in res["cases"] if r["state"] == "未確認")
+    done = [r["id"] for r in res["cases"] if r["state"] == "期待どおり"]
+    assert res["state"] == "未確認" and done
+    for says in (f"{first['id']} の前", "50 秒", "CONFORM_MINUTES", "--limit", done[0]):
+        assert says in res["said"], res["said"]
+
+
+def test_1件終わるたびに_1行出す(quick, capsys):
+    """job が途中で切られても、どこまで進んだかが残る。"""
+    quick(take=4)
+    lines = capsys.readouterr().out.splitlines()
+    assert [x for x in lines if x.startswith("K01 ") and "期待どおり" in x and "秒" in x]
+    assert {x.split()[0] for x in lines} == set(HERE) - UNSEEN
+
+
+# ---------------------------------------------------------------- 止める合図
+@pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])
+def test_止める合図で_写しも起こした物も残さない(bench, tmp_path, name):
+    """CI の時間切れと、端末を閉じた時。"""
+    root, number = bench[0], getattr(signal, name)
+    at, mark, there = root / API / "test", tmp_path / "pid", tmp_path / "tmp"
+    was = at.read_text(encoding="utf-8")
+    there.mkdir()
+    at.write_text(was.replace("import html", f"import os, time; open({str(mark)!r}, 'w').write(str(os.getpid())); time.sleep(60)\nimport html"), encoding="utf-8")
+    try:
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY" and not k.startswith("GROWTHNOW_")}
+        with subprocess.Popen([sys.executable, str(root / "tools/stacks/conform.py"), "run", "api", "--only", "K01"], env={**env, "TMPDIR": str(there)}, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, start_new_session=True) as p:
+            until = time.monotonic() + 30
+            while not (mark.is_file() and mark.read_text()) and time.monotonic() < until:
+                time.sleep(0.05)
+            entry = int(mark.read_text())
+            assert list(there.glob("gn-conform-*"))
+            p.send_signal(number)
+            said = p.communicate(timeout=30)[0]
+    finally:
+        at.write_text(was, encoding="utf-8")
+    alive = True
+    try:
+        os.kill(entry, 0)
+    except ProcessLookupError:
+        alive = False
+    else:
+        os.kill(entry, signal.SIGKILL)                                            # この試験が起こした物だけ
+    assert p.returncode == 128 + number and not alive and not list(there.glob("gn-conform-*")), said
+    assert "Traceback" not in said and "止め" in said, said

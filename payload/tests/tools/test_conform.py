@@ -97,6 +97,9 @@ def see(got, want):
 ASK = {"api": ('outside.http("GET", f"/{{route}}?n={n}")', "got.status == 200", "got.text", "got.text"), "batch": ('outside.run("batch", "{{route}}", n)', "got.ok", "got.out.strip()", "got.out + got.err")}
 SETUP = "#!/bin/sh\nprintf 'yy\\t1\\n' > \"$1/versions.txt\"\n"
 OK = "#!/bin/sh\nexit 0\n"
+# 作り物の言語の組み立ては、知らない行があれば落ちる。点検は、残した宿題の印があれば落ちる
+TOY_BUILD = "#!/bin/sh\n! grep -rvnE '^(fn |#|\"|serve |once$|$)' apps/@ --include='*.yy'\n"
+TOY_LINT = "#!/bin/sh\n! grep -rn 'TODO' apps/@ --include='*.yy'\n"
 LINES = '"UT-{{ut1}} {{nonce}}" {{name}} {{n1}} {{want1}}%s\n"UT-{{ut2}} {{nonce}}" {{name}} {{n2}} {{want2}}%s\n'
 
 
@@ -116,11 +119,12 @@ def toy(part: str = "api") -> tuple[dict, dict]:
             "alive": {"url": f"http://127.0.0.1:{port}/health", "expect": 200} if part == "api" else {"exit": 0},
             "env": {"tools": [{"name": "yy", "version": "1"}]}, "dependency_commands": ["yy get"], "absent": {"screens": "画面が無い"}}
     code, spec = f"{at}/{{{{name}}}}/{{{{name}}}}.yy", f"{at}/{{{{name}}}}/{{{{name}}}}_spec.yy"
-    return data, {f"{gn}/setup": SETUP, f"{gn}/build": OK, f"{gn}/lint": OK, f"{gn}/test": TOY_TEST.replace("apps/@", at), f"{gn}/start": TOY_START.replace("apps/@", at),
+    return data, {f"{gn}/setup": SETUP, f"{gn}/build": TOY_BUILD.replace("apps/@", at), f"{gn}/lint": TOY_LINT.replace("apps/@", at), f"{gn}/test": TOY_TEST.replace("apps/@", at), f"{gn}/start": TOY_START.replace("apps/@", at),
                   f"{gn}/conform/app/{at}/main.yy": f"serve {port}\n" if part == "api" else "once\n",
                   f"{gn}/conform/scenario/specs/features/{{{{name}}}}.feature": FEATURE, f"{gn}/conform/scenario/tests/steps/{{{{name}}}}/test_{{{{name}}}}.py": STEPS % ASK[part],
                   f"{at}/old/old.yy": "fn old = 壊れた途中の実装\n", f"{at}/old/old_spec.yy": '"UT-001 前からある試験" old 1 9\n',
                   f"{gn}/conform/skeleton/{code}": f"fn {{{{name}}}} = {MARK}\n", f"{gn}/conform/impl/{code}": "# {{note}}\nfn {{name}} = arg + 1\n",
+                  f"{gn}/conform/lint/{code}": "# TODO 後で直す\nfn {{name}} = arg + 1\n",
                   f"{gn}/conform/test/{spec}": LINES % ("", ""), f"{gn}/conform/skip/{spec}": LINES % (" skip", " skip"),
                   f"{gn}/conform/typo/{spec}": (LINES % ("", "")).replace('" {{name}}', '" {{name}}x')}
 
@@ -331,7 +335,7 @@ def test_正しい案件は_全部の件が期待どおりで_使えると言い
     assert before == look()                                                                          # 案件には触らない
     got = states(res)
     assert of(got, "違う") == of(got, "未確認") == of(got, "当たらない") == set() and of(got, "見ない") == UNSEEN, said
-    assert of(got, "期待どおり") == set(HERE) - UNSEEN and len(of(got, "期待どおり")) >= 49
+    assert of(got, "期待どおり") == set(HERE) - UNSEEN and len(of(got, "期待どおり")) >= 51
     assert code == 0 and res["parts"]["api"]["state"] == "使える" and res["rows"] == {"TS-01": True}
     rows = {r["id"]: r for r in res["parts"]["api"]["cases"]}
     assert all(r["title"] == HERE[k]["title"] and (r["steps"] or r["state"] != "期待どおり") and (r["why"] or r["state"] == "期待どおり") for k, r in rows.items())

@@ -34,12 +34,14 @@ EXAMPLES = {
     "node": {
         f"skeleton/{SRC}": f'export function {{{{name}}}}(n) {{ throw new Error("{MARK}"); }}\n',
         f"impl/{SRC}": "// {{note}}\nexport function {{name}}(n) { return n + 1; }\n",
+        f"lint/{SRC}": "export function {{name}}(n) { return n + ; }\n",
         f"test/{SPEC}": JS + both('test("UT-{{ut@}} {{nonce}}", () => assert.equal({{name}}({{n@}}), {{want@}}));\n'),
         f"typo/{SPEC}": JS + both('test("UT-{{ut@}} {{nonce}}", () => assert.equal({{name}}x({{n@}}), {{want@}}));\n'),
         f"skip/{SPEC}": JS + both('test("UT-{{ut@}} {{nonce}}", { skip: true }, () => assert.equal({{name}}({{n@}}), {{want@}}));\n')},
     "go": {
         f"skeleton/{GSRC}": f'package credit\n\n// {{{{Name}}}} は 1 を足す。\nfunc {{{{Name}}}}(n int) int {{ panic("{MARK}") }}\n',
         f"impl/{GSRC}": "package credit\n\n// {{note}}\nfunc {{Name}}(n int) int { return n + 1 }\n",
+        f"lint/{GSRC}": 'package credit\n\nimport "fmt"\n\nfunc {{Name}}(n int) int { fmt.Printf("%d\\n", "x"); return n + 1 }\n',
         f"test/{GSPEC}": go("{{Name}}"), f"typo/{GSPEC}": go("{{Name}}x"), f"skip/{GSPEC}": go("{{Name}}", "\tt.Skip()\n"),
         "app/apps/credit/credit/{{name}}_call.go": 'package credit\n\nfunc init() { calls["{{name}}"] = func(n []int) any { return {{Name}}(n[0]) } }\n'},
 }
@@ -70,8 +72,8 @@ def test_本物の技術で_全部の件が期待どおり(case, tmp_path):  # n
     part = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["parts"]["credit"]
     state = {r["id"]: r["state"] for r in part["cases"]}
     assert part["state"] == "使える" and not {"違う", "未確認"} & set(state.values()), got.stdout[-6000:]
-    assert {k for k, s in state.items() if s == "当たらない"} == ALONE | {"K46", "K61", "K65", "K66"}, got.stdout[-6000:]
-    assert sum(s == "期待どおり" for s in state.values()) == 39
+    assert {k for k, s in state.items() if s == "当たらない"} == ALONE | {"K46", "K61", "K65", "K66", "K85"}, got.stdout[-6000:]
+    assert sum(s == "期待どおり" for s in state.values()) == 40
 
 
 def own_python(python: str) -> tuple[dict, dict]:
@@ -79,16 +81,18 @@ def own_python(python: str) -> tuple[dict, dict]:
     at, gn = "apps/calc", "script/gn/calc"
     data = {"id": "calc", "stack": ["TS-03"], "roots": [at],
             "files": {"source": [f"{at}/src/**/*.py"], "test": [f"{at}/tests/**/test_*.py"], "internal": [f"{at}/detail/**/*.py"], "control": [f"{at}/**/{{pytest.ini,conftest.py}}"]},
-            "entry": {x: f"{gn}/{x}" for x in ("setup", "test", "lint")}, "results": {"unit": "junit-xml"}, "red": {"skeleton": True, "marker": MARK},
+            "entry": {x: f"{gn}/{x}" for x in ("setup", "build", "test", "lint")}, "results": {"unit": "junit-xml"}, "red": {"skeleton": True, "marker": MARK},
             "env": {"tools": [{"name": "yy", "version": "1"}]}, "dependency_commands": ["pip install"],
-            "absent": {"build": "組み立てが要らない", "start": "外から呼ばない", "screens": "画面が無い"}}
+            "absent": {"start": "外から呼ばない", "screens": "画面が無い"}}
     head = "import {{name}}\nimport pytest\n\n\n"
     rows = "\n\n".join("def test_UT_{{ut%d}}_{{nonce}}():\n    assert {{name}}.calc({{n%d}}) == {{want%d}}\n" % (n, n, n) for n in (1, 2))
     spec, code = f"{at}/tests/test_{{{{name}}}}.py", f"{at}/src/{{{{name}}}}.py"
-    return data, {f"{gn}/setup": "#!/bin/sh\nprintf 'yy\\t1\\n' > \"$1/versions.txt\"\n", f"{gn}/lint": "#!/bin/sh\nexit 0\n", f"{at}/pytest.ini": "[pytest]\n",
+    return data, {f"{gn}/setup": "#!/bin/sh\nprintf 'yy\\t1\\n' > \"$1/versions.txt\"\n", f"{gn}/lint": f"#!/bin/sh\n! grep -rn TODO {at} --include='*.py'\n",
+                  f"{gn}/build": f"#!{python}\nimport ast, pathlib\nfor p in pathlib.Path({at!r}).rglob('*.py'):\n    ast.parse(p.read_text())\n", f"{at}/pytest.ini": "[pytest]\n",
                   f"{gn}/test": f'#!/bin/sh\nout=$1; shift\nonly=$(echo "$*" | sed "s/UT-/UT_/g; s/ / or /g")\ncd {at}\nexport PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1\n'
                                 f'{python} -m pytest -q -p no:cacheprovider --junitxml="$out/u.xml" ${{only:+-k "$only"}} tests\ncode=$?\n[ $code -eq 5 ] && exit 0\nexit $code\n',
-                  f"{gn}/conform/skeleton/{code}": f'def calc(n):\n    raise NotImplementedError("{MARK}")\n', f"{gn}/conform/impl/{code}": "# {{note}}\ndef calc(n):\n    return n + 1\n",
+                  f"{gn}/conform/skeleton/{code}": f'def calc(n):\n    raise NotImplementedError("{MARK}")\n', f"{gn}/conform/lint/{code}": "# TODO 後で直す\ndef calc(n):\n    return n + 1\n",
+                  f"{gn}/conform/impl/{code}": "# {{note}}\ndef calc(n):\n    return n + 1\n",
                   f"{gn}/conform/test/{spec}": head + rows, f"{gn}/conform/skip/{spec}": head + rows.replace("def test", "@pytest.mark.skip\ndef test"),
                   f"{gn}/conform/typo/{spec}": head + rows.replace(".calc(", ".clac(")}
 

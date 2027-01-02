@@ -38,8 +38,10 @@ def gone(path: pathlib.Path, seconds: float = 3) -> bool:
     """番号を書いた子が、もう動いていないか。"""
     pid, limit = int(path.read_text()), time.monotonic() + seconds
     while time.monotonic() < limit:
-        state = pathlib.Path(f"/proc/{pid}/stat")
-        if not state.exists() or state.read_text().rpartition(")")[2].split()[0] == "Z":
+        try:
+            if pathlib.Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z":
+                return True
+        except OSError:                                             # 読む間に消えた
             return True
         time.sleep(0.05)
     return False

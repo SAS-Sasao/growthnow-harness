@@ -180,7 +180,11 @@ def test_入口が起こした孫は_組ごと止める(tmp_path, wait, limit, c
     assert [p.code for p in results.check(root, guards.load(root), "api", limit)[0]] == code
     state = pathlib.Path(f"/proc/{(root / 'made/pid').read_text().strip()}/stat")
     time.sleep(0.2)
-    assert not state.exists() or state.read_text().rpartition(")")[2].split()[0] == "Z"
+    try:
+        left = state.read_text().rpartition(")")[2].split()[0]
+    except OSError:                                                # 見る間に消えた物も、残っていない
+        left = "Z"
+    assert left == "Z"
 
 
 def test_入口が起こしたままの子がいても_待ち続けない(tmp_path):
@@ -520,7 +524,9 @@ FEATURE = "# language: ja\n機能: 受注\n\n  シナリオ: 出す\n    なら�
     ("status, text = 404, 'Not Found'; assert status == 200, text", "未確認"),            # 道筋の打ち間違い
     ("raise ConnectionRefusedError('8080')", "テストの誤り"),
     ("stauts == 200", "テストの誤り"),
-], ids=["応答に印", "例外の文に印", "印が無い", "起きていない", "打ち間違い"])
+    ("from stacks.outside import StackError; raise StackError('起きない。部品の記録の終わり: GN_NOT_IMPLEMENTED')", "テストの誤り"),
+    ("from stacks.outside import Unimplemented; raise Unimplemented('501 GN_NOT_IMPLEMENTED')", "未実装"),
+], ids=["応答に印", "例外の文に印", "印が無い", "起きていない", "打ち間違い", "環境の誤りの文に印", "外から叩く部品の未実装"])
 def test_外から叩くシナリオは_未実装の印があるときだけ赤(tmp_path, body, kind):
     files = {"specs/features/f1.feature": FEATURE, "tests/steps/f1/test_f1.py": STEP.format(body=body), "apps/api/f1/a.zz": "a=NO"}
     res = RC.check(project(tmp_path / "own", files), ["tests/steps"])

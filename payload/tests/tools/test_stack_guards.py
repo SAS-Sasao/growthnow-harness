@@ -9,6 +9,7 @@ import copy
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -464,6 +465,17 @@ def test_K01_骨組み_赤_確定_緑の順なら通り_骨組みを知らせる
     assert len(told) == 1 and "走らせ直していない" in told[0] and "2 行" in told[0]
 
 
+@pytest.mark.parametrize("name", ["受注", "受注 入力", "与信（限度）"])
+def test_K01_一覧の名前が日本語でも_骨組みと確定を結び付ける(tmp_path, name):
+    w = Work(tmp_path)
+    w.bones(1)
+    w.red(1)
+    TL.lock(w.root, name)
+    w.commit("test: 確定", {})
+    w.green(1)
+    assert w.codes() == [], w.check()["items"]
+
+
 def test_K02_2つ目の機能を同じ枝で足せる(tmp_path):
     w = Work(tmp_path)
     w.whole(1)
@@ -728,6 +740,50 @@ def test_K95_部品の試験が落ちたまま終わらせない(tmp_path, entry
     lock(root, "order")
     out = stop(root, entry)
     assert (out == {}) if says is None else (out["decision"] == "block" and says in out["reason"] and "単体テスト" not in out["reason"]), out
+
+
+PASSED = RESULT + " > \"$1/a.xml\"\n"
+
+
+@pytest.mark.parametrize("code", [2, 3, 5, 126, 137])
+def test_部品の試験の入口が_1_でない終わりでも_終わらせない(tmp_path, code):
+    """結果のファイルが全部合格でも、入口の終わりの値が 0 でなければ落ちと見る。"""
+    root = project(tmp_path, "go")
+    lock(root, "order")
+    out = stop(root, f"#!/bin/sh\n{PASSED}exit {code}\n")
+    assert out.get("decision") == "block" and str(code) in out["reason"], out
+
+
+def test_部品の試験が時間切れなら_終わらせない(tmp_path):
+    d = copy.deepcopy(SPEC["techs"]["go"]["definition"])
+    d["components"][0]["timeout"] = 1
+    root = project(tmp_path, "go", d)
+    lock(root, "order")
+    out = stop(root, f"#!/bin/sh\n{PASSED}sleep 30\n")
+    assert out.get("decision") == "block" and "R0 部品 api: 確かめていない" in out["reason"] and "終わらない" in out["reason"], out
+
+
+@pytest.mark.parametrize("which", ["tools/spec_check.py", "tools/test_lock.py"])
+@pytest.mark.parametrize("code", [1, 2, 137])
+def test_終わりの確かめの道具が_どの終了コードで落ちても_終わらせない(tmp_path, which, code):
+    root = project(tmp_path, "go")
+    lock(root, "order")
+    body = f"raise SystemExit({code})\n"
+    if which == "tools/test_lock.py":                                    # hook が読み込む物でもあるので、打った時だけ落とす
+        body, n = re.subn(r"(if __name__ == .__main__.:\n).*", rf"\g<1>    raise SystemExit({code})\n", (ROOT / which).read_text(encoding="utf-8"), flags=re.S)
+        assert n == 1
+    out = stop(root, f"#!/bin/sh\n{PASSED}", **{which: body})
+    assert out.get("decision") == "block" and ("spec-check" if "spec" in which else "テストの確定") in out["reason"], out
+
+
+@pytest.mark.parametrize("code", [2, 3, 137])
+def test_案件リードの記録の検査が_1_でない終わりでも_終わらせない(tmp_path, code):
+    shutil.copytree(ROOT / ".claude/hooks", tmp_path / ".claude/hooks", ignore=shutil.ignore_patterns("__pycache__"))
+    put(tmp_path, {"tools/lead_authority.py": f"raise SystemExit({code})\n"})
+    env = {k: v for k, v in os.environ.items() if k not in H.MODES} | {"CLAUDE_PROJECT_DIR": str(tmp_path), "GROWTHNOW_LEAD": "1"}
+    p = subprocess.run([sys.executable, str(tmp_path / ".claude/hooks/stop_check.py")], input="{}", capture_output=True, text=True, env=env)
+    out = json.loads(p.stdout or "{}")
+    assert p.returncode == 0 and out.get("decision") == "block" and str(code) in out["reason"], (p.stdout, p.stderr)
 
 
 def test_承認の前の入口は_終わりの確かめも走らせない(tmp_path):

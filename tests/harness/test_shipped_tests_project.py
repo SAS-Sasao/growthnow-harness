@@ -21,11 +21,12 @@ WORKERS = str(os.cpu_count() or 2) if os.environ.get("CI") else "2"   # 根の j
 READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
                       "test_local_only.py", "test_blank_templates.py", "test_wbs_sheet.py", "test_flow_sheet.py", "test_review_sheet.py",
                       "test_visual_check.py", "test_visual_check_triggers.py",
-                      "test_plan_review.py", "test_plan_review_cases.py", "test_plan_review_phase.py", "test_plan_review_sheet.py", "test_phase_report.py")
+                      "test_plan_review.py", "test_plan_review_cases.py", "test_plan_review_phase.py", "test_plan_review_sheet.py", "test_phase_report.py",
+                      "test_unit_title.py")
 # 前に作った案件: docs/** と .gitignore は同期しないので、最初の版の一覧のままで、後から足した原本が無い
 FIRST_LISTS = ROOT / "tests/harness/fixtures/first-release-lists.yaml"
 ADDED_LATER = ("docs/00-project/check-waivers.yaml", "docs/00-project/environments.yaml", "docs/00-project/lead-policy.yaml",
-               "docs/00-project/lead/inbox.yaml", "docs/00-project/revisions.yaml")
+               "docs/00-project/lead/inbox.yaml", "docs/00-project/revisions.yaml", "docs/00-project/test-unlocks.yaml")
 
 SETUP = textwrap.dedent("""\
     import pathlib, sys, yaml

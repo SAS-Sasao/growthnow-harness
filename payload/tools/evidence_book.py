@@ -1100,9 +1100,11 @@ def _short_toc(bk: "Book", n_sheet: int, n_none: int, form: bool = False) -> Non
     first = next((sheet for label, sheet, _ in bk.toc if label.startswith("2-1.")), None)
     rows = [t for t in bk.toc if not t[0].startswith("2-")]
     if first:
+        words = [w for k, w in (("img", "画面"), ("log", "ログ"), ("db", "DB の前後")) if form or k in bk.shown]   # 無い物を「示す」と言わない
+        shows = f"と、{'・'.join(words)}を示す" if words else "を示す"
         span = f"2-1〜2-{n_sheet}" if n_sheet > 1 else "2-1"
         rest = f"。記録の無い {n_none} 件は結果の一覧だけに載せる" if n_none else ""
-        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果と、画面・ログ・DB の前後を示す{rest}。"))
+        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果{shows}{rest}。"))
     bk.toc = rows
 
 
@@ -1167,6 +1169,17 @@ class Book(DB.Book):
         def cut(v, w):
             return DB.Link(_clip(v.text, w, "元の文書"), v.target) if isinstance(v, DB.Link) else _clip(v, w, "元の文書と記録のファイル") if isinstance(v, (str, list)) else v
         super().table(name, _val(lead), cols, [[cut(v, c[1]) for v, c in zip(r, cols)] for r in rows], *args, **kw)
+        self.lists.append(self.toc[-1][1])
+
+    def __init__(self, *args, **kw) -> None:
+        super().__init__(*args, **kw)
+        self.lists: list[str] = []      # 表のシート（一覧）の名前
+        self.shown: set[str] = set()    # パターンのシートに実際に載せた証跡の種類（img・log・db）
+
+    def _before_save(self) -> None:
+        for name in self.lists:
+            ws = self.wb[name]
+            DL.keep_table_tail(ws, 4, ws.max_row, DL.page_room_pt(ws))
 
     def _cover(self, extra: list[str]) -> None:   # 保存の前に必ず通る（finish が表紙を最後に書く）
         self.cover = [(k, _val(v)) for k, v in self.cover]
@@ -1686,6 +1699,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     row = _paged_grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
     width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 表の幅いっぱい。右端は越えない（越えると隣の空の列まで刷る範囲に入り、シート全体が縮む）
     groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
+    bk.shown.update(b[0] for b in shots)
     for b in shots:
         start = row
         if b[0] == "log":
@@ -2062,14 +2076,23 @@ def _other_commit(jpath: pathlib.Path, head: str) -> str:
 
 
 UNSAVED = "未確認（コミットしていない直しがある）"
+RERUN = "コミットしてから unit-head と pytest を回し直す"
+UNSAVED_SHOWN = 5   # 直しのあるファイルの名前を出す数
+
+
+def _named(names: list[str]) -> str:
+    """ファイルの名前の並び（先頭の数件と残りの件数）。無ければ空。"""
+    names = [EC.scrub(x) for x in dict.fromkeys(filter(None, names))]
+    more = f" ほか {len(names) - UNSAVED_SHOWN} 件" if len(names) > UNSAVED_SHOWN else ""
+    return f"（{'・'.join(names[:UNSAVED_SHOWN])}{more}）" if names else ""
 
 
 def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
-    """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト}。check も成績書もここを通る。
+    """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト, unsaved: コミット前で数えなかった理由}。check も成績書もここを通る。
     OK は、今の仕様のケースの控えを持つ回の頭と、その後に回った JUnit の記録がそろったときだけ。"""
     rj, errors, why, got, loose, meta = jpath.parent / "run.json", [], "", {}, [], {}
     if not rj.exists() and not jpath.exists():   # まだ実施していない（全部が未実施。誤りではない）
-        return {"got": {}, "meta": {}, "errors": [], "warns": [], "loose": []}
+        return {"got": {}, "meta": {}, "errors": [], "warns": [], "loose": [], "unsaved": ""}
     known = EC.unit_shas(root)
 
     def fail(msg: str, short: str) -> None:
@@ -2111,10 +2134,16 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     if changed and not why:
         errors.append(f"実施の後に仕様が変わったか、控えの無いケース {len(changed)} 件（{'・'.join(changed[:10])}。unit-head から回し直す）")
     unsaved = bool(meta.pop("dirty", False))
+    head = {k: meta.pop(k, []) for k in ("dirty_files", "aside_files")}
+    names, aside = ([str(x) for x in v] if isinstance(v, list) else [] for v in head.values())
     try:
-        unsaved |= any(x.get("name") == "dirty" for x in ET.parse(jpath).getroot().iter("property")) if jpath.exists() else False
+        props = [x for x in ET.parse(jpath).getroot().iter("property")] if jpath.exists() else []
+        unsaved |= any(x.get("name") == "dirty" for x in props)
+        names += [str(x.get("value") or "") for x in props if x.get("name") == "dirty_file"]
+        aside += [str(x.get("value") or "") for x in props if x.get("name") == "aside_file"]
     except ET.ParseError:
         pass
+    which, which_aside = _named(names), _named(aside)
     for u, g in got.items():
         w = why or (UNSAVED if unsaved else "") or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
         if w and g["result"] == "OK":
@@ -2127,9 +2156,13 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     except ET.ParseError:
         n_leak = 0
     warns = [f"junit.xml の {n_leak} 件のテストに、伏せていない値（メール・電話・認証の情報らしい形）がある。成績書には伏せて出した。junit.xml は渡さない"] if n_leak else []
+    held = sum(g.get("message") == UNSAVED for g in got.values())
+    why_held = f"合格した {held} 件は、どの版の結果か決まらないので合格に数えない{which}。{RERUN}"
     if unsaved:
-        warns.append(f"単体テストは{UNSAVED}。合格した {sum(g.get('message') == UNSAVED for g in got.values())} 件は、どの版の結果か決まらないので合格に数えない（コミットしてから unit-head と pytest を回し直す）")
-    return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose}
+        warns.append(f"単体テストは{UNSAVED}。{why_held}")
+    if which_aside:   # 止めも、合格から外しもしない。読むテストがあるかを人が見る
+        warns.append(f"単体テストの回に、コミットしていない直しに数えなかった未追加のファイルがある{which_aside}。テストやコードが読むなら、{RERUN}")
+    return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose, "unsaved": f"単体テストは{UNSAVED}。{why_held}" if held else ""}
 
 
 def _unit_errors(root: pathlib.Path, evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:

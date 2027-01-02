@@ -22,9 +22,9 @@ MARK = "GN_NOT_IMPLEMENTED"
 WHO = {f"GIT_{x}_{k}": v for x in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@example.invalid"))}
 
 UNIT = """items:
-  - {id: UT-001, title: 枠ちょうど, fn: [FN-001], target: {module: MD-01, function: judge}, input: {限度: 100, 使用: 40, 金額: 60}, expected: ok}
-  - {id: UT-002, title: 枠を 1 超える, fn: [FN-001], target: {module: MD-01, function: judge}, input: {限度: 100, 使用: 41, 金額: 60}, expected: hold}
-  - {id: UT-003, title: 残りの枠, fn: [FN-002], target: {module: MD-01, function: rest}, input: {限度: 100, 使用: 41}, expected: 59}
+  - {id: UT-001, name: 枠ちょうどの金額は通す, title: 枠ちょうど, fn: [FN-001], target: {module: MD-01, function: judge}, input: {限度: 100, 使用: 40, 金額: 60}, expected: ok}
+  - {id: UT-002, name: 枠を 1 超える金額は保留にする, title: 枠を 1 超える, fn: [FN-001], target: {module: MD-01, function: judge}, input: {限度: 100, 使用: 41, 金額: 60}, expected: hold}
+  - {id: UT-003, name: 使った分を引いた残りの枠を返す, title: 残りの枠, fn: [FN-002], target: {module: MD-01, function: rest}, input: {限度: 100, 使用: 41}, expected: 59}
 """
 REQ = "docs/01-requirements"
 REQUIREMENTS = {

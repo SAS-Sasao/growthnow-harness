@@ -469,3 +469,27 @@ def test_空の見本からは_元の機関の機密ラベルと印刷の_Confid
     assert Document(str(tmp_path / "a.docx")).paragraphs[0].text == "ここに本文を書く"
     ws = load_workbook(tmp_path / "b.xlsx").active
     assert ws["A1"].value == "項目" and ws.oddFooter.center.text == "&P/&N" and not ws.oddFooter.left.text
+
+
+@GENERIC
+def test_プログラム一覧の見本は_字体が_1_つも無くても_置いてある物と同じ本になる(tmp_path, monkeypatch):
+    """字の幅を PC の字体で測ると、行の高さ・列の幅・図の大きさが PC ごとに変わる（別の PC・GitHub・クラウドで体裁の違う本になる）。
+    図に字を描く所だけは Pillow に入っている英字の字体で代える（照合は画像の大きさだけを見る）。"""
+    from PIL import ImageFont
+    import program_book
+    import program_canvas
+
+    def forget():   # ほかの試験が本物の字体で測った値を使わない
+        for f in (program_canvas.width, program_book.px, program_book.rows_in):
+            f.cache_clear()
+
+    monkeypatch.setattr(B.doc_map, "_font_file", lambda family: None)
+    monkeypatch.setattr(program_canvas, "face", lambda size, bold=False: ImageFont.load_default(size))
+    monkeypatch.setattr(B, "no_font", lambda: False)
+    d = next(d for d in catalog()["documents"] if d["id"] == "DOC-B10")
+    forget()
+    try:
+        made = B.program_blank(d, ROOT, tmp_path / "work", tmp_path / "out")[0]
+    finally:
+        forget()
+    assert B.same(made, B.places(ROOT)["blank"] / B.DP.doc_file(d, "xlsx"))

@@ -565,6 +565,22 @@ def test_SE_UT_73_接続の値をファイルで受け取る(home, tmp_path, sh)
         assert sh(root, command, "--values", str(tmp_path / command)).returncode == 2 and not (tmp_path / command).exists()
 
 
+def test_SE_UT_74_接続の値のファイルは_案件の中に作らず_落ちたら残さない(home, tmp_path, sh):
+    root = project(home)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    assert sh(root, "prepare").returncode == 0
+    put(root, {"docs/x": "x", ".claude/x": "x"})
+    (tmp_path / "way").symlink_to(root / "docs")
+    for at in (root / ".claude/settings.local.json", root / "script/gn/v", root / "docs/v", root / "v", tmp_path / "way/v", ROOT / "v-nai", ROOT / ".claude/v-nai"):
+        sh.clear()
+        p = sh(root, "reset", "--values", str(at))
+        assert p.returncode == 2 and "案件の外" in p.stderr and not at.exists() and "db_reset api" not in sh.words(), p
+    out = tmp_path / "values.json"
+    (root / "script/gn/api/db_reset").write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
+    p = sh(root, "reset", "--values", str(out))
+    assert p.returncode != 0 and not out.exists(), p
+
+
 def test_仕様の行に試験がある():
     text = pathlib.Path(__file__).read_text(encoding="utf-8")
     table = {p.id for k in ("compose", "versions") for p in having(k)}

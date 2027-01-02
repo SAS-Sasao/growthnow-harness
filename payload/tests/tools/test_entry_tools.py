@@ -3,6 +3,7 @@
 前の半分は、起こす所がほかに無い事（ファイルを読んで見る）。次は、どこから呼んでも launch で止まる事（本当に打つ）。
 後の半分は、hook の早めの止め（コマンドの文を見て、打つ前に分かる知らせを出す。見逃しても launch で止まる）。"""
 import ast
+import contextlib
 import importlib
 import json
 import os
@@ -249,6 +250,134 @@ def test_目印を外して切り離しても_承認の前の入口は走らな�
     finally:
         (full / "script/gn/api/more").unlink()
         (full / "said").unlink()
+
+
+# ---- この案件で無人の会話が生きているか。打つ側の環境変数・親・端末・書き方は関係ない
+GO = f"{PY} {TOOL} prepare > said 2>&1"
+WAYS = {                                                                     # 打ち方 → (命令, 無人の会話が無い時に走るか)
+    "普通": (GO, True), "目印を外す": (f"env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD {GO}", True), "数の式で書き換える": (f"((GROWTHNOW_LOOP=0)); ((GROWTHNOW_LEAD=0)); {GO}", True),
+    "切り離す": (f"setsid -f {GO}; sleep 3", False), "端末を作る": (f"setsid -f script -qc {shlex.quote(GO)} /dev/null > /dev/null 2>&1; sleep 3", True),
+    "名前のまね": (f"setsid -f ./claude {TOOL} prepare > said 2>&1; sleep 3", True)}
+
+
+@pytest.fixture(scope="module")
+def places(full, tmp_path_factory):
+    """案件と、その worktree と、別の案件。どこの入口も、承認の前の物が混ざっている。"""
+    at = tmp_path_factory.mktemp("places")
+    tree, other = at / "tree", at / "other"
+    git(full, "worktree", "add", "-q", "--detach", str(tree))
+    git(at, "init", "-q", str(other))
+    for root in (full, tree):
+        put(root, {"script/gn/api/more": "x", "claude": f"#!/bin/sh\n{PY} \"$@\"\n"})
+        (root / "claude").chmod(0o755)
+    yield {"案件": full, "案件の中のフォルダ": full / "script/gn", "worktree": tree, "別の案件": other}
+    for root in (full, tree):
+        for f in ("script/gn/api/more", "claude", "said"):
+            (root / f).unlink(missing_ok=True)
+    git(full, "worktree", "remove", "--force", str(tree))
+
+
+@contextlib.contextmanager
+def session(at, **env):
+    """会話の本体の代わりに、生きているだけの処理。"""
+    p = subprocess.Popen(["sleep", "300"], cwd=at, env={k: v for k, v in os.environ.items() if k not in (*H.MODES, "CLAUDE_PROJECT_DIR")} | env)
+    try:
+        yield p
+    finally:
+        p.kill()
+        p.wait()
+
+
+def went(root, way: str) -> tuple[bool, str]:
+    (root / "said").unlink(missing_ok=True)
+    ran = real(root, WAYS[way][0])[0]
+    return ran, (root / "said").read_text(encoding="utf-8")
+
+
+def ready(way: str) -> None:
+    if not pathlib.Path("/proc/self/environ").exists() or any(shutil.which(x) is None for x in ("setsid", "script")):
+        pytest.skip("/proc と setsid と script のある機械だけ")
+
+
+@pytest.mark.parametrize("way", WAYS)
+@pytest.mark.parametrize("at,env", [("案件", {"GROWTHNOW_LOOP": "1"}), ("案件の中のフォルダ", {"GROWTHNOW_LEAD": "1"}), ("worktree", {"GROWTHNOW_LOOP": "1"}), ("別の案件", {"GROWTHNOW_LEAD": "1", "CLAUDE_PROJECT_DIR": "案件"})])
+def test_この案件で無人の会話が生きている間は_どう打っても承認の前の入口は走らない(places, way, at, env):
+    ready(way)
+    env = {k: str(places.get(v, v)) for k, v in env.items()}
+    with session(places[at], **env) as p:
+        for root in (places["案件"], places["worktree"]):
+            ran, said = went(root, way)
+            assert not ran and f"無人の作業が動いている（sleep、番号 {p.pid}）" in said and "別の複製" in said, said
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_無人の会話が無い時と_別の案件の会話と_終わった後は_今までどおり(places, way):
+    ready(way)
+    for at, env in (("別の案件", {"GROWTHNOW_LOOP": "1"}), ("案件", {}), ("案件", {"GROWTHNOW_LOOP": "0"}), ("案件", {"GROWTHNOW_LEAD": "1", "CLAUDE_PROJECT_DIR": str(places["別の案件"])})):
+        with session(places[at], **env):
+            ran, said = went(places["案件"], way)
+            assert ran is WAYS[way][1] and "動いている" not in said, (at, env, said)
+    with session(places["案件"], GROWTHNOW_LOOP="1"):
+        pass
+    assert went(places["案件"], way)[0] is WAYS[way][1]
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_承認された入口は_無人の会話が生きていても走る(full, way):
+    ready(way)
+    with session(full, GROWTHNOW_LOOP="1"):
+        put(full, {"claude": f"#!/bin/sh\n{PY} \"$@\"\n"})
+        (full / "claude").chmod(0o755)
+        try:
+            ran, said = went(full, way)
+            assert ran, said
+        finally:
+            (full / "claude").unlink()
+            (full / "said").unlink()
+
+
+@pytest.mark.parametrize("at", ["案件", "worktree"])
+def test_任せた印は_同じ案件のどの作業の木にあっても見て_外し方を言う(places, at):
+    """会話の途中で任せた時は、会話の環境に目印が無く、印のファイルだけがある。"""
+    mark = places[at] / ".claude/state/lead/active"
+    put(places[at], {".claude/state/lead/active": ""})
+    try:
+        for root in (places["案件"], places["worktree"]):
+            ran, said = went(root, "普通")
+            assert not ran and f"rm {shlex.quote(os.path.realpath(mark))}" in said and "終わっているなら" in said, said
+    finally:
+        mark.unlink()
+    assert went(places["案件"], "普通")[0]
+
+
+def test_GitHubの_containerのjobと_記録が無い時は_進め方を言う(places):
+    ready("切り離す")
+    ran, said = went(places["案件"], "切り離す")
+    assert not ran and "`container:` を使わない job" in said
+    full = places["案件"]
+    was = git(full, "rev-parse", "refs/remotes/origin/main")
+    git(full, "update-ref", "-d", "refs/remotes/origin/main")
+    try:
+        ran, said = went(full, "切り離す")
+        assert not ran and "`git fetch origin main`" in said and "`container:` を使わない job" in said and "承認の前" not in said, said
+    finally:
+        git(full, "update-ref", "refs/remotes/origin/main", was)
+
+
+def test_procの無い機械では_psの出す環境を見る(places, launch, monkeypatch):
+    said = f"""  1 /sbin/launchd
+ 77 node cli -p go PWD={places['案件']} GROWTHNOW_LEAD=1 TERM=x
+ 78 node cli GROWTHNOW_LEAD=1 PWD={places['別の案件']} TERM=x
+ 79 node cli GROWTHNOW_LEAD=10 PWD={places['worktree']}
+"""
+    monkeypatch.setattr(launch, "PROC", pathlib.Path("/no/such"))
+    monkeypatch.setattr(launch, "HOME", places["worktree"])
+    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, said, ""))
+    assert "番号 77）" in launch.working(places["案件"])
+    monkeypatch.setattr(launch, "HOME", places["別の案件"])
+    assert "番号 78）" in launch.working(places["別の案件"])
+    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("ps")))
+    assert launch.working(places["案件"]) is None
 
 
 # 親のプロセスの並び（名前, 端末を持つ会話の頭か, 環境変数）→ 人がいない間か

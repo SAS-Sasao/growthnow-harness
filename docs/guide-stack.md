@@ -1,0 +1,144 @@
+# ほかの技術で作るとき
+
+<p class="lead">裏側が Python でない、画面が React でない、DB が PostgreSQL でない案件で、作り始める前に足す物と、人が承認する物の順を示す。</p>
+
+- **呼び方は変わらない**: `/new-project`・`/env-setup`・`/build-loop` を、今までと同じに打つ。
+- **足す物は 2 つ**: 作り方の定義 1 枚と、部品ごとの入口（決まった名前の台本）。書くのは AI の担当で、人は承認する。
+- **限り**: 部品ごとの試験を CI が回す仕組みは、まだ入っていない。今そろうのは、置き場所の守り・試験の確定・順の確かめ・環境の用意までである。
+
+欄の 1 つずつの意味と、入口の細かい約束は[作り方の定義](./stack-definition.md)にある。
+
+## 全体の順
+
+| 順 | すること | 書く担当 | 人がすること |
+|---|---|---|---|
+| 1 | [決める](#s-1-決める) | `system-architect` | 技術スタックを読む |
+| 2 | [定義を書く](#s-2-定義を書く) | `system-architect` | なし |
+| 3 | 設計の承認 | なし | [承認する](#s-4-承認する) |
+| 4 | [入口を書く](#s-3-入口を書く) | `env-engineer` | [承認する](#s-4-承認する) |
+| 5 | [回す](#s-5-回す) | `test-writer`・`implementer` | 今までの PR の確認と同じ |
+
+## 1. 決める
+
+設計チーム（`/design-team`）が、最初の段で技術スタックを確定する。その時に、作り方の定義が要るかも決める。
+
+| 確かめること | 定義 |
+|---|---|
+| 裏側が Python、画面が React と TypeScript、DB が PostgreSQL で、置き場所も `src/`・`src/web/` のまま | 要らない |
+| どれか 1 つでも違う | 要る。違う部品だけ全部の欄を書き、同じ部品は `bundle` の 1 行で済む |
+
+試験を自動で走らせる道具が無い技術（画面の中で編集する製品など）は、ここで分かる。試験を先に書く順は守れないので、その技術を選び直すか、守れないことを承認の表に書いて人が受け入れる。
+
+## 2. 定義を書く
+
+`docs/02-design/00-architecture/build-definition.yaml` に書く。次は、裏側が Go と MySQL、画面が同梱の React の例である。
+
+```yaml
+schema: 1
+components:
+  - id: api
+    roots: [apps/api]
+    files:
+      source:   ["apps/api/**/*.go"]
+      test:     ["apps/api/contract/**/*_test.go"]
+      internal: ["apps/api/detail/**/*_test.go"]
+      depends:  ["apps/api/go.{mod,sum}"]
+    entry:
+      setup: script/gn/api/setup
+      build: script/gn/api/build
+      test: script/gn/api/test
+      lint: script/gn/api/lint
+      start: script/gn/api/start
+      db_reset: script/gn/api/db_reset
+    results: {unit: junit-xml}
+    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}
+    alive: {url: "http://127.0.0.1:8080/health", expect: 200}
+    env: {tools: [{name: go, version: "1.27"}], services: docker/services.compose.yaml}
+    dependency_commands: [go get, go mod]
+    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}
+  - id: web
+    bundle: react-web
+own_ddl: {glob: "db/mysql/**", reason: MySQL の表の作成の文は案件が持つ}
+```
+
+この例では、次のように分かれる。
+
+| 置く物 | 場所の例 | 分類 |
+|---|---|---|
+| 裏側の実装 | `apps/api/order/credit.go` | `source` |
+| 仕様の番号（UT）のある試験 | `apps/api/contract/credit_test.go` | `test` |
+| 細部の試験 | `apps/api/detail/round_test.go` | `internal` |
+| 依存の定義 | `apps/api/go.mod` | `depends` |
+| 画面の実装 | `src/web/order/Entry.tsx` | `source` |
+
+書いたら、担当が 2 つを打つ。
+
+```bash 案件のリポジトリ
+uv run python tools/stacks/stack.py compile
+uv run python tools/stacks/stack.py check
+```
+
+`compile` は、守りが読む `build-definition.json` を隣に作る。両方を残す。`check` の誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけになればよい。
+
+## 3. 入口を書く
+
+設計の承認の後に、`/env-setup` を打つ。担当が、定義の `entry` に書いた入口を `script/gn/<部品>/` に作る。
+
+| 入口 | すること |
+|---|---|
+| `script/gn/<部品>/setup` | 道具と依存を、決めた版で入れる |
+| `script/gn/<部品>/build` | 組み立てる |
+| `script/gn/<部品>/test` | 試験を走らせ、結果を渡されたフォルダに書く |
+| `script/gn/<部品>/lint` | 点検の道具を走らせる |
+| `script/gn/<部品>/start` | アプリを起こす |
+| `script/gn/<部品>/db_reset` | 試験の DB を、決まった初期の状態に戻す |
+
+担当は、`check` の誤りを 0 件にし、`uv run python tools/stacks/environment.py prepare`・`reset`・`down` が通ることを見てから、PR を出す。この PR に実装は入れない。
+
+## 4. 承認する
+
+承認は、人が PR を読んで main に入れることである。担当や案件リードの「よい」は、承認にならない。
+
+| 承認する物 | 承認する人 | いつ | 見る所 |
+|---|---|---|---|
+| 作り方の定義（`build-definition.yaml` と `.json`） | 設計の担当 | 設計の承認。変えるときは定義だけの PR | 実装と試験の分けが逆でないか。「無い」とした理由を受け入れてよいか |
+| 道具と版（定義の `env.tools`・`dependency_commands`） | 設計の担当 | 定義と同じ | 技術スタックの版と合うか |
+| 入口（`script/gn/`） | 設計の担当 | 環境の PR。実装より前 | 失敗を飲み込まないか。取り寄せる元と指紋。つなぐ先を直に書いていないか |
+| 試験の DB（定義の `env.services` のファイル） | 設計の担当 | 入口と同じ PR | イメージの版と、本番の版との差 |
+| DB の初期化（入口の `db_reset`） | 設計の担当 | 入口と同じ PR | 消すのが試験の DB だけか。初期の値に本番のデータが無いか |
+
+承認する人の名前は、案件の `.github/CODEOWNERS` に書く。
+
+承認の前でも、人が中身を読んだ上で、端末から入口を試せる。AI が人のいない間に打てるのは、main に入った入口だけである。
+
+## 5. 回す
+
+`/build-loop` を、今までと同じに打つ。担当は、定義を見て置き場所と走らせ方を決める。
+
+| 変わること | 変わらないこと |
+|---|---|
+| 単体テストを、その言語で書く | 業務のシナリオは Gherkin で書き、手順は Python のまま |
+| 単体テストを、入口 `test` で走らせる | 試験を先に書き、確定してから実装する |
+| 組み立ての要る言語では、中身の無い骨組みを先に置く | 確定した試験と期待値は、担当が変えられない |
+| DB は、試験の間だけ起こす物を使う | レビューの観点・証跡・PR の確認 |
+
+次は機械が見ない。PR で人が見る。
+
+- PostgreSQL のほかの DB の、表の作成の文と設計の違い
+- HTTP と JSON のほかの、外とのつなぎの形
+- 層と依存の向き・画面の共通化
+
+## 6. 止まったとき
+
+| 出た文・起きたこと | すること |
+|---|---|
+| 「作り方の定義が使えないので書かない」 | 定義を直した後の `compile` を忘れている。設計の担当に `uv run python tools/stacks/stack.py compile` を打たせ、`.json` も残す |
+| `S2` で入口が無いと出る | 設計の段なら、そのままでよい。環境の PR の後なら、実行の印が付いているかを見る（`git update-index --chmod=+x <入口>`） |
+| `S3`・`S4` で止まる | ファイルの置き場所が定義に無い。`uv run python tools/stacks/stack.py classify <パス>` で見て、置き場所を直すか、定義に足す |
+| `S5` で止まる | 2 つの分類に当たっている。片方の glob から `!` で除く |
+| 実装の PR が `DL3` で止まる | 定義か入口の変更が混ざっている。定義と入口だけの PR に分け、先に main に入れる |
+| 「人の承認を待っている」と出て終わらない | 入口が main の物と違う。環境の PR を承認して main に入れる |
+| 試験が 1 件も走っていないと出る | 試験の名前に `UT-001`・`UT_001`・`UT001` のどれかがあるか、`test` の glob に当たるかを見る |
+| 環境の用意が終了コード 2 で終わる | Docker が無い、別の機械の Docker につながっている、定義が使えない、のどれか。出た文のとおりに直す |
+
+ほかの符号は[作り方の定義の「指摘」](./stack-definition.md#s-指摘)にある。

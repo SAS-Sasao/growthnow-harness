@@ -235,7 +235,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html">ほかの技術で作るとき</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -261,37 +261,42 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td data-label="今の場面"><a href="./runbook.html#s-設計を承認して-仕様書を凍結する">設計を始めて、承認する</a>（実行手順書）</td>
+<td data-label="今の場面"><div class="cw"><a href="./runbook.html#s-設計を承認して-仕様書を凍結する">設計を始めて、承認する</a>（実行手順書）</div></td>
 <td data-label="打つ物">「進めて」</td>
 <td data-label="終わると"><div class="cw">仕様書が凍結され、実装を始められる</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="#s-2-回目以降-改訂">回答・議事録を受けて直す</a></td>
+<td data-label="今の場面"><div class="cw"><a href="#s-2-回目以降-改訂">回答・議事録を受けて直す</a></div></td>
 <td data-label="打つ物"><code class="cc nw">/pj --mode 改訂</code></td>
 <td data-label="終わると"><div class="cw">影響のある設計だけが直る</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="#s-テストの抜けを確かめる">テストの抜けを確かめる</a></td>
+<td data-label="今の場面"><div class="cw"><a href="#s-テストの抜けを確かめる">テストの抜けを確かめる</a></div></td>
 <td data-label="打つ物"><code>uv run python tools/test_trace.py --gaps</code></td>
 <td data-label="終わると"><div class="cw">どのテストでも確かめない要件が分かる</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="#s-技術が置き場所で動くかを確かめる">選んだ技術が置き場所で動くかを確かめる</a></td>
+<td data-label="今の場面"><div class="cw"><a href="#s-技術が置き場所で動くかを確かめる">選んだ技術が置き場所で動くかを確かめる</a></div></td>
 <td data-label="打つ物"><code>uv run python tools/tech_fit.py check</code></td>
 <td data-label="終わると"><div class="cw">使えない組・条件のある組・まだ確かめていない組が分かる</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="#s-機能ごとの守る原則を決める">機能ごとに守ることを決める</a></td>
+<td data-label="今の場面"><div class="cw"><a href="./guide-stack.html#s-全体の順">同梱の組み合わせ（裏側が Python、画面が React）と違う技術で作る</a>（ほかの技術で作るとき）</div></td>
+<td data-label="打つ物"><code class="cc nw">/design-team</code></td>
+<td data-label="終わると"><div class="cw">作り始める前に足す物と、承認の順が決まる</div></td>
+</tr>
+<tr>
+<td data-label="今の場面"><div class="cw"><a href="#s-機能ごとの守る原則を決める">機能ごとに守ることを決める</a></div></td>
 <td data-label="打つ物"><code class="cc nw">/pj --until design --mode 改訂</code></td>
 <td data-label="終わると"><div class="cw">設計と実装で迷ったときに戻る所ができる</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="./runbook.html#s-レビューの指摘を受けて-成果物を直す">設計書の見た目や文を直す</a>（実行手順書）</td>
+<td data-label="今の場面"><div class="cw"><a href="./runbook.html#s-レビューの指摘を受けて-成果物を直す">設計書の見た目や文を直す</a>（実行手順書）</div></td>
 <td data-label="打つ物"><code class="cc nw">/doc-talk DOC-D01</code></td>
 <td data-label="終わると"><div class="cw">直した文書の PR が出る</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="#s-追加開発-合意した後の変更の要求">合意した後の変更を受ける（追加開発）</a></td>
+<td data-label="今の場面"><div class="cw"><a href="#s-追加開発-合意した後の変更の要求">合意した後の変更を受ける（追加開発）</a></div></td>
 <td data-label="打つ物">Actions の「変更の承認」</td>
 <td data-label="終わると"><div class="cw">変更 1 件の前と後・影響・承認・反映した版が、番号 1 つでたどれる</div></td>
 </tr>

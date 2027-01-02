@@ -575,3 +575,11 @@ def test_画面の無い手順は_写しが無いと知らせない(tmp_path):
     capture(root)
     manual(root, GOOD[1], {"do": "申請書を保管します", "expect": "—"})
     assert found(root) == []
+
+
+def test_客先の頁には_写しの番号と印の名前を出さない(tmp_path):
+    import render
+    put(tmp_path, MANUAL, {"shot_ng_words": ["見本支店"], "items": [{"id": "UM-01", "name": "登録する", "steps": [
+        {"do": "押します", "expect": "出ます", "screen": "SC-06", "shot": "UM-01_P01_S01", "mark": "登録"}]}]})
+    got = render.sources(tmp_path)[MANUAL]
+    assert "shot_ng_words" not in got and got["items"][0]["steps"] == [{"do": "押します", "expect": "出ます", "screen": "SC-06"}]

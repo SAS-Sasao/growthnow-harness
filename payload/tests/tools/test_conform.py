@@ -445,6 +445,7 @@ def test_669_へ渡す行は_使えるだけがtrueで_混ざれば悪い方():
     assert rows(("使える", ["TS-01"]), ("条件つき", ["TS-01"])) == {} == rows(("未確認", ["TS-01"]))
 
 
+@pytest.mark.listing
 def test_件の一覧の_案件で回す件は_全部作ってある():
     sys.path.insert(0, str(ROOT / "tools"))
     from stacks import conform

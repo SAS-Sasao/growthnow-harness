@@ -7,6 +7,7 @@ import os
 import pathlib
 import sys
 
+import after_bash
 from _common import HOOKS, RECORD, deny, match, policy, record_git, test_locks
 
 DEFINED = ("implementer", "test-writer", "env-engineer")
@@ -16,9 +17,14 @@ NAMES = tuple(f"docs/02-design/00-architecture/build-definition.{x}" for x in ("
 ENTRY = "script/gn"                       # 部品の入口の置き場（tools/stacks/definition.py の ENTRY と同じ）
 
 
+def rules(base: pathlib.Path) -> pathlib.Path:
+    """決まりのファイル（作り方の定義・確定の一覧）を読む根。違いが残っている間も、人が最後に認めた版で決める。"""
+    return pathlib.Path(after_bash.view(str(base)))
+
+
 def defined(base: pathlib.Path) -> bool:
     """案件が自分の作り方の定義を持つか（壊れた物・名前の違う写しも「持つ」と見る）。"""
-    return any(os.path.lexists(base / n) for n in NAMES)
+    return any(os.path.lexists(rules(base) / n) for n in NAMES)
 
 
 def own(base: pathlib.Path):
@@ -27,7 +33,7 @@ def own(base: pathlib.Path):
         return None
     sys.path.insert(0, str(HOOKS.parent.parent / "tools"))
     import own_definition
-    g = own_definition.own(base)
+    g = own_definition.own(base, rules(base))
     if not hasattr(test_locks(), "own"):
         from stacks.definition import DefinitionError
         raise DefinitionError("tools/test_lock.py が前の版で、定義の試験を確定できない。/sync-projects の差分を取り込む")

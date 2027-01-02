@@ -162,7 +162,7 @@ def test_ループの終わりは_例外で落ちても続けさせる(case):
 
 
 # ---------------------------------------------------------------- 起動口（run.sh）: 台本が動かないとき
-STOPPERS = ["guard_write.py", "guard_bash.py", "guard_mcp.py", "task_completed.py", "stop_check.py"]
+STOPPERS = ["guard_write.py", "guard_bash.py", "guard_mcp.py", "task_completed.py", "stop_check.py", "after_bash.py"]
 
 
 def launch(case, script, payload="{}", **env):

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """H3・H12（PreToolUse: Edit|Write|MultiEdit|NotebookEdit）— 合格の条件を守り、担当ごとに書いてよい場所を絞る。"""
+import os
 import pathlib
 import re
 
@@ -7,14 +8,19 @@ from _fail_closed import deny_unsure, fail_closed, read_strict
 
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _answer import ANSWER, PLACE
+import after_bash
 from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
                      nobody, policy, rel, root, test_locks, who)
-from _definition import DEFINED, definition, place_reason, table
+from _definition import DEFINED, definition, place_reason, rules, table
 from _web_tests import is_web_test
 from _project_guards import LEDGER, approval_marks, is_user_config
 
 inp = read_strict()
 base = root(inp)
+if not after_bash.sound(str(root(inp)), os.path.dirname(os.path.abspath(__file__))):      # 守りの写しが書き換わっている。settings.json の文が、案件の側で見直す
+    raise SystemExit(3)
+if why := after_bash.unsure(str(root(inp))):
+    deny(why)
 ti = inp.get("tool_input") or {}
 path = ti.get("file_path") or ti.get("notebook_path") or ""
 if not path:
@@ -115,7 +121,7 @@ if agent == "test-writer" and r.startswith(test_locks().HARNESS_TESTS):
     deny(f"{agent} は汎用版の道具のテスト（{r}）を書けない")
 if agent == "test-writer" or agent in DEFINED and g:      # 定義のある案件では、走り方のファイルを書く環境の担当にも当てる
     try:
-        locked = test_locks().locked(base)
+        locked = test_locks().locked(rules(base))
     except ValueError as e:
         deny(f"テストの確定の一覧が読めないので、{agent} は書かない（{e}）")
     if r in locked:

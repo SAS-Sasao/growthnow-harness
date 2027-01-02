@@ -10,6 +10,13 @@ def fail_closed(stop) -> None:
     hook が終了コード 0 と 2 以外で終わると Claude Code は操作を通すので、落ちた hook は守りが無いのと同じになる。
     これを呼ぶ前に落ちたとき（構文エラー・部品が無い）は、起動口の run.sh が止める。"""
     def on_error(kind, _error, _trace):
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here.endswith("/growthnow-after/code/.claude/hooks"):         # 守りの写しの側。起動口を外して、案件の側で見直す（写しは after_bash が作り直す）
+            try:
+                os.unlink(os.path.join(here, "run.sh"))
+            except OSError:
+                pass
+            os._exit(3)
         try:
             stop(f"hook の中で {kind.__name__} が起きて、確かめられなかった")
             code = 0

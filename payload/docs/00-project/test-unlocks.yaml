@@ -1,12 +1,12 @@
 # 確定した試験を外す承認。確定した試験（docs/00-project/test-locks/）を、仕様の改訂でなく外す時だけ書く（tools/lock_release.py）。
 # 書くのは人だけ。AI は `uv run python tools/lock_release.py ask` で、理由を書いて申し出るだけ（approved_by に AI の名前を書かない・AI が埋めない）。
 # 効くのは main に入った行だけ。作業の枝にある行は数えない。main に入れる人は、本人が書いた行かを確かめる。
-# 行は消さない（いつ・だれが・なぜ外したかの記録になる）。確定し直した後の試験には、前の行は効かない。
+# 行は消さない（いつ・だれが・なぜ外したかの記録になる）。中身を直して確定し直した後の試験には、前の行は効かない。
 # 形（ask の出力をそのまま貼り、名前と日付を書く）:
 #   - feature: order                            # 確定の一覧の名前
 #     files:                                    # 外す試験と、確定した時の指紋
 #       tests/unit/order/test_order_limit.py: 64 字の指紋
 #     reason: 締めの時刻が決まる前に確定した。決定の記録に合わせて期待値を直す
-#     approved_by: 承認した人の名前              # 人の名前か GitHub のアカウント名。役割の名前は受けない
+#     approved_by: ""                           # 人の名前か GitHub のアカウント名を書く。役割・道具の名前と、見本のままは受けない
 #     approved_on: "YYYY-MM-DD"
 unlocks: []

@@ -239,10 +239,20 @@ def owned(root: pathlib.Path, g, feature: str, files: list[str], locks: dict, na
         return files, ""                          # 機能を見分ける元が無い
     import lock_scope                             # YAML を読むことがあるので、hooks からは呼ばない
     got = lock_scope.split(root, feature, files, locks, g, named)
+    from lock_release import quoted
+    lock_by = "uv run python tools/test_lock.py lock --feature "
+    contract = set(contract_files(root))
+    if got.known and (stop := [f for f in got.unknown if f in contract]):                 # 機能の名前でない一覧（共通の試験）には、決まらない物を載せる
+        rest = "".join(f" --with {quoted(f)}" for f in stop)
+        raise SystemExit(f"どの機能のテストか読めないので確定しない: {', '.join(stop)}。フォルダの名前（tests/unit/<機能>/）にも、シナリオの結び付けにも、UT の番号の受け持ちにも当たらない。次のどれかを打つ\n"
+                         f"  {feature} のために書いた物: {lock_by}{quoted(feature)}{rest}\n"
+                         f"  ほかの機能の物: {lock_by}<その機能>{rest}（その後で、もう一度 {feature} を確定する）\n"
+                         f"  どの機能の物でもない共通の試験: {lock_by}shared{rest}（同じく）")
+    told = "".join(f"\n載せなかった（{n} のテスト）: {', '.join(fs)}。確定するときは test_lock.py lock --feature {quoted(n)}" for n, fs in sorted(got.others.items()))
     if got.unknown:
-        raise SystemExit(f"どの機能のテストか読めないので確定しない: {', '.join(got.unknown)}。フォルダの名前（tests/unit/<機能>/）にも、UT の番号の受け持ちにも当たらない。"
-                         f"この周で {feature} のために書いた物なら --with <ファイル> で名指しする。そうでなければ、どの機能の物かを人に聞く")
-    return got.mine, "".join(f"\n載せなかった（{n} のテスト）: {', '.join(fs)}。確定するときは test_lock.py lock --feature {n}" for n, fs in sorted(got.others.items()))
+        told += (f"\nどの機能の物か決まらないので、この一覧に載せた: {', '.join(got.unknown)}。ほかの機能の物と分かっていれば、commit の前に一覧を元に戻し、"
+                 f"先に {lock_by}<その機能> --with <ファイル> を打つ")
+    return got.mine + got.unknown, told
 
 
 def lock(root: pathlib.Path, feature: str, named: list[str] | None = None) -> str:
@@ -311,7 +321,8 @@ def unlock(root: pathlib.Path, feature: str) -> str:
     d = load(root)[0].get(path.stem)
     if d is None:
         raise SystemExit(f"確定の一覧が無い・読めない: {path.name}")
-    old, new = d.get("spec"), latest_spec(root)
+    import lock_release as R
+    old, new = R.locked_at(root, R.main_ref(root), path.stem, d), latest_spec(root)       # 一覧の版の欄は手で書けるので、履歴から求め直す
     if not old or not new or old == new:
         return release(root, path, d, f"凍結した仕様の版が変わっていないので解けない（確定したときの版 {old} / 今 {new}）")
     diff = git(root, "diff", "--quiet", old, new, "--", "specs/")
@@ -319,7 +330,7 @@ def unlock(root: pathlib.Path, feature: str) -> str:
         return release(root, path, d, f"{old} と {new} で specs/ の差が確かめられないので解けない")
     d["unlocked"] = {"at": now(), "spec": new}
     path.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    return f"{path.name} を解いた（{old} → {new}）。変わった UT・シナリオ（tools/impact.py --from {old}）だけを直して、lock し直す"
+    return f"{path.name} を解いた（{old} → {new}）。外せるようになった試験 {len(d['files'])} 件: {R.names(d['files'])}。変わった UT・シナリオ（tools/impact.py --from {old}）だけを直して、lock し直す"
 
 
 def spec_revised(root: pathlib.Path, old: str | None, new: str | None) -> bool:
@@ -342,10 +353,10 @@ def synced(root: pathlib.Path, rel: str) -> bool:
     return bool(re.search(rf"^\s*{re.escape(rel)}:\s*['\"]?{sha}\b", record.read_text(encoding="utf-8"), re.M))
 
 
-def changed_since(root: pathlib.Path, ref: str) -> list[tuple[str, str]]:
+def changed_since(root: pathlib.Path, ref: str, told: list[str] | None = None) -> list[tuple[str, str]]:
     """ref の一覧と今の一覧を比べる（PR の CI）。一覧が消えた・載っていたファイルの指紋が変わった・行が消えた分を返す。
     通すのは、仕様の改訂で確定し直した一覧・汎用版の同期が書き換えた分・ref（main）に入った人の承認にある分だけ。
-    承認の記録（tools/lock_release.py）は、この PR で足した行を数えず、形の誤りもここで言う。"""
+    承認の記録（tools/lock_release.py）は、この PR で足した行を数えず、形の誤りもここで言う。改訂で変わった試験の名前は told に入れる（止めない）。"""
     p = git(root, "ls-tree", "-z", "--name-only", ref, "--", f"{LOCKS}/")    # -z: 日本語の名前を引用符で包ませない
     if p.returncode != 0:
         return [(LOCKS, f"{ref} が読めないので、一覧が変わっていないか確かめられない")]
@@ -353,6 +364,9 @@ def changed_since(root: pathlib.Path, ref: str) -> list[tuple[str, str]]:
     if (root / UNLOCKS).is_file():
         import lock_release as R
         out += [(UNLOCKS, bad) for bad in R.working(root)[1]]
+    behind = git(root, "merge-base", "--is-ancestor", ref, "HEAD").returncode == 1
+    hint = f"（この枝は {ref} より古い。先に {ref} を取り込む: ほかの人が足した一覧も、外したように見える）" if behind else ""
+    same = set()                          # この枝で変えていない一覧
     for f in p.stdout.split("\0"):
         if not f.endswith(".json"):
             continue
@@ -366,11 +380,20 @@ def changed_since(root: pathlib.Path, ref: str) -> list[tuple[str, str]]:
         except (ValueError, KeyError, TypeError, AttributeError):
             out.append((f, f"{ref} の一覧が読めない"))
             continue
-        if moved and not spec_revised(root, old.get("spec"), new.get("spec")):
+        if {**old, "files": 0} == {**new, "files": 0} and not moved and set(new["files"]) == set(old["files"]):
+            same.add(name)
+        if moved:
             import lock_release as R
-            rows = R.approvals(root, ref)
-            if left := R.unapproved(root, rows, name, moved):
-                out.append((f, ("" if (root / f).is_file() else f"{ref} にあった確定の一覧が無い。") + f"{ref} と比べて、" + R.reason_of(root, rows, name, left)))
+            there = (root / f).is_file()
+            stop, tell = R.compare(root, ref, name, old, new if there else None, moved)
+            if stop:
+                out.append((f, ("" if there else f"{ref} にあった確定の一覧が無い。") + stop + hint))
+            if tell and told is not None:
+                told.append(tell)
+    for name in sorted(set(now_locks) - same):
+        import lock_release as R
+        if why := R.stale(root, ref, name, now_locks[name]):
+            out.append((f"{LOCKS}/{name}.json", why + hint))
     return out
 
 
@@ -411,7 +434,9 @@ def main() -> int:
         return 0
     rows = problems(root)
     if a.base:
-        rows += changed_since(root, a.base)
+        told: list[str] = []
+        rows += changed_since(root, a.base, told)
+        print("".join(x + "\n" for x in told), end="")
         if (root / UNLOCKS).is_file():
             import lock_release as R
             print("".join(x + "\n" for x in R.notices(root, a.base)), end="")

@@ -2,8 +2,9 @@
 
 ほかの機能の試験を今の一覧に載せると、その機能の周で期待値を直すときに、別の機能の一覧を外すことになる。
   1. フォルダの名前: tests/<段>/<機能>/・src/web/<機能>/ など、途中のフォルダの名前が機能（specs/features の .feature）か、今ある一覧の名前と同じ
-  2. フォルダで決まらない試験は、中の UT の番号の受け持ち（spec_check の unit_owners）。番号の全部が同じ機能の時だけ使う
-  3. どちらでも決まらない試験は、推して決めない。呼んだ側が止めて聞く
+  2. フォルダで決まらない試験は、シナリオの結び付け（@scenario・scenarios の .feature。loop_check と同じ読み方）
+  3. それでも決まらない試験は、中の UT の番号の受け持ち（spec_check の unit_owners）。番号の全部が同じ機能の時だけ使う
+  4. どれでも決まらない試験は、推して決めない。契約の試験なら呼んだ側が止めて聞き、ほか（起動の台本・共通の画面の試験など）は載せて知らせる
 試験でないファイル（期待値のデータ・補助のモジュール・conftest.py）は、ほかの機能のフォルダの物だけを外す。共有の物は今の一覧に載せ、後から変えさせない。
 .feature が 1 本も無い案件は、機能を見分ける元が無いので、全部を今の機能の物とする。
 """
@@ -25,6 +26,7 @@ class Scope(NamedTuple):
     mine: list[str]
     others: dict[str, list[str]]      # 確定する時の機能の名前 → ファイル
     unknown: list[str]                # どの機能の物か決まらない試験
+    known: bool                       # 一覧の名前が、仕様にある機能か（違えば、機能をまたぐ共通の一覧）
 
 
 def _norm(name: str) -> str:
@@ -36,6 +38,18 @@ def _called(features: list[str]) -> dict[str, list[str]]:
     """機能 → 一覧の名前に使える呼び名（sales/order・sales・order。spec_check の U3 と同じ読み方）。"""
     stems = [f.rsplit("/", 1)[-1] for f in features]
     return {f: ["/".join(f.split("/")[:i]) for i in range(1, f.count("/") + 2)] + [s] * (stems.count(s) == 1) for f, s in zip(features, stems)}
+
+
+def features_of(root: pathlib.Path, name: str, features: list[str]) -> set[str]:
+    """一覧の名前 name が指す機能。"""
+    return {f for f, names in _called(features).items() if name in (test_lock.path_of(root, n).stem for n in names)}
+
+
+def _bound(root: pathlib.Path, features: list[str], path: str) -> set[str]:
+    """試験のファイルの中の、シナリオの結び付けが指す機能。"""
+    import loop_check
+    pairs, places = loop_check.bindings(root, (path,))
+    return {f for f in features if any(loop_check._matches(f"{f}.feature", x) for x in [*(x for x, _ in pairs), *places])}
 
 
 def _folders(path: str) -> set[str]:
@@ -69,11 +83,11 @@ def split(root: pathlib.Path, feature: str, files: list[str], locks, g=None, nam
     """files を、feature の物・ほかの機能の物・決まらない試験に分ける。named は、feature の物だと名指しされたファイル。"""
     features = sorted(p.relative_to(root / FEATURES).with_suffix("").as_posix() for p in (root / FEATURES).rglob("*.feature"))
     if not features:
-        return Scope(list(files), {}, [])
+        return Scope(list(files), {}, [], False)
     key = lambda n: test_lock.path_of(root, n).stem  # noqa: E731
     called = _called(features)
     asked = key(feature)
-    own = {f for f, names in called.items() if asked in map(key, names)}
+    own = features_of(root, asked, features)
     stray = {n for n in locks if n != asked and not any(n in map(key, names) for names in called.values())}      # 機能の名前でない一覧
     label = lambda f: f.rsplit("/", 1)[-1] if f.rsplit("/", 1)[-1] in called.get(f, ()) else f  # noqa: E731
     by_number = None
@@ -90,6 +104,8 @@ def split(root: pathlib.Path, feature: str, files: list[str], locks, g=None, nam
         if _norm(feature.rsplit("/", 1)[-1]) in dirs and not hit & own:
             hit |= own or {asked}
         test = bool(g and g.kind(path) == "test" or TEST_NAME.search(path.rsplit("/", 1)[-1]))
+        if not hit and test and path.endswith(".py"):
+            hit = _bound(root, features, path)
         if not hit and test:
             by_number = by_number or _owners(root, g, features)
             hit = by_number(path)
@@ -100,4 +116,4 @@ def split(root: pathlib.Path, feature: str, files: list[str], locks, g=None, nam
             unknown.append(path)
         else:
             others.setdefault("・".join(sorted(map(label, hit))), []).append(path)
-    return Scope(mine, others, unknown)
+    return Scope(mine, others, unknown, bool(own))

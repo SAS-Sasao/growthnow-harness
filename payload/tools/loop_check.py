@@ -255,9 +255,9 @@ def _bind_helpers(tree: ast.Module) -> dict[str, tuple]:
 
 
 def bindings(root: pathlib.Path, dirs: tuple[str, ...] = BIND_DIRS) -> tuple[set[tuple[str, str]], list[str]]:
-    """dirs（既定は tests/steps・tests/e2e・tests/external）の下の @scenario(feature, 名前) と scenarios(場所)。"""
+    """dirs（既定は tests/steps・tests/e2e・tests/external）の下の @scenario(feature, 名前) と scenarios(場所)。ファイルも渡せる。"""
     pairs, places = set(), []
-    for p in sorted(x for d in dirs for x in (root / d).rglob("*.py")):
+    for p in sorted(x for d in dirs for x in ([root / d] if (root / d).is_file() else (root / d).rglob("*.py"))):
         try:
             tree = ast.parse(p.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):

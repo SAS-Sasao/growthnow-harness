@@ -186,7 +186,7 @@ def test_節は文と表で_まとまりは移行計画の名前_全部のまと
     assert "医療機関のマスタ" in text and "全部（2 のまとまり）" not in text   # まとまりが 2 つなら名前を並べる
     assert '<figure data-k="mig_tools">' in out and "…" not in text
     rows = MD.derived("_md_entities", DESIGN, data())
-    assert {r["_entity"]: (r["_rows"], r["_unmapped"]) for r in rows} == {"医療機関": ("1 行", "無し"), "受注": ("3 行", "無し")}
+    assert {r["_entity"]: (r["_rows"], r["_unmapped"]) for r in rows} == {"医療機関": ("1", "無し"), "受注": ("3", "無し")}
     d = copy.deepcopy(DESIGN)
     d["sets"].append({"id": "MS-03", "name": "売掛", "plan": "MP-02", "count": "1", "entities": [], "note": "設計中"})
     for t in d["tools"]:
@@ -304,7 +304,7 @@ def test_スライドは崩れず_記載事項を残り_0_で受け持ち_移行
     assert res["issues"] == [], res["issues"][:3]
     assert res["coverage"]["migration-design.yaml"]["missing"] == []
     prs = Presentation(res["path"])
-    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    assert rs.toc_mismatches(prs) == [] and {w["slide"] for w in rs.bare_slides(prs)} <= {n for n, _ in res["points"]["empty"]}
     names = {sh.name.split(":")[0] for s in prs.slides for sh in s.shapes}
     assert {"移行ツールの段", "照合のツール"} <= names
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)

@@ -11,6 +11,7 @@ import copy
 import datetime as dt
 import os
 import pathlib
+import pytest
 import re
 
 import yaml
@@ -190,14 +191,16 @@ def test_人の書いた日付どうしが合わないときは_直さずに知�
 
 
 # ---------------------------------------------------------------- 2 番号で指す所
+@pytest.mark.listing
 def test_番号を持つキーは全部_道具の台帳にある():
     """番号を持ちうるキーの所（見本・雛形・この試験の原本）が、道具の台帳（P.REFS）に全部ある。知らないキーがあれば落ちる。"""
     known = {path for _, path, _ in P.REFS}
     root = pathlib.Path(P.ROOT)
     srcs = {f"fixture:{rel}": yaml.safe_load(body) for rel, body in FILES.items()}
+    fast = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # push の前に回すので速い読み手で読む（キーの名前を見るだけ）
     for p in sorted((root / "templates").rglob("*.yaml")):
         try:
-            srcs[str(p.relative_to(root))] = yaml.safe_load(p.read_text(encoding="utf-8"))
+            srcs[str(p.relative_to(root))] = yaml.load(p.read_text(encoding="utf-8"), Loader=fast)
         except yaml.YAMLError:
             continue
     unknown = sorted({(src, path) for src, d in srcs.items() for path, _ in _walk(d) if path not in known})

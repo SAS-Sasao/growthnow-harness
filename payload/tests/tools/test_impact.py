@@ -773,3 +773,130 @@ def test_記録の_file_が決まった置き場所の外なら_落ちずに行�
     assert bad["id"] in err and f"file: {bad['file']}" in err and impact.REVIEWS in err
     assert good["id"] not in err
     assert ledger.read_bytes() == before, "止まるときは記録を書き換えない"
+
+
+# ---------------------------------------------------------------- 原本の書き方に欄が増えたとき（機能要件の守る原則など）
+FR_ROW = "docs/01-requirements/03-system/functional-requirements.yaml"
+NEW_FIELDS = ("br: [BR-001], when: [電話を受けたとき], main_br: BR-001, principles: [{number: 1, text: 二重に登録しない, basis: [{name: 決め}]}], "
+              "principles_retired: [{number: 2, reason: やめた}]}")
+
+
+def _write(root, rel, a, b):
+    p = root / rel
+    t = p.read_text(encoding="utf-8")
+    assert a in t
+    p.write_text(t.replace(a, b), encoding="utf-8")
+
+
+def _commit(root, tag):
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", tag)
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", tag, "-m", tag)
+
+
+def test_決まった名前の欄を足しただけなら_要確認にせず件数だけ出す(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
+    _write(root, "docs/02-design/01-functions/functions.yaml", "rules: [RL-01]}", "rules: [RL-01], principle_checks: [{principle: 1, units: [UT-001]}]}")
+    for stage in ("設計", "受け入れ"):
+        res = impact.run_stage(root, stage, None, None)
+        assert [(o["id"], o["kind"]) for o in res["origins"]] == [("FN-001", "欄を足しただけ")]
+        assert res["pairs"] == [] and res["deferred"] == []
+        assert "欄を足しただけ 1 件" in impact.stage_markdown(res)
+    rows = impact.run(root, None, None)
+    assert [(c["id"], c["change"]) for c in rows["changed"]] == [("FN-001", "欄を足しただけ")] and rows["downstream"] == []
+
+
+def test_欄を足すのと一緒に中身を変えたら_今までどおり要確認にする(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "name: 受注登録, br: [BR-001]}", "name: 受注の登録と変更, " + NEW_FIELDS)
+    res = impact.run_stage(root, "設計", None, None)
+    assert [o["kind"] for o in res["origins"]] == ["中身"] and res["pairs"]
+    assert impact.run(root, None, None)["downstream"]
+
+
+def test_2_回目からの変更は_今までどおり中身の変更にする(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
+    _commit(root, "req/v2")
+    _write(root, FR_ROW, "二重に登録しない", "二重に登録したら知らせる")
+    res = impact.run_stage(root, "設計", "req/v2", None)
+    assert [o["kind"] for o in res["origins"]] == ["中身"] and res["pairs"]
+
+
+def test_ほかの欄を足したときは_今までどおり中身の変更にする(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "br: [BR-001]}", "br: [BR-001], rules: [二重に登録しない]}")
+    assert [o["kind"] for o in impact.run_stage(root, "設計", None, None)["origins"]] == ["中身"]
+
+
+def test_欄を足しただけなら_確認済の組も戻らない(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "name: 受注登録", "name: 受注の登録")
+    got = impact.run_stage(root, "設計", None, None, record=True)
+    for pair in got["pairs"] + got["deferred"]:
+        impact.confirm(root, pair["id"], "確かめた人", "直さなくてよい")
+    _commit(root, "req/v2")
+    _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
+    res = impact.run_stage(root, "設計", "req/v2", None, record=True)
+    assert res["pairs"] == [] and [o["kind"] for o in res["origins"]] == ["欄を足しただけ"]
+
+
+# ---------------------------------------------------------------- 記録の items の書き方（backlog 629）
+def _ledger_rows(root):
+    return yaml.safe_load((root / impact.REVIEWS).read_text(encoding="utf-8"))["items"]
+
+
+def _write_rows(root, items):
+    (root / impact.REVIEWS).write_text(yaml.safe_dump({"items": items}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+@pytest.mark.parametrize("other", [{"fingerprint": "0" * 12}, {"fingerprint": "0" * 12, "status": "確認済", "by": "別の人", "result": "直した"}],
+                         ids=["別の枝は要確認", "別の枝は確認済"])
+@pytest.mark.parametrize("after", [True, False], ids=["後ろに足す", "前に足す"])
+def test_2_つの枝の記録で同じ組が_2_行並んでも_確かめれば止まらない(tmp_path, other, after):
+    """2 つの枝の記録を両方残すと、同じ組が 2 行並ぶ。confirm と run_stage が別の行を見ると、確かめても要確認のまま止まり続ける。"""
+    root = make(tmp_path)
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    impact.run_stage(root, "設計", "req/v1", None, record=True)
+    mine = _ledger_rows(root)
+    theirs = [dict(x, **other) for x in mine]
+    _write_rows(root, mine + theirs if after else theirs + mine)
+    res = impact.run_stage(root, "設計", "req/v1", None, record=True)   # 記録してから確かめる（手順どおり）
+    assert {p["id"] for p in res["pairs"] + res["deferred"]} == {x["id"] for x in mine} and res["confirmed"] == []
+    for p in res["pairs"] + res["deferred"]:
+        impact.confirm(root, p["id"], by="担当", result="直した", today="2027-01-01")
+    res = impact.run_stage(root, "設計", "req/v1", None, record=True)
+    assert res["pairs"] + res["deferred"] == [] and {p["id"] for p in res["confirmed"]} == {x["id"] for x in mine}
+    ids = [x["id"] for x in _ledger_rows(root)]
+    assert len(ids) == len(set(ids)), "同じ組の行は 1 つにまとめる"
+
+
+def test_片方の枝だけ確認済の組は_要確認のままにする(tmp_path):
+    root = make(tmp_path)
+    edit(root, FR, "name: 受注登録,", "name: 受注登録（電話）,")
+    got = impact.run_stage(root, "設計", "req/v1", None, record=True)
+    mine = _ledger_rows(root)
+    done = [dict(x, status="確認済", by="別の人", result="直した") for x in mine]
+    for items in (mine + done, done + mine):
+        _write_rows(root, items)
+        res = impact.run_stage(root, "設計", "req/v1", None)
+        assert {p["id"] for p in res["pairs"]} == {p["id"] for p in got["pairs"]} and res["confirmed"] == []
+
+
+@pytest.mark.parametrize("items", [5, "abc", {"id": "FN-001>x"}, ["abc"], [{"origin": "FN-001", "file": FNS, "status": "要確認"}]],
+                         ids=["数", "文字", "辞書", "行が文字", "行に id が無い"])
+def test_記録の_items_が崩れていたら_所を言って止め_記録を書かない(tmp_path, monkeypatch, capsys, items):
+    root = make(tmp_path)
+    ledger = root / impact.REVIEWS
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    _write_rows(root, items)
+    before = ledger.read_bytes()
+    for record in (False, True):
+        with pytest.raises(ValueError, match=r"impact-reviews\.yaml の items"):
+            impact.run_stage(root, "設計", "req/v1", None, record=record)
+    with pytest.raises(ValueError, match=r"impact-reviews\.yaml の items"):
+        impact.confirm(root, "FN-001>x", by="担当", result="直した")
+    monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計", "--record"])
+    assert impact.main() == 2 and "items" in capsys.readouterr().err
+    assert ledger.read_bytes() == before

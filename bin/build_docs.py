@@ -26,33 +26,34 @@ PAYLOAD = ROOT / "payload"  # 利用量の頁を作る道具・単価・ひな�
 # 頁の並び・区分・短い名前・入口の一言。トップ頁・左のメニュー・検索の順はこの表だけを読む。
 # 1 頁は (MD の名前, 短い名前, 一言)。表に無い MD は「作る人・オーナー向け」の末尾に題で並ぶ
 START = (
-    ("guide-start", "はじめに", "全体の流れ、準備、案件の作り方"),
-    ("runbook", "実行手順書", "PM 向け・担当者向けの手順と、止まった・エラーが出たときの対処"),
-    ("guide-lead", "案件リード", "開くと今やることが出る。「進めて」で対応し、席を離れるときは任せる"),
+    ("guide-start", "はじめに", "仕組みの全体、手元と GitHub の準備、案件のリポジトリの作り方、初めて回すときの順"),
+    ("runbook", "実行手順書", "場面ごとに、打つ物・起きること・人が確かめること・困ったとき"),
+    ("guide-lead", "案件リード", "「進めて」と打って次の作業を任せる方法と、席を離れるときの任せ方"),
 )
 TEAMS = (
-    ("guide-pj", "PJ 管理", "PJ 開始前の取り決め・PJ 計画書と運営ガイドライン・WBS と見積。提案書と計画の見直しはまだ無い"),
-    ("guide-req", "要件定義", "RFP・議事録・問合せの回答から、要件定義書一式を作る"),
-    ("guide-design", "設計", "技術スタックの確定、基本設計・詳細設計・テストの仕様"),
-    ("guide-build", "実装", "凍結した仕様をもとに実装のループを回す。PoC の手順もここ"),
-    ("guide-infra", "インフラ", "インフラのリポジトリで IaC を書き、plan のレビューから反映まで進める"),
-    ("guide-migration", "マイグレーション", "現行資産の解析と現行仕様の復元（移行の照合などは未実装）"),
+    ("guide-pj", "PJ 管理", "始める前の取り決めから、PJ 計画書・PJ 運営ガイドライン・WBS と見積を作る手順"),
+    ("guide-req", "要件定義", "RFP などから要件定義書一式を作る手順と、文書の直し方・取り込み方"),
+    ("guide-design", "設計", "設計書とテストの仕様を作る手順と、仕様書の承認・凍結、2 回目からの改訂"),
+    ("guide-build", "実装", "承認した仕様から、テスト・実装・レビューを回す手順。先に画面を見せる PoC"),
+    ("guide-infra", "インフラ", "動く環境の設計から、plan のレビュー、反映までの手順"),
+    ("guide-migration", "マイグレーション", "既存システムのソースと資料を解析し、現行の仕様を書き起こす手順"),
 )
 LOOKUP = (
-    ("rules", "書き方の決まり", "AI のチームが成果物を作るときに守る決まり"),
-    ("deliverable-specs", "成果物の形", "成果物の置き場所・形式・列・図の決まり"),
-    ("templates", "雛形集", "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）と原本の YAML の形"),
-    ("guide-ops", "同期・困ったとき", "汎用版の直しを取り込む手順、Skill の一覧、困ったときの対処"),
-    ("guide-cloud", "クラウドで動かす", "PC を閉じても運営を続ける。環境の分け方・統括の始め方・クラウドの制約と回り道"),
-    ("methods", "方法の台帳", "AI のチームが照らす分野の実務の方法と、当たっているか（道具が計算した状態）"),
-    ("sources", "出典の一覧", "方法の台帳が引く手引き・規格の題・版・URL・取得日"),
+    ("rules", "書き方の決まり", "文・名前・スライドの改行など、成果物を書くときの決まり"),
+    ("deliverable-specs", "成果物の形", "成果物ごとの置き場所・形式・列・図"),
+    ("templates", "雛形集", "文書ごとの空の見本と、元になる YAML の形"),
+    ("guide-ops", "同期・困ったとき", "止まったとき・エラーが出たときの対処、汎用版の直しの取り込み、Skill の一覧"),
+    ("guide-cloud", "クラウドで動かす", "PC を閉じても作業を続ける方法と、クラウドでできないこと"),
+    ("stack-definition", "作り方の定義", "部品の技術・置き場所・走らせ方を書く定義の欄の意味と、入口と結果の約束"),
+    ("methods", "方法の台帳", "AI のチームが使う実務の方法と、どこに当てたか"),
+    ("sources", "出典の一覧", "方法の元になった手引き・規格・記事"),
 )
 MAKERS = (
-    ("harness-design", "ハーネスの設計", "汎用版が何を配り、案件でチームがどう動くかの設計"),
-    ("owner-decisions", "決定の一覧", "オーナーに判断してほしいことと、推奨の案"),
-    ("backlog", "後でやること", "残っている指摘と、次の進め方"),
-    ("lessons", "知見集", "作って試して分かった、すべきことと、してはいけないこと"),
-    ("onboarding-design", "案件概要の設計", "新しく参画する人の入口の頁と、原本が変わったときの影響の確かめの設計（132）"),
+    ("harness-design", "ハーネスの設計", "汎用版が何を配り、案件でチームがどう動くか"),
+    ("owner-decisions", "決定の一覧", "オーナーが決めることと、推奨の案"),
+    ("backlog", "後でやること", "残っている作業と、次の進め方"),
+    ("lessons", "知見集", "試して分かった、すべきことと、してはいけないこと"),
+    ("onboarding-design", "案件概要の設計", "新しく参画した人が読む頁と、変更の影響を確かめる仕組みの設計"),
     ("changelog", "改版履歴", "版ごとの変更"),
 )
 # MD ではなく記録から作る頁（作る人・オーナー向け）。試しの段階だけ出し、いずれ外す。
@@ -116,17 +117,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -156,6 +164,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -166,6 +179,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -185,7 +200,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -209,11 +223,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -443,6 +457,27 @@ def _width(fragment: str) -> float:
     return sum(1 if unicodedata.east_asian_width(c) in "WFA" else 0.55 for c in text)
 
 
+LONG_CELL = 90   # この幅（全角の字数）を超える升は、1 文ごとに段を分けて見せる
+
+
+def sentences(content: str) -> str:
+    """長い升の文を、「。」の後で段に分ける。括弧・かぎ括弧・タグ・code の中の「。」では切らない。字は変えない。"""
+    if _width(content) <= LONG_CELL or re.search(r"<(?:br|p|ul|ol|div|pre)\b", content):
+        return content
+    out, now, depth = [], "", 0
+    for part in re.findall(r"<code\b.*?</code>|<[^>]+>|[^<]", content, re.S):
+        now += part
+        if part.startswith("<"):
+            depth += 0 if part.startswith("<code") else (-1 if part.startswith("</") else 1)
+        else:
+            depth = max(0, depth + (part in "（「『(") - (part in "）」』)"))   # 「1)」のような閉じ括弧だけの字で、深さを負にしない
+        if part == "。" and depth <= 0:
+            out, now, depth = [*out, now], "", 0
+    if now.strip():
+        out.append(now)
+    return "".join(f'<span class="s">{x.strip()}</span>' for x in out) if len(out) > 1 else content
+
+
 def table_to_html(m: re.Match) -> str:
     """表を横に動かせる枠で包み、列の長さから「折り返さない列」と「幅を与える列」を決める。"""
     inner = m.group(1)
@@ -461,7 +496,7 @@ def table_to_html(m: re.Match) -> str:
         def cell(cm: re.Match) -> str:
             nonlocal i
             i += 1
-            attrs, content = cm.group(1), cm.group(2)
+            attrs, content = cm.group(1), sentences(cm.group(2))
             if i < n and widest[i] > 24:
                 content = f'<div class="cw{" xl" if widest[i] > 70 else ""}">{content}</div>'
             if 3 <= n <= 4 and i < n:
@@ -487,6 +522,9 @@ def decorate(body: str) -> str:
     body = re.sub(r"<table>(.*?)</table>", table_to_html, body, flags=re.S)
     for name, label in BOXES.items():
         body = body.replace(f'<div class="{name}">', f'<div class="{name}">\n<p class="box-title">{label}</p>')
+    body = re.sub(r"<p><strong>(\d+)\. (.*?)</strong>", r'<p class="step"><span class="no">\1</span><strong>\2</strong>', body)
+    # 方法の台帳は、番号の小文字（#mt-pm-01）で自分の節を指す。見出しの id は題まで含むので、番号だけの飛び先を足す
+    body = re.sub(r'(<h[34] id="[^"]*">)((?:MT-[A-Z]{2}|CU)-\d+)\b', lambda m: f'{m[1]}<span id="{m[2].lower()}"></span>{m[2]}', body)
     return re.sub(r"(?<!<pre>)<code>([^<]*)</code>", code_to_html, body)
 
 
@@ -550,29 +588,42 @@ def page(title: str, nav: str, body: str) -> str:
     )
 
 
+def entry_figure() -> str:
+    """入口の図。頁に埋めて、箱をそのままリンクにする（画像で置くと、中のリンクは押せない）。"""
+    out = ""
+    for name, cls in (("guide-entry", "wide"), ("guide-entry-narrow", "narrow")):
+        path = DOCS / "img" / f"{name}.svg"
+        if not path.exists():
+            return ""
+        svg = path.read_text(encoding="utf-8").strip()
+        # 図の CSS と矢印の名前は、頁とほかの図に効かないように、図ごとに分ける
+        svg = re.sub(r"(?s)<style>(.*?)</style>", lambda m: "<style>" + re.sub(
+            r"([^{}]+)\{", lambda r: r[0] if r[1].strip().startswith("@") else ",".join(f".map {s.strip()}" for s in r[1].split(",")) + "{", m[1]) + "</style>", svg)
+        svg = svg.replace('id="ar"', f'id="ar-{cls}"').replace("url(#ar)", f"url(#ar-{cls})")
+        out += f'<div class="cfig map {cls}">\n{svg}\n</div>\n'
+    return f'<div class="maps">\n{out}</div>'
+
+
 def entry_body(titles: dict[str, str]) -> str:
-    """トップ頁の本文。使う人の読む順を先に、作る人・オーナー向けは下に分けて出す。"""
-    def link(stem: str, name: str, cls: str = "") -> str:
-        attr = f' class="{cls}"' if cls else ""
-        return f'<a{attr} href="./{stem}.html">{html.escape(name)}</a>'
+    """トップ頁の本文。何の手引きか → 要点 → 読む頁を選ぶ図 → 頁ごとの 1 行の説明。作る人・オーナー向けは下に分ける。"""
+    def rows(pages) -> str:
+        return "".join(f'<tr><th scope="row"><a href="./{stem}.html">{html.escape(name)}</a></th><td>{html.escape(note)}</td></tr>\n'
+                       for stem, name, note in pages if stem in titles)
 
-    def listed(pages) -> str:
-        items = "".join(f"<li>{link(stem, name)}<span>{html.escape(note)}</span></li>\n" for stem, name, note in pages if stem in titles)
-        return f'<ul class="pages">\n{items}</ul>' if items else ""
+    def table(groups) -> str:
+        body = "".join("<tbody>\n" + (f'<tr><th scope="rowgroup" colspan="2">{label}</th></tr>\n' if label else "") + f"{rows(pages)}</tbody>\n"
+                       for label, pages in groups if rows(pages))
+        return f'<table class="guide-list">\n<colgroup><col class="name"><col></colgroup>\n{body}</table>' if body else ""
 
-    steps = "".join(f'<li>{link(stem, name, "entry")}<span class="about">{html.escape(note)}</span></li>\n'
-                    for stem, name, note in START if stem in titles)
-    teams = listed(TEAMS)
-    if teams:
-        steps += f'<li><strong class="entry">担当するチームの手順</strong>\n{teams}</li>\n'
     out = ['<h1>GrowthNow ハーネス</h1>',
-           '<p class="lead">AI のチームで要件定義・設計・実装・インフラを進めるハーネスの手順書。汎用版を案件のリポジトリに配って使う。</p>']
-    if steps:
-        out.append(f'<h2>使う人向け</h2>\n<p>案件を進める PM と担当者が読む。初めての人は上から順に読む。</p>\n<div class="steps"><ol>\n{steps}</ol></div>')
-    if listed(LOOKUP):
-        out.append(f"<h3>手元で引く</h3>\n{listed(LOOKUP)}")
+           '<p class="lead">RFP や議事録から動く環境までを、<strong>AI のチームが作り、人が決めて</strong>進める仕組みの手引き。</p>']
+    if entry_figure():
+        out.append(f'<div class="pick"><h2>読む頁を選ぶ</h2><p>箱を押すと、その頁が開く。</p></div>\n{entry_figure()}')
+    users = table(USERS)
+    if users:
+        out.append(f"<h2>頁ごとに分かること</h2>\n{users}")
     rest = tuple((stem, t, "") for stem, t in titles.items() if stem not in ORDER and stem != TRIAL)
-    makers = listed(MAKERS + rest + ((TRIAL, TRIAL_NAME, TRIAL_NOTE),))
+    makers = table((("", MAKERS + rest + ((TRIAL, TRIAL_NAME, TRIAL_NOTE),)),))
     if makers:
         out.append(f'<div class="makers-entry">\n<h2>作る人・オーナー向け</h2>\n<p>汎用版そのものを直す人とオーナーが読む。使うだけなら読まなくてよい。</p>\n{makers}\n</div>')
     out.append('<p class="meta">原本は <a href="https://github.com/SAS-Sasao/growthnow-harness">リポジトリ</a> の docs/*.md。</p>')

@@ -1,173 +1,189 @@
 # 要件定義チーム
 
-要件定義チームは、RFP・議事録・問合せの回答から、要件定義書一式を原本の YAML と人が読む成果物として作る。この頁は手順だけをまとめる。
+<p class="lead">RFP・議事録・問合せの回答から、要件定義書の一式を作るチームである。設計チームは、ここで作った原本をそのまま読む。</p>
 
-| 項目 | 内容 |
-|---|---|
-| 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
-| 読む人 | 案件を始める PM・要件定義の担当 |
-| 関連 | [書き方の決まり](./rules.md)・[成果物の形](./deliverable-specs.md)・[はじめに](./guide-start.md)・[設計チーム](./guide-design.md)・[ハーネスの設計](./harness-design.md) |
+- **中身は 1 か所に書く**: 中身は原本（`docs/` の YAML）に書く。人が読む文書は、道具が原本から作る。
+- **手で直したら戻す**: 直した文書は `/doc-import` で原本に戻す。戻さないと、次に作り直したときに消える。
+- **答え待ちがあっても進む**: 答えの出ていない問合せは、一覧に残して進む。文書がそろわなければ、設計は始まらない。
 
-## このチームでできること
+## 場面から探す
 
-- RFP・議事録・問合せの回答から、業務要件・システム要件・非機能要件・技術スタックの案・PJ 計画・全体テスト計画を原本の YAML にする
-- 原本の YAML から、人が読む成果物（HTML・PowerPoint・Excel・公的な様式の Word・Excel）を作り、GitHub Pages で読めるようにする
-- 大規模の案件では、システム要件定義書をサブシステムごとに分ける
-- 成果物を見ながら話して直す（壁打ち）・手で直した文書を原本に戻す（取り込み）
-- 要件定義が一通りできたかを機械で確かめる（足りなければ設計チームは止まる）
-
-## PM が見る要点
-
-| 見る点 | 内容 |
-|---|---|
-| いつ回すか | RFP などの入力がそろった案件の最初（`/pj --until req`）。回答・議事録が来たときは改訂 |
-| 次へ進む条件 | `spec_check.py --ready design` が通る（文書の原本がそろう・中身がある・エラー 0 件）。PR をマージする。タグ `req/vN` は任意 |
-| PM が判断する所 | 問合せの客先への送付・用語の確定・サブシステムの分け方（大規模）・客先の承認の記録・Pages に顧客の情報を出してよいか |
-
-## 担当者の早見表
-
-| やりたいこと | コマンド・操作 | この頁の節 |
+| 今の場面 | 打つ物 | 終わると |
 |---|---|---|
-| 要件定義書一式を作る・直す | `/req-team` | [要件定義（初回）](#s-要件定義-初回) |
-| システム要件定義書をサブシステムに分ける | `/req-team --mode 分割` | [大規模の分割](#s-大規模-システム要件定義書をサブシステムごとに分ける-req-team-mode-分割) |
-| 成果物を読む・見た目を確かめる | Pages で開く | [人が読む成果物](#s-人が読む成果物-deliverables) |
-| 客先のレビュー指摘を取り込む | `/doc-import` | [レビュー指摘の取り込み](#s-客先のレビュー指摘を取り込む) |
-| WBS の行を作る・前後関係を直す | `/pj`（自動） | [WBS の行](#s-WBS-の行を作る-前後関係を直す) |
-| 設計に入れるかを確かめる | `spec_check.py --ready design` | [一通りできたかの確かめ](#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認) |
-| 特定の成果物を話しながら直す | `/doc-talk DOC-R01` | [文書の壁打ち](#s-文書の壁打ち-doc-talk) |
-| 手で直した文書・議事録・回答を取り込む | `/doc-import` | [取り込み](#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import) |
+| [RFP などの入力がそろった](./runbook.md#s-要件定義を回して-PR-を承認する)（実行手順書） | `/pj` | 要件定義書の一式ができる |
+| [問合せの回答・議事録が届いた](./runbook.md#s-客先の回答-議事録を反映する)（実行手順書） | `/doc-import` | 回答が記録され、直す所の候補が出る |
+| [設計に入れるかを確かめる](#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認) | `uv run python tools/spec_check.py --ready design` | 足りない物が分かる |
+| [文書を読む・手元で作り直す](#s-人が読む成果物-deliverables) | 案件のサイトを開く | 最新の文書と、PR の文書を読める |
+| [文書を話しながら直す](#s-文書の壁打ち-doc-talk) | `/doc-talk DOC-R01` | 直した文書の PR が出る |
+| [客先がレビュー指摘表を返してきた](#s-客先のレビュー指摘を取り込む) | `/doc-import` | 対応の要る指摘の一覧ができる |
+| [人が文書を直に直した](#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import) | `/doc-import` | 直しが原本に戻る |
+| [案件が大きく、1 冊では読みにくい](#s-大規模-システム要件定義書をサブシステムごとに分ける-req-team-mode-分割) | `/req-team --mode 分割` | サブシステムごとの版ができる |
+| [WBS に、設計から後の行が要る](#s-WBS-の行を作る-前後関係を直す) | 「進めて」 | 仮の行ができ、設計が始まる |
+
+<span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>`/` で始まる物と「進めて」は Claude Code に、`uv run` で始まる物はターミナルに打つ。どちらも案件のリポジトリで打つ。
+
+## チームの構成図
+
+担当は 4 つの段で原本を書き、段 5 で図を足す。道具の検査と別の AI のレビューを通ると、PR が出る。人は PR を読み、問合せを客先に出す。
+
+<p class="fig"><a href="./img/team-req.svg"><img src="./img/team-req.svg" alt="要件定義チームが、RFP などの入力から段ごとに原本を書き、検査とレビューを通して PR を出す流れの図" style="width:100%;height:auto"></a></p>
+
+図をクリックすると原寸で開く。
+
+## 人が決めること
+
+<span id="s-PM-が見る要点"></span>
+
+| 決めること | いつ | 気をつけること |
+|---|---|---|
+| 問合せを客先に出すか | 要件定義の PR を読んだ後 | 一覧は Excel で出る（`DOC-P11`） |
+| 用語 | 同じ | 候補を確定する |
+| 文書を Pages に出してよいか | 案件を作るとき | 非公開のリポジトリでも、サイトは公開になることがある |
+| サブシステムの分け方 | 大規模の案件だけ | 業務のまとまりで切る |
+| 足りないまま設計に入るか | 設計の前 | オーナーが決める |
+| 客先の承認を記録するか | 任意 | 設計は、この記録を待たない |
+
+## 段と担当
+
+<span id="s-要件定義-初回"></span>
+
+| 段 | 担当 | 作る物 | 置く所（`docs/01-requirements/`） |
+|---|---|---|---|
+| 1 何を作るか | `req-elicitor`・`stakeholder-analyst`・`scope-analyst` | RFP の項目・要望・範囲・用語の候補・問合せ | `00-input/`・`01-requests/`・`shared/` |
+| 2 業務要件 | `biz-analyst`・`stakeholder-analyst`・`scope-analyst`・`doc-visualizer` | 業務要件・業務フロー・関係者 | `02-business/` |
+| 3 システム要件 | `fr-analyst`・`nfr-analyst`・`system-architect` → `data-architect` | 機能要件・非機能要件・全体図・使う技術の案。機能要件の後に、データモデル（概念） | `03-system/` |
+| 4 計画 | `pm-planner`・`risk-manager`・`estimator`・`test-planner`・`migration-planner`・`infra-planner` | PJ 計画・リスク・見積・テスト計画・移行計画・インフラ方針 | `04-plan/` |
+| 5 図解 | `doc-visualizer` | 章ごとの図と、人が読む文書 | `deliverables/` |
+| レビュー | `req-reviewer` | 観点ごとの点と指摘 | PR の本文 |
+
+書いてよい場所と止められる操作は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。
+
+<details class="note" markdown="1">
+<summary>補足: 段 3 で出る「提案」</summary>
+
+アプリとして要る機能（ログインや操作の記録など）が要件に無いと、問合せ一覧に「提案」として出る。出し方の決まりは[成果物の形](./deliverable-specs.md#s-アプリとして要る機能の抜けの-提案)にある。
+
+```bash 案件のリポジトリ
+uv run python tools/common_check.py list      # 抜けと、当てはまった理由
+uv run python tools/common_check.py propose   # 抜けを、問合せの候補に書く
+uv run python tools/inquiries.py merge        # 候補に、問合せの番号を振る
+```
+
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
+</details>
+
+## 検査
+
+| 何を確かめるか | 道具・担当 | 通る条件 |
+|---|---|---|
+| 設計に入れるか | `spec_check.py --ready design` | 要件定義の文書の原本がそろい、中身があり、エラーが 0 件 |
+| 文書が原本と合うか | `render.py --check` | 無い文書・古い文書・抜けた記載事項が 0 件 |
+| 文書の見た目 | `visual_check.py` | はみ出し・重なりが無い |
+| 要件の中身 | `req-reviewer` | 観点ごとに 0.85 以上。届かなければ 1 回だけ直して、採点し直す |
+| サブシステムの割り当て | `spec_check.py`（記号 H） | 割り当て漏れ（H1）・知らない名前（H2）・定義の形の誤り（H3）が 0 件 |
 
 ## 手順
 
-### 要件定義（初回）
+### 要件定義が一通りできたかの確かめ（と、任意の要件の承認）
 
-<div class="steps" markdown="1">
+<p class="scene" markdown="1">場面: 要件定義の PR を読み、設計に進みたい。まだマージしていない。</p>
 
-1. RFP などの入力を用意する。
-2. `/pj --until req` を打ち、[聞かれること](./guide-start.md#s-聞かれること)に答える。
-3. ドラフトの PR を読む。
+**1. 要件定義の PR のブランチで、設計に入れるかを確かめる**
 
-</div>
-
-<div class="auto" markdown="1">
-
-最後に検査（`spec_check`）→ 人が読む形の生成（`render.py`）→ ドラフトの PR まで進んで止まる。段 3 では、アプリとして要る機能の抜けを問合せ一覧に[「提案」で出す](./deliverable-specs.md#s-アプリとして要る機能の抜けの-提案)。
-
-</div>
-
-<div class="check" markdown="1">
-
-- PR に書かれた検査の結果・レビューの点・問合せと未決・確かめていないこと
-
-</div>
-
-<details class="note" markdown="1">
-<summary>補足: 抜けの「提案」を手元で出すコマンド</summary>
-
-```bash
-uv run python tools/common_check.py list      # 抜けと当てはまった理由・提案の状態
-uv run python tools/common_check.py propose   # 未提案の抜けを問合せの候補（種類「提案」）に書く
-uv run python tools/inquiries.py merge        # リードが INQ を振る
+```bash 案件のリポジトリ（要件定義の PR のブランチ）
+uv run python tools/spec_check.py --ready design
 ```
 
-</details>
+起きること: 足りない物が出る。無ければ、設計に入れる。答えの出ていない問合せは、止める理由にならない。
 
-#### 大規模: システム要件定義書をサブシステムごとに分ける（`/req-team --mode 分割`）
+**2. PR をマージする**
 
-<p class="scene" markdown="1">場面: 機能要件が 60 件・画面が 30 枚を超える、開発側のチームが 2 つ以上ある、といった大規模の案件。分けなければ今までどおり 1 冊で作る。</p>
+承認のタグは要らない。
 
-| 決めること | 目安 |
+| 困ったとき | すること |
 |---|---|
-| 何本に分けるか | 2〜6 個。業務のまとまりで切り、1 つの業務を 2 つに割らない。業務ごとの機能・画面の数と使う人を見て決める |
-| 各サブシステムの名前・範囲・持ち主 | 名前は版の題になる（「システム要件定義書（受注と出荷）」）。持ち主は開発側のチームの呼び名 |
-| 共通の部分の持ち主 | ログイン・メニュー・非機能要件・アーキテクチャ・技術スタック・用語は共通の部分。全体の版に載り、アーキテクトが持つ |
-
-<div class="steps" markdown="1">
-
-1. リードが PM と分け方を決め、`system-architect` が `architecture.yaml` に `subsystems` を書く。
-2. 機能要件の業務・画面の業務と載る機能から出た割り当ての案を、PM と直して原本に書く。
-3. 段 3 以降は、サブシステムごとに `fr-analyst` を立てて並べて回せる。共通の行は `system-architect`・`nfr-analyst` が持ち、サブシステムの担当は直さない。
-4. 検査の H を 0 にする。
-
-</div>
-
-<div class="auto" markdown="1">
-
-全体の版（DOC-R02。0 章にサブシステムの構成の図・一覧・やり取り）とサブシステム別の版（DOC-R02-SS01 …）を HTML・PowerPoint・Excel で作り、成果物一覧にも並べる。全体の版とサブシステム別の版の両方を visual-check で見る。
-
-</div>
-
-<div class="check" markdown="1">
-
-- 分ける本数と、各サブシステムの名前・範囲・持ち主
-- 割り当ての案
-
-</div>
+| 作ったはずの文書が、足りないと出る | `main` で打っている。マージの前は、PR のブランチで打つ |
+| 足りない物があるまま進めたい | オーナーが「足りないまま進めて」と言う。足りない物と、進めると言った人が記録に残る |
+| 客先の承認を残したい | [実行手順書](./runbook.md#s-要件定義を回して-PR-を承認する)の補足のとおりに、タグ `req/vN` を打つ |
 
 <details class="note" markdown="1">
-<summary>補足: コマンドと検査の記号</summary>
+<summary>補足: 承認した後に、要件を直すとき</summary>
 
-- `uv run python tools/subsystems.py survey` で業務ごとの機能・画面の数と使う人を見る
-- `uv run python tools/subsystems.py suggest` が案を出し、`apply` で原本に書く
-- 検査の H は、割り当て漏れ H1・知らないサブシステム H2・定義の形 H3。ふだんは警告。承認の検査（`--release req`）では、H2 は高（直す）、H1・H3 は中（直すか残す理由を書く）
-- `subsystems` の形は req-docs の `schemas.md`「サブシステム」。詳しい手順は `/req-team` の `references/subsystems.md`
+`docs/00-project/revisions.yaml` に、次の版の行を足す。中身は、全部の文書の改版履歴になる。
+
+| 欄 | 書く物 |
+|---|---|
+| `summary` | その版で変えたこと |
+| `kind` | `内容` か `誤字・体裁`。開発側の PM が決める |
+| `reason` | 変えた理由 |
+| `approved_by` | 承認した人 |
+
+| 種別 | 承認する人 |
+|---|---|
+| 内容 | 発注元の承認を取り直す |
+| 誤字・体裁 | 開発側の PM が承認し、直した所を発注元に知らせる。発注元が内容の直しだと言えば、内容にする |
 
 </details>
+
+次へ: [設計](./runbook.md#s-設計を承認して-仕様書を凍結する)。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 人が読む成果物（`deliverables/`）
 
-人が読む成果物は、原本の YAML（`docs/`）とは分けて `deliverables/` に出る。置き場所と形式は[成果物の形](./deliverable-specs.md)にある。
+<p class="scene" markdown="1">場面: できた文書を読む。手元で作り直して、見た目を確かめる。</p>
 
-<div class="steps" markdown="1">
+**1. 案件のサイトを開く**
 
-1. `https://{owner}.github.io/{リポジトリ}/` を開く。main の文書がトップに出る。
-2. 開いている PR の文書は `pr/{番号}/` のプレビューで読む（「まだ承認していない」の帯つき。PR の画面では HTML は描画されない）。
-3. 直したい所は[文書の壁打ち](#s-文書の壁打ち-doc-talk)で直す。
+| 読む物 | 開く所 |
+|---|---|
+| `main` の文書 | `https://{owner}.github.io/{リポジトリ}/` |
+| 開いている PR の文書 | 上の URL の後ろに `pr/{番号}/` を付ける。「まだ承認していない」の帯が付く |
 
-</div>
+PR の画面では、HTML は文書として表示されない。
 
-<div class="auto" markdown="1">
+**2. 直したい所があれば、話して直す**
 
-チームは原本の YAML から文書を作り、最後に見た目を確かめ、原本と一緒にコミットする。
-
-</div>
-
-<div class="check" markdown="1">
-
-- 顧客の情報を Pages に出してよいか、先に決める（`/new-project` の Q5）。非公開のリポジトリでも、Pages のサイトは公開になることがある（GitHub のプランによる）
-
-</div>
+[文書の壁打ち](#s-文書の壁打ち-doc-talk)へ進む。
 
 <details class="note" markdown="1">
-<summary>補足: 手元で作り直す・見た目を確かめるコマンド</summary>
+<summary>補足: 手元で作り直す・見た目を確かめる</summary>
 
 ```bash 案件のリポジトリ
-uv run python tools/render.py            # deliverables/ に書く（HTML・PowerPoint・Excel・公的な様式。入口はこの 1 本）
-uv run python tools/render.py --check    # 生成物が無い・古い・記載事項の網羅に残りがある、ならエラー
+uv run python tools/render.py            # 全部の文書を作り直す
+uv run python tools/render.py --check    # 無い・古い文書があればエラー
+uv run python tools/visual_check.py      # 画像にして崩れを見る（画像は .claude/state/visual/）
+uv run python tools/visual_check.py --changed-from main   # main から変わった文書だけ
 ```
 
-```bash 案件のリポジトリ
-uv run python tools/visual_check.py             # deliverables/ を撮って崩れを見る（画像は .claude/state/visual/）
-uv run python tools/visual_check.py --changed-from main   # main から変わった文書だけ（PR の CI と同じ絞り方）
-```
-
-`docs/documents.yaml` の様式どおりに出る。どの YAML がどの文書の何章になるかは、各 YAML の先頭の `meta.renders_to` に書いてある。1 つの YAML が複数の文書の元になってよい。
+どの YAML がどの文書の何章になるかは、各 YAML の先頭の `meta.renders_to` に書いてある。形と様式は `docs/documents.yaml` が決める。
 
 </details>
 
 <details class="note" markdown="1">
 <summary>補足: PR の CI が見る範囲</summary>
 
-PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。形式の組（xlsx・pptx と docx・html）ごとの job に分け、件数の多い xlsx はさらに 3 つに分けて同時に回し、結果は `visual-check` の job が 1 つにまとめて PR に書く。上限は組ごとに 60 分。最後まで回らなかった組は、書き込みのその組の所に「打ち切り」と出る。
+| PR で変わった物 | `visual-check` が見る範囲 |
+|---|---|
+| 文書だけ | 変わった文書だけ |
+| 見る側の道具・`templates/`・workflow | 全部の文書 |
+
+全部を見たいときは、Actions から `visual-check` を手で動かす。形式ごとの組に分けて同時に回す。上限は組ごとに 60 分である。終わらなかった組は、PR に「打ち切り」と出る。
 
 </details>
 
 <details class="note" markdown="1">
-<summary>補足: 画像にする道具（Office・LibreOffice）</summary>
+<summary>補足: 画像にする道具（LibreOffice と Office）</summary>
 
-`visual_check` の既定は LibreOffice である。手元の Windows に Office（PowerPoint・Word・Excel）があるときは、`--engine office` を指定すれば本物の Office で画像にできる（WSL から PowerShell の COM で動かす。`uv run python tools/office_export.py --check` で使えるかが分かる）。LibreOffice では出ない崩れ（PowerPoint の線のずれ・表の行の高さ）がある。本物の Office はオーナーの指定があるときだけ使う（`--engine libreoffice|office|auto`）。CI には Office が無い。
+ふだんは LibreOffice で画像にする。
 
-LibreOffice は sudo が使えれば `sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress`。使えなければ、公式の deb をホームの下に展開して `soffice` を PATH に通す。
+| 使う物 | いつ | 用意 |
+|---|---|---|
+| LibreOffice（既定） | いつも。CI もこれだけ | `sudo apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress` |
+| Windows の Office | オーナーが指定したときだけ。線のずれや行の高さなど、LibreOffice では出ない崩れが分かる | `uv run python tools/office_export.py --check` で使えるかを見る。`visual_check.py` に `--engine office` を付ける |
+
+`sudo` が使えなければ、公式の配布物をホームの下に置く。
 
 ```bash 手元（sudo なし）
 curl -LO https://download.documentfoundation.org/libreoffice/stable/{版}/deb/x86_64/LibreOffice_{版}_Linux_x86-64_deb.tar.gz
@@ -180,335 +196,337 @@ soffice --headless --version
 
 </details>
 
-#### 客先のレビュー指摘を取り込む
-
-<p class="scene" markdown="1">場面: 客先がレビュー指摘表（DOC-P15。Excel の台帳）に指摘を書いた。台帳の欄は[成果物の形](./deliverable-specs.md#s-レビュー指摘表-DOC-P15-の-Excel-の台帳)。</p>
-
-<div class="steps" markdown="1">
-
-1. 雛形（文書ごとのフォルダの `_レビュー/雛形/`）を共有の場に置き、客先と回す。
-2. 共有の場から落とした台帳を `deliverables/_incoming/review/` に置く。
-3. `/doc-import` を打つ。
-4. 確認の一覧と、対応が要る指摘の一覧を確かめる。
-5. 指摘は状態を完了か対応しない（客先が合意したもの）にして閉じる。完了の条件（残り 0 件・重要度「高」の再レビュー・要望と確認の依頼の起票・横展開の直し）を満たしたら、客先がヘッダの完了日を入れる。
-6. レビュー・指摘の対応・確認をした人は、発注元の人も開発側の人も「レビューの記録」のシートに、1 人 × 1 回 × 1 作業で 1 行ずつ、かけた工数（時間）を書く。発注元は「回の結論」に結論を書く。
-7. 工数の合計（回ごと・所属ごと・人ごと）と指摘の密度・レビューの密度・指摘効率は、台帳の「集計」のシートと全シート集計に出る。工数のある行に回・氏名・作業の空きがあると取り込まない。
-
-</div>
-
-<div class="auto" markdown="1">
-
-台帳・行・欄を示した確認の一覧を出し、集計・WBS の案・対応が要る指摘の一覧を作る。適用すると、最新の台帳をその文書のフォルダの `_レビュー/` に入れ、全シート集計を作り直す。
-
-</div>
-
-<div class="check" markdown="1">
-
-- 確認の一覧の「前の形」の知らせ
-- WBS の案（章ごとの行に分かれているときは案だけ出る）
-
-</div>
-
-<details class="note" markdown="1">
-<summary>補足: Skill の中で回すコマンド</summary>
-
-```bash 案件のリポジトリ
-uv run python tools/review_sheet.py check          # 台帳・行・欄を示した確認の一覧
-uv run python tools/review_sheet.py import         # 集計・WBS の案・対応が要る指摘の一覧
-uv run python tools/review_sheet.py import --apply
-```
-
-</details>
-
-#### WBS の行を作る・前後関係を直す
-
-<p class="scene" markdown="1">場面: 要件の承認の後と、設計の終わり。WBS の列と段は[成果物の形](./deliverable-specs.md#s-WBS-DOC-P02-の-Excel)。</p>
-
-<div class="steps" markdown="1">
-
-1. 想定の画面と機能要件から、設計以降の仮の行を作る。
-2. 設計の終わりに、設計の原本の行で仮の行を置き換える。
-3. 差を見てから書き込む。既存の行は消えない。
-4. 前後関係の破れと直す案を見て、書き込む。
-5. 仮の行に日付と担当を割り振る。
-
-</div>
-
-<div class="check" markdown="1">
-
-- 人が日付を書いた行を動かす案（自動では書かない）
-- 「計画がフェーズに入りきらない」のエラー。フェーズの期間・作業の量・前後関係は人が決める
-
-</div>
-
-<details class="note" markdown="1">
-<summary>補足: コマンド</summary>
-
-```bash 案件のリポジトリ
-uv run python tools/wbs_plan.py from-catalog        # 目録の文書から起こす行の差を見る（--write で書く）
-uv run python tools/wbs_plan.py from-requirements   # 仮の行の差を見る（--write で書く）
-uv run python tools/wbs_plan.py from-design         # 設計の原本の行の差を見る（--write で書く）
-uv run python tools/wbs_plan.py deps                # 前後関係の破れと直す案（--write で書く）
-```
-
-人の日付の行も書くときは `--move-human` を付ける。
-
-</details>
-
-### 要件定義が一通りできたかの確かめ（と、任意の要件の承認）
-
-要件のタグ（`req/vN`）は設計の前提にしない。設計チームは入口で、要件定義が一通りできているかだけを確かめる。
-
-<div class="steps" markdown="1">
-
-1. PM がドラフトの PR を読む。問合せ一覧（`deliverables/10-PJ管理/DOC-P11_問合せ一覧/` の Excel）を顧客に出し、用語の候補を確定する。
-2. 設計に入れるかを確かめる。目録の要件定義の文書の原本がそろい、中身が空でなく、検査のエラーが 0 件であること。通ったら PR をマージする。
-3. 足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。
-4. 任意: 客先の承認を残すときは、`docs/00-project/revisions.yaml` に `summary`（その版で何を変えたか）と `approved_by`（承認者）を書く。手元で `spec_check.py --release req` のエラーを 0 件にし（高は直す。中は直すか[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書く）、`--record-gate req/vN` でゲートの記録を足して `main` に入れてから、Actions の `req-release` を版の番号を入れて実行する。
-5. 承認の後に直すときは、`revisions.yaml` に次の版（例 `req/v2`）の行を足し、改訂の種別 `kind`（`内容` / `誤字・体裁`。開発側の PM が決める）・理由 `reason`・承認者 `approved_by` を書く。内容の改訂は発注元の承認を取り直す。誤字・体裁だけの直しは開発側の PM が承認し、直した箇所を発注元に知らせる（発注元が内容の改訂だと申し出たら内容の改訂にする）。承認してから `req-release` で版の番号を打つ。
-
-</div>
-
-<div class="auto" markdown="1">
-
-答えの出ていない問合せは一覧に出るだけで止めない。足りないまま進むときは、足りないものと進めると言った人を実行の記録に残す。`req-release` は検査（`--release req`）が通ればタグ `req/v1` を打つ。`revisions.yaml` の内容は全部の成果物の改版履歴になる。
-
-</div>
-
-<details class="note" markdown="1">
-<summary>補足: コマンド</summary>
-
-```bash 案件のリポジトリ
-uv run python tools/spec_check.py --ready design  # 設計に入れるか（足りなければ終了コード 1 と足りないもの）
-uv run python tools/spec_check.py --release req   # 任意: 要件のタグを打てるかを手元で見る
-uv run python tools/spec_check.py --release req --record-gate req/v1   # 任意: 通ったらゲートの記録を足す
-gh workflow run req-release -f version=1          # 任意: 承認の記録（タグは workflow だけが打つ）
-gh run list --workflow req-release --limit 1      # 結果を見る
-```
-
-</details>
-
-### 2 回目以降（改訂）
-
-改訂の入口（`/pj --mode 改訂`）と影響の範囲（`impact.py`）は、[設計チームの頁](./guide-design.md)の「2 回目以降（改訂）」にまとめてある。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 文書の壁打ち（`/doc-talk`）
 
-<p class="scene" markdown="1">場面: 成果物（HTML・Word・Excel・PowerPoint）を見ながら「ここをこう直したい」と話して直す。</p>
+<p class="scene" markdown="1">場面: 文書を見ながら「ここをこう直したい」と話して直す。</p>
 
-<div class="steps" markdown="1">
+打つ順は[実行手順書](./runbook.md#s-レビューの指摘を受けて-成果物を直す)にある。ここでは、AI がどこを直すかを書く。
 
-1. `/doc-talk DOC-R01` を打つ（`/pj` の入口で「壁打ち」を選んでもよい）。
-2. 直したい所を 1 件ずつ話す。
-3. 前と後の画像を見て OK を出す。同じ箇所で 3 回往復したら、案を 2〜3 個の画像で並べて選ぶ。
-4. 区切りでドラフトの PR に積まれるので、読む。
-
-</div>
-
-<div class="auto" markdown="1">
-
-チームは編成しない（既定の上限は 60 分）。1 件ごとに作り直し、前と後の画像を見せる。PR の本文に、直した指摘・決定・問合せの候補・汎用版への要望・Pages のプレビューの URL を書く。
-
-| 指摘の種類 | AI が直す場所 |
+| 指摘の種類 | AI が直す所 |
 |---|---|
-| 中身（何が正しいか） | 原本の YAML。人が決めたことは決定の記録（DC）に残す。迷っていること・発注元に聞くことは問合せの候補にする |
-| 見せ方（図・表の体裁） | 目録 `docs/documents.yaml` の `figures`・`layout`、`docs/templates/templates.yaml`、`docs/lists.yaml` |
-| 図の元が足りない（分岐が無い・箱の文字が長い） | 原本の YAML（業務の流れ `flow`・短い名前 `label`・AR の `kind`） |
-| 生成器・様式の不具合（線が崩れる等） | **案件では直さない**（同期で消える）。`docs/00-project/harness-feedback.yaml` に汎用版への要望（HF）として残す |
+| 中身（何が正しいか） | 原本の YAML。決めたことは決定の記録に、迷うことは問合せの候補に残す |
+| 見せ方（図・表の体裁） | `docs/documents.yaml`・`docs/templates/templates.yaml`・`docs/lists.yaml` |
+| 図の元が足りない（分岐が無い・箱の字が長い） | 原本の YAML の流れと、短い名前 |
+| 文書を作る道具の不具合 | 案件では直さない。直しても同期で消える。`docs/00-project/harness-feedback.yaml` に、汎用版への要望として残す |
 
-</div>
+- 同じ所で 3 回往復したら、案が 2〜3 個の画像で並ぶ。そこから選ぶ
+- 上限は 60 分である
+- 区切りごとに、ドラフトの PR に積まれる
 
 <details class="note" markdown="1">
-<summary>補足: 汎用版の担当が要望を集めるコマンド</summary>
-
-汎用版の担当は、案件から要望を集めて汎用版を直し、`/sync-projects` で戻す。
+<summary>補足: 汎用版の担当が、要望を集めるとき</summary>
 
 ```bash 汎用版のリポジトリ
-uv run python bin/collect_feedback.py           # 未対応の要望を案件ごとに並べる
+uv run python bin/collect_feedback.py           # 対応していない要望を、案件ごとに並べる
 uv run python bin/collect_feedback.py --all --json
 ```
 
+直した物は `/sync-projects` で案件に戻す。
+
 </details>
 
-### 手で直した文書・議事録・問合せの回答の取り込み（`/doc-import`）
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
-人が直接直した文書は、そのままでは次の作り直しで消える（生成物は原本の YAML から毎回作り直すため）。`/doc-import` で直しを原本の YAML に戻してから、全文書を作り直す。同じ項目を使う他の文書にも直しが出る。
+### 客先のレビュー指摘を取り込む
 
-人が置くものは全部 `deliverables/_incoming/` の下に揃える。`/doc-import` がフォルダの種類で振り分ける。要件定義の PR がマージされた後でも、置けば取り込める。
+<p class="scene" markdown="1">場面: 客先が、レビュー指摘表（`DOC-P15`。Excel）に指摘を書いた。</p>
 
-| 置き場所（`deliverables/_incoming/` の下） | 置くもの |
-|---|---|
-| 直下 | 手で直した文書（PowerPoint・Excel・HTML・Word） |
-| `minutes/` | 議事録（.md・.txt・.docx・.pdf） |
-| `inquiries/` | 客先が回答を書いて返した問合せ一覧の Excel |
-| `review/` | [レビュー指摘表](#s-客先のレビュー指摘を取り込む) |
+**1. 指摘表の雛形を、客先と共有する**
 
-#### 手で直した文書を取り込む
+雛形は、文書ごとのフォルダの `_レビュー/雛形/` にある。
 
-<div class="steps" markdown="1">
+**2. 名前と工数を書いてもらう**
 
-1. 直した文書を `deliverables/_incoming/` に置く（生成したときの名前のまま。例 `DOC-R02_システム要件定義書.pptx`）。
-2. `/doc-import` を打つ。
-3. 取り込みの案（文書の場所 → 原本の項目 → 前と後）を確かめて承認する。候補が複数の差は選ぶ。
-4. ドラフトの PR を読む。
+「指摘」のシートの上の欄に、レビューした人と対応した人が名前を書く。その左に、かけた時間を書く。発注元は、対象の版・レビュー日・結論も書く。指摘が 0 件でも書く。
 
-</div>
+**3. 戻ってきた指摘表を `deliverables/_incoming/review/` に置く**
 
-<div class="auto" markdown="1">
+**4. 取り込む**
 
-原本の YAML に書き戻し、全文書を作り直し、`spec_check`・`render --check`・`visual_check` を回す。置いた文書と案は `deliverables/_incoming/done/{日時}/` に移し、ドラフトの PR を出す。
-
-</div>
-
-| 差の種類 | 扱い |
-|---|---|
-| 取り込める差 | 直した文字を持つ原本の項目が 1 つに決まった。書き戻す |
-| 候補が複数・食い違い | 同じ文字の項目が複数ある（名前と短い名前が同じ等）・同じ項目を 2 か所で違う値に直した。人が選ぶ |
-| 取り込めない差 | 行・図形・枚を足した・消した、生成器が数えた数、複数の項目にまたがる直し、図の中の文字。原本の YAML を直すか `/doc-talk` で直す |
-
-<details class="note" markdown="1">
-<summary>補足: コマンドと、書き戻しの仕組み</summary>
-
-```bash 案件のリポジトリ（Skill の中で回すもの）
-uv run python tools/doc_import.py --init        # 置き場所と説明（README）を作る
-uv run python tools/doc_import.py               # 取り込みの案を out/doc-import/plan.md・plan.json に出す（原本は変えない）
-uv run python tools/doc_import.py --apply       # 取り込める差を書き戻し、作り直し、done/ に移す
-uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json   # 候補を choose で選んだ案で書き戻す
+```claude 案件のリポジトリ
+/doc-import
 ```
 
-- どの項目に戻すかは、文字の一致に、同じ行・図形の ID と名前・表の列の見出し・その文書の元の YAML かを重ねて決める（生成器は「どの項目から作ったか」を記録していない）
-- 人の呼び名・文の中の名前は、元の項目（役割・短い名前）に戻す。ID は書き換えない
-- 書き戻しは値の文字の範囲だけを置き換える（コメント・並び・書き方は残る）
-- 誰が直したかは原本には書かず、`done/{日時}/plan.md`（文書のプロパティの最終更新者か `--by`）と PR の本文に残す
-- `_incoming/` は名前が `_` で始まるので Pages に出ない。render.py・visual_check も生成物として扱わない
+起きること: 確かめる所の一覧、対応の要る指摘の一覧、集計、WBS の行の案が出る。
 
-</details>
+**5. 案を確かめ、承認する**
 
-#### 議事録と問合せの回答を取り込む
+起きること: 最新の指摘表が文書のフォルダの `_レビュー/` に入り、ドラフトの PR が出る。
 
-<div class="steps" markdown="1">
+**6. ドラフトの PR を読み、マージする**
 
-1. 議事録は `minutes/`、回答の入った問合せ一覧の Excel は `inquiries/` に置く。
-2. `/doc-import` を打つ。
-3. 案を確かめる。当てられない回答は問合せの番号を指定する。
-4. 新しい PR を読む。
+よければ「Ready for review」を押し、マージする。
 
-</div>
+**7. 指摘に対応し、状態を「完了」か「対応しない」にする**
 
-<div class="auto" markdown="1">
+「対応しない」は、客先が合意した物だけである。
 
-案を作る（問合せの回答・影響の候補・確かめた（変えない）・新しい問合せの候補・決まったこと・宿題・入力の整理・知らせ）。承認の後は、問合せ一覧の回答・決定の記録・課題管理簿・入力の整理・候補だけを書く。狙った値以外が変わっていないかを確かめる。作り直しの前後を比べ、変わった生成物が「書いた原本を使う文書」だけか（理由の無い変化 0 件）を確かめる。置いたものと案は `done/{日時}/{種類}/` に移す。
+**8. 全部閉じたら、客先が完了日を入れる**
 
-</div>
+残りが 0 件で、重要度「高」の再レビュー・要望と確認の依頼の起票・ほかの所の同じ直しが済んでいることが条件である。
 
 <div class="check" markdown="1">
 
-- 影響の候補（根拠あり。書き換えない）。要件をどう直すかは人が決める
-- 知らせ（客先が足した列や行。足した行は問合せの候補になる）
-- PR の本文の件数・変わった問合せ・案のまま残したもの
+- 確かめる所の一覧に「前の形」の知らせが無いか
+- WBS の行の案。章ごとの行に分かれているときは、案だけが出る
+
+</div>
+
+| 困ったとき | すること |
+|---|---|
+| 取り込まれず、工数の名前が無いと出た | 工数を書いた欄に、名前を書いてもらう |
+| 2 回目のレビューがある | 同じ 1 枚に続けて書く |
+
+<details class="note" markdown="1">
+<summary>補足: ターミナルから打つとき</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/review_sheet.py check           # 確かめる所の一覧
+uv run python tools/review_sheet.py import          # 集計・WBS の案・対応の要る指摘
+uv run python tools/review_sheet.py import --apply  # 適用する
+```
+
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
+</details>
+
+欄の意味は[成果物の形](./deliverable-specs.md#s-レビュー指摘表-DOC-P15-の-Excel-の台帳)にある。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+### 手で直した文書・議事録・問合せの回答の取り込み（`/doc-import`）
+
+<span id="s-手で直した文書を取り込む"></span><span id="s-議事録と問合せの回答を取り込む"></span>
+<p class="scene" markdown="1">場面: 人が直した文書・議事録・客先の回答を、原本に戻す。</p>
+
+打つ順は実行手順書にある（[直した文書](./runbook.md#s-客先が手で直した文書を取り込む)・[回答と議事録](./runbook.md#s-客先の回答-議事録を反映する)）。ここでは、置く所と、取り込める物を書く。
+
+| 置く物 | 置く所（`deliverables/_incoming/` の下） |
+|---|---|
+| 手で直した文書（PowerPoint・Excel・HTML・Word） | 直下。名前は変えない |
+| 議事録（.md・.txt・.docx・.pdf） | `minutes/` |
+| 回答の入った問合せ一覧の Excel | `inquiries/` |
+| レビュー指摘表 | `review/`（[手順](#s-客先のレビュー指摘を取り込む)） |
+| WBS の Excel。1 つだけ | `wbs/`（[手順](./guide-pj.md#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積)） |
+
+取り込んだ物と案は、`done/{日時}/` に移る。要件定義の PR をマージした後でも、置けば取り込める。
+
+| 直した所 | 扱い |
+|---|---|
+| 当たる項目が 1 つに決まった | 原本に書き戻す。同じ項目を使うほかの文書も直る |
+| 当たる項目が複数ある・2 か所で違う値に直した | 人が選ぶ |
+| 行・図形・枚の増減、道具が数えた数、図の中の文字 | 取り込めない。`/doc-talk` で直す |
+
+議事録と回答では、要件の行は書き換えない。影響の候補だけを出し、どう直すかは人が決める。客先が足した行は、問合せの候補になる。
+
+<details class="note" markdown="1">
+<summary>補足: 議事録の書き方</summary>
+
+- 「日時: 」の行を入れる
+- 「確認事項」「要望」「決定事項」「宿題」の見出しで分ける
+- 見出しの無い発言は、問合せの番号か、問いの名前（「…」）があるときだけ、回答として読む
+
+問合せ一覧の Excel には、回答・回答日・回答者の列がある。回答は、問合せの番号で当てる。
+
+</details>
+
+<details class="note" markdown="1">
+<summary>補足: ターミナルから打つとき</summary>
+
+```bash 案件のリポジトリ（手で直した文書）
+uv run python tools/doc_import.py --init    # 置く所と説明を作る
+uv run python tools/doc_import.py           # 案を out/doc-import/ に出す（原本は変えない）
+uv run python tools/doc_import.py --apply   # 書き戻し、作り直し、done/ に移す
+uv run python tools/doc_import.py --apply --plan out/doc-import/plan.json   # 選んだ案で書き戻す
+```
+
+```bash 案件のリポジトリ（議事録と回答）
+uv run python tools/intake.py --init        # 置く所と説明を作る
+uv run python tools/intake.py               # 案を out/intake/ に出す（原本は変えない）
+uv run python tools/intake.py --apply --plan out/intake/plan.json   # 確かめた案で書く
+```
+
+案の `plan.json` では、`status` を `ok` か `skip` にする。当てられない回答は、`inq` に問合せの番号を入れる。
+
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
+</details>
+
+<details class="note" markdown="1">
+<summary>補足: 書き戻しの仕組み</summary>
+
+- 戻す項目は、文字の一致・同じ行・図形の名前・列の見出し・その文書の元の YAML を重ねて決める
+- 値の文字だけを置き換える。コメント・並び・ID は変えない
+- 直した人の名前は、原本でなく `done/` の案と PR の本文に残る
+- `_incoming/` の中は、Pages に出ない
+- 書いた後に、理由の無い変化が 0 件であることを確かめる
+
+</details>
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+### 大規模: システム要件定義書をサブシステムごとに分ける（`/req-team --mode 分割`）
+
+<p class="scene" markdown="1">場面: 機能要件が 60 件を超える、画面が 30 枚を超える、開発側のチームが 2 つ以上ある。分けなければ、1 冊のまま作る。</p>
+
+**1. 分割を頼む**
+
+```claude 案件のリポジトリ
+/req-team --mode 分割
+```
+
+起きること: 業務ごとの機能と画面の数、使う人、割り当ての案が出る。
+
+**2. 分け方を決める**
+
+| 決めること | 目安 |
+|---|---|
+| 何本に分けるか | 2〜6 本。1 つの業務を 2 つに割らない |
+| 名前 | 文書の題になる（「システム要件定義書（受注と出荷）」） |
+| 持ち主 | 開発側のチームの呼び名 |
+| 共通の部分の持ち主 | アーキテクト。ログイン・メニュー・非機能要件・使う技術・用語は、全体の版に載る |
+
+**3. 割り当ての案を確かめ、承認する**
+
+起きること: 全体の版（`DOC-R02`）と、サブシステムごとの版（`DOC-R02-SS01` から）ができる。ドラフトの PR が出る。
+
+**4. ドラフトの PR を読み、マージする**
+
+よければ「Ready for review」を押し、マージする。
+
+<div class="check" markdown="1">
+
+- 分ける本数と、サブシステムの名前・範囲・持ち主
+- 機能と画面の割り当て
+
+</div>
+
+| 困ったとき | すること |
+|---|---|
+| H1（割り当て漏れ）・H3（定義の形）と出た | 直す。直さないなら、残す理由を書く |
+| H2（知らないサブシステム）と出た | 直す。残す理由では、承認の検査を通らない |
+
+<details class="note" markdown="1">
+<summary>補足: ターミナルから打つとき</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/subsystems.py survey    # 業務ごとの機能・画面の数と、使う人
+uv run python tools/subsystems.py suggest   # 割り当ての案
+uv run python tools/subsystems.py apply     # 案を原本に書く
+```
+
+分け方は `architecture.yaml` の `subsystems` に入る。要件の担当は、サブシステムごとに並べて動ける。共通の行は `system-architect` と `nfr-analyst` だけが直す。
+
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
+</details>
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+### WBS の行を作る・前後関係を直す
+
+<p class="scene" markdown="1">場面: 要件定義の PR をマージした。設計から後の行が、WBS にまだ無い。</p>
+
+**1. 「進めて」と打つ**
+
+```claude 案件のリポジトリ
+進めて
+```
+
+起きること: 案件リードが、想定の画面と機能から、設計から後の仮の行を作る。今ある行は消えない。
+
+**2. 仮の行に、日付と担当を割り振る**
+
+起きること: 設計の終わりに、設計チームが仮の行を、設計に合わせた行に置き換える。
+
+**3. 設計の PR と一緒に、承認してマージする**
+
+行の変更は、設計の PR に入る。順は[実行手順書](./runbook.md#s-設計を承認して-仕様書を凍結する)にある。
+
+<div class="check" markdown="1">
+
+- 人が日付を書いた行を動かす案。自動では書き換えない
+- 「計画がフェーズに入りきらない」と出たら、期間・作業の量・前後関係のどれを変えるか
 
 </div>
 
 <details class="note" markdown="1">
-<summary>補足: コマンドと、議事録の書き方</summary>
+<summary>補足: ターミナルから打つとき</summary>
 
-```bash 案件のリポジトリ（Skill の中で回すもの）
-uv run python tools/intake.py --init            # 置き場所（minutes/・inquiries/）と説明（README）を作る
-uv run python tools/intake.py                   # 取り込みの案を out/intake/plan.md・plan.json に出す（原本は変えない）
-uv run python tools/intake.py --apply --plan out/intake/plan.json   # 人が確かめた案で書き、作り直し、done/ に移す
+`--write` を付けなければ、差を見るだけである。
+
+```bash 案件のリポジトリ
+uv run python tools/wbs_plan.py from-requirements   # 要件から、仮の行を作る
+uv run python tools/wbs_plan.py from-design         # 設計から、行を置き換える
+uv run python tools/wbs_plan.py deps                # 前後関係の破れと、直す案
 ```
 
-- 案の前に `render.py --check` で、前の生成物が原本と合っていることを確かめる
-- 問合せの回答は INQ 番号で対応づける（回答・回答日・回答者・どこから）。plan.json の status を ok / skip、当てられない回答は inq に INQ 番号を入れる。候補は merge で INQ になる
-- 影響の候補は、問合せの止まるもの・問合せを指す行・文が名指しした行。参照しているだけ・名前が出るだけの行は「確かめた（変えない）」
-- 議事録は「日時: 」の行と「確認事項」「要望」「決定事項」「宿題」の見出しで分ける。見出しの無い発言は、問合せの番号か問いの名前（「…」）があれば回答として扱い、無ければ取り込まない
-- 問合せ一覧の Excel には回答・回答日・回答者の列がある
+`deps` で人の日付の行も書くときは、`--write --move-human` を付ける。書いたら `uv run python tools/render.py` で Excel を作り直し、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
 
 </details>
 
-## チームの構成図
+列の意味は[成果物の形](./deliverable-specs.md#s-WBS-DOC-P02-の-Excel)に、Excel での直し方は[PJ 管理](./guide-pj.md#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積)にある。
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 16・Skill 9・hooks 9・道具 22。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
-<p class="fig"><a href="./img/team-req.svg"><img src="./img/team-req.svg" alt="要件定義チームの構成の図" style="width:100%;height:auto"></a></p>
-
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
-
-## 入口のコマンド
-
-| コマンド | いつ | 備考 |
-|---|---|---|
-| `/pj --until req` | 初回 | 要件定義まで回す。ふだんは `/pj` の Q&A で選ぶ |
-| `/req-team` | 直接起動 | 要件定義書一式を作る・直す。大規模は `--mode 分割` |
-| `/doc-talk` | 壁打ち | 成果物を見ながら話して直す |
-| `/doc-import` | 取り込み | 手で直した文書・議事録・問合せの回答を原本に戻す |
-| `spec_check.py --ready design` | 確かめ | 設計に入れるか |
-
-## 段と担当
-
-| 段 | 担当 | 出すもの（`docs/01-requirements/`） |
-|---|---|---|
-| 1 何を作るか | `req-elicitor`・`stakeholder-analyst`・`scope-analyst` | `00-input/`（RFP 項目・入力の整理）・`01-requests/`（要望・スコープと未決）・`shared/`（用語の候補・問合せ） |
-| 2 業務要件 | `biz-analyst` | `02-business/`（業務要件・業務フロー・ステークホルダー） |
-| 3 システム要件 | `fr-analyst`・`nfr-analyst`・`system-architect`・`data-architect` | `03-system/`（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案・**データモデル（概念）**〈`data-model.yaml` → DOC-R04。data-architect は機能要件が書けてから〉） |
-| 4 計画 | `pm-planner`・`risk-manager`・`estimator`・`test-planner`・`migration-planner`・`infra-planner` | `04-plan/`（PJ 計画・課題とリスク・見積もり・全体テスト計画と総合テストの観点・移行計画・**インフラ方針**〈`infra-policy.yaml` → インフラ方針書 DOC-I01〉） |
-| レビュー | `req-reviewer`（観点ごとに採点） | 点と指摘。不合格なら 1 回だけ直して採点し直す |
+<span id="s-2-回目以降-改訂"></span>
 
 ## 作る成果物
-
-人が読む成果物は `deliverables/` に出る（形は[成果物の形](./deliverable-specs.md)、書き方は[書き方の決まり](./rules.md)）。要件定義チームが作るのは次の文書である。
 
 | ID | 名前 |
 |---|---|
 | `DOC-X02`・`DOC-X03` | 用語集・RFP 対応表 |
 | `DOC-R01` | 業務要件定義書 |
-| `DOC-R02` | システム要件定義書（大規模ではサブシステム別の版 `DOC-R02-SS01` … も） |
+| `DOC-R02` | システム要件定義書 |
 | `DOC-R04` | データモデル（概念） |
 | `DOC-R11-IPA` | 非機能要求グレード 活用シート |
 | `DOC-R12`・`DOC-R13` | ステークホルダー一覧・会議体一覧 |
-| `DOC-P01`・`DOC-P02`・`DOC-P11`〜`DOC-P14` | PJ 計画書・WBS・問合せ一覧・課題管理簿・リスク管理簿・決定の記録（段 4 とふだんの運用で出る） |
+| `DOC-P01`・`DOC-P02`・`DOC-P11`〜`DOC-P14` | PJ 計画書・WBS・問合せ一覧・課題管理簿・リスク管理簿・決定の記録 |
 | `DOC-P03` | 移行計画書 |
 | `DOC-T01`・`DOC-T02` | 全体テスト計画書・総合テストの観点表 |
 | `DOC-I01` | インフラ方針書 |
 
+置く所と形は[成果物の形](./deliverable-specs.md)、書き方は[書き方の決まり](./rules.md)にある。要件が決まった後の直し方は[2 回目以降（改訂）](./guide-design.md#s-2-回目以降-改訂)にある。
+
 ## 見本
 
-見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は[試しの案件のサイト](https://sas-sasao.github.io/growthnow-trial-app/)、ほかは GitHub のファイル画面で開く。
 
-| ID | 名前 | 見本（GitHub のファイル画面） |
+| ID | 名前 | 見本 |
 |---|---|---|
-| `DOC-X02` | 用語集 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/00-common/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86.html) |
-| `DOC-X03` | RFP 対応表 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/00-common/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8.html) |
-| `DOC-R01` | 業務要件定義書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
-| `DOC-R02` | システム要件定義書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
-| `DOC-R04` | データモデル（概念） | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.xlsx) |
-| `DOC-R11-IPA` | 非機能要求グレード 活用シート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88_IPA%E6%A7%98%E5%BC%8F.xlsx) |
-| `DOC-R12` | ステークホルダー一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-R13` | 会議体一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-P11` | 問合せ一覧 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-P03` | 移行計画書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
-| `DOC-T01` | 全体テスト計画書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
-| `DOC-T02` | 総合テスト観点表 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.xlsx) |
-| `DOC-I01` | インフラ方針書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
+| `DOC-X02` | 用語集 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/00-%E5%85%B1%E9%80%9A/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86.html) |
+| `DOC-X03` | RFP 対応表 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/00-%E5%85%B1%E9%80%9A/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8.html) |
+| `DOC-R01` | 業務要件定義書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
+| `DOC-R02` | システム要件定義書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
+| `DOC-R04` | データモデル（概念） | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.xlsx) |
+| `DOC-R11-IPA` | 非機能要求グレード 活用シート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88.xlsx) |
+| `DOC-R12` | ステークホルダー一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-R13` | 会議体一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-P11` | 問合せ一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-P03` | 移行計画書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/60-%E7%A7%BB%E8%A1%8C/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/60-%E7%A7%BB%E8%A1%8C/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
+| `DOC-T01` | 全体テスト計画書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/40-%E3%83%86%E3%82%B9%E3%83%88/40-%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/40-%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
+| `DOC-T02` | 総合テスト観点表 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/40-%E3%83%86%E3%82%B9%E3%83%88/44-%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/44-%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.xlsx) |
+| `DOC-I01` | インフラ方針書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
 
 ## 確かめていないこと
 
-- Mac の手元で Office を使った画像化（`tools/office_export.py` は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）
-- 本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた
-- workflow `visual-check` の形式の組ごとの job と「打ち切り」の書き込みを GitHub の上で動かすこと（分ける前の 1 本の形は試しの案件の PR で動いた）
-- 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
-- 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
-- 状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない
-- PJ の目標と運営（`project_goals`・`management`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）
-- 全体テスト計画・総合テストの観点・移行計画（`test-plan.yaml`・`migration-plan.yaml`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）
-- 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る
+- Mac の Office で画像にすること。Mac では LibreOffice を使う
+- 本物の Word と Excel で画像にすること。試しの 1 つずつでだけ確かめた
+- `visual-check` が時間切れになったときの「打ち切り」の表示
+- 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、案件へ配る形に当てはめてよいか
+- 文書の様式と、IPA などの原典との照合
+- 状態遷移図・想定の画面一覧・業務フローの全体図を、試しの案件と見本のほかで描くこと
+- V 字・移行の全体像・切り替えの線表の図を、本物の PowerPoint で見ること
+- テストの記載事項と、共通フレーム 2013・ISO/IEC/IEEE 29119-3 との照合
 
 <details class="history" markdown="1">
-<summary>経緯（いつ、誰の指摘で決めたか）</summary>
+<summary>経緯</summary>
 
-- この頁は、旧 実行手順書から分割した（2026-12-21）
-- 要件のタグを設計の前提にしない: 2026-12-21 オーナー決定。基本設計を作ってみて要件に戻ることもあるため
-- 議事録と問合せの回答を `/doc-import` から取り込む: 2026-12-20
-- CI の上限を 60 分にした: 2026-12-21 試しの案件の設計の PR で、文書 279 を全部撮ると 29 分かかり、30 分の上限で cancelled になったため
+- 2026-12-21 に、実行手順書から分けた
+- 要件のタグを設計の前提にしないと決めた（2026-12-21）。基本設計を作ってから、要件に戻ることがあるためである
+- 議事録と回答を `/doc-import` で取り込めるようにした（2026-12-20）
+- CI の上限を 60 分にした（2026-12-21）。文書 279 個を撮ると 29 分かかり、前の上限 30 分で止まったためである
 
 </details>

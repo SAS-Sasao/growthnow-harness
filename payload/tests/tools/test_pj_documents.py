@@ -151,7 +151,8 @@ PEOPLE = {"SH-01": {"id": "SH-01", "side": "発注元"}, "SH-18": {"id": "SH-18"
 
 
 def _record(root, kind="誤字・体裁", by="SH-18", version="req/v2", reason="読み違いを防ぐ"):
-    row = f"version: {version}, docs: [DOC-R01], summary: 誤字の直し（FR-001）" + (f", reason: {reason}" if reason else "")
+    row = f"version: {version}, docs: [DOC-R01]" + (f", reason: {reason}" if reason else "")
+    row += ", changes: [{by: SH-18, place: FR-001, summary: 誤字の直し（FR-001）, reviewed_by: SH-01}]"   # 2 版目からは改版者も要る（2026-12-25）
     row += (f", kind: {kind}" if kind else "") + (f", approved_by: {by}" if by else "")
     _write(root, "docs/00-project/revisions.yaml", f"revisions:\n  - {{{row}}}\n")
 

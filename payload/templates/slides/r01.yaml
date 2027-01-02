@@ -152,12 +152,12 @@ slides:
     source_label: business-requirements.yaml の items
     covers: ["GUIDE:DD.3.1", "GUIDE:DD.3.1-*", "GUIDE:DD.5.5", "GUIDE:DD.5.5-*"]
 
-  # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）。
-  # 図は残す（状態の数と分かれ目を一目で見せる）。遷移ごとの条件・判断・関わる機能の表は Excel に置く（2026-12-20 オーナー指摘）
+  # 業務の対象ごとに 1 枚の状態遷移図（普段の流れは main_path、矢印の短い字は transitions の label。tools/state_fig.py）。
+  # 冒頭の文は対象ごとに道具が作る。遷移ごとの誰が・条件・判断・関わる機能の表は Excel に置く（2026-12-20 オーナー指摘）
   - type: states
-    lead: 業務の対象（受注・請求など）が、どの状態からどの状態へ移るかを示す。ひし形は分かれ目で、出口ごとに条件と誰が決めるかを書いた。
+    lead: 業務の対象（受注・請求など）が、どの状態からどの状態へ移るかを示す。上の段が普段の流れ、下の段が脇道である。
     source: docs/01-requirements/02-business/business-requirements.yaml
-    note: 詳細（遷移ごとのきっかけ・判断・条件・関わる機能）は システム要件定義書（Excel）の状態のシート
+    note: 誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート
     detail: DOC-R01 第 3 部（業務要件と業務フロー）
     source_label: business-requirements.yaml の processes の states
 
@@ -257,7 +257,7 @@ slides:
 
   # 要件定義ガイド 第 2 版 7 章の 36 文書の主な記載項目を、どこに書くかの表（付録）。
   # R01・R02・P01 のスライドの枚が受け持つもの（各対応表の covers）は自動で「… の枚」になる。残りを places に書く。
-  # part: false は今の文書に専用の部が無い（部を足すか書き方を決める）
+  # part: false は今の文書に専用の部が無い（文書には出さない。対応表を見直すときの覚え書き）
   - type: guide_map
     toc: 要件定義ガイドとの対応
     lead: IPA 要件定義ガイド第 2 版の記載項目が、この文書のどの頁にあるかを示す。記載項目を漏らしていないかを確かめるための表である。
@@ -276,7 +276,7 @@ slides:
       DD.9.2: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面詳細設計書で確定）, part: false}
       DD.9.3: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面詳細設計書で確定）}
       DD.9.4: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面詳細設計書で確定）}
-      DD.9.5: {place: DOC-R02 第 2 部（機能要件の「画面（想定）」。遷移は設計の DOC-D13（画面一覧）、レイアウトは画面詳細設計書で確定）}
+      DD.9.5: {place: DOC-R02 第 2 部（機能要件の帳票）。一覧は設計の DOC-D14（帳票一覧）、レイアウトは帳票詳細設計書で確定}
       DD.10.1: {place: DOC-D17 第 2 部（エンティティ一覧）}
       DD.10.2: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}
       DD.10.3: {place: DOC-D17 第 2 部（エンティティ一覧）, part: false}

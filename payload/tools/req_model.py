@@ -7,6 +7,7 @@
 - 共通の画面の点検: templates/checklists/common-screens.yaml の項目ごとに、画面一覧に当たる画面があるかを見る
 - アプリとして要る機能の点検: templates/checklists/common-functions.yaml の項目ごとに、当てはまるのに原本（機能要件・画面・
   非機能要件・インフラ方針）に無いものを出す。出した提案（問合せの from_check）と除外（functions_excluded）も読む（tools/common_check.py）
+- 範囲の論点（scope.yaml の items）のうち、まだ決まっていない物（open_points）: 範囲の図とスライドの「未決」はこれだけを数える
 - 状態の遷移の行: 業務の states（order・transitions）を 1 遷移 1 行にする（R02 の Excel の「状態」のシート）
 
 人が読む面（HTML・スライド・Excel）と spec_check が同じ答えを出すよう、判定はここに 1 か所だけ置く。
@@ -16,6 +17,7 @@ from __future__ import annotations
 import pathlib
 import re
 
+import id_shapes
 import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -26,6 +28,25 @@ COMMON_FUNCTIONS = HERE / "templates/checklists/common-functions.yaml"
 SCREEN_TYPES = ("メニュー", "検索と一覧", "照会", "登録・更新", "承認", "帳票の出力", "ダッシュボード", "マスタの保守",
                 "利用者と権限", "通知", "設定", "ログイン・認証", "取り込み")
 OLD_TYPES = {"一覧": "検索と一覧"}
+
+
+SETTLED_STATES = ("決定", "決定済", "決定済み", "削除")   # 「決定待ち」などを決まったと読まないよう、語をそのまま比べる
+
+
+def settled(q) -> bool:
+    """範囲の論点が、もう決まった（か消した）物か。決定済みの状態・答え・決めた日のどれかがあれば決まったと読む。
+    迷うとき（TBD・空の答え・知らない状態）は未決のまま残す。"""
+    if not isinstance(q, dict):
+        return False
+    ans = q.get("answer")
+    told = (ans.get("text") if isinstance(ans, dict) else ans, q.get("decided_on"))
+    return str(q.get("status") or "").strip() in SETTLED_STATES or any(
+        str(v or "").strip() and not str(v).strip().startswith("TBD") for v in told)
+
+
+def open_points(items) -> list:
+    """範囲の論点のうち、まだ決まっていない物（原本の並びのまま）。"""
+    return [q for q in items or [] if not settled(q)]
 
 
 def norm(v) -> str:
@@ -423,7 +444,8 @@ def _guess_fns(t: dict, cand: list[str], fns: dict, of: str) -> list[str]:
 
 
 def state_rows(br_doc, fr_doc=None) -> list[dict]:
-    """業務の states を 1 遷移 1 行に。返す: [{process, of, unit, order, from, to, trigger, decision, when, by, fns, fn_from}]。
+    """業務の states を 1 遷移 1 行に。返す: [{process, of, unit, order, from, to, trigger, decision, when, by, fns, fn_from, inquiry}]。
+    inquiry: 遷移に書いた問合せの ID（社内向けも含む。客先向けに出すかは、出す側が決める）。
     fns: 遷移の fn（この遷移を起こす機能）。無ければ、その業務の機能要件（種類 機能）から推す（fn_from = "推定"。_guess_fns）。
     推せなければ空（機能の欄を空にして、原本に fn を書くよう促す。対象の機能を全部並べると、どの行も同じになり役に立たない）。"""
     fps = fn_processes(fr_doc, br_doc) if fr_doc else {}
@@ -454,7 +476,8 @@ def state_rows(br_doc, fr_doc=None) -> list[dict]:
             out.append({"process": bid, "process_name": process_name(bp), "of": of, "unit": unit, "order": order,
                         "from": norm(t.get("from")), "to": norm(t.get("to")), "trigger": norm(t.get("trigger")),
                         "decision": norm(t.get("decision")), "when": norm(t.get("when")), "by": t.get("by"),
-                        "fns": given or guess, "fn_from": "記載" if given else ("推定" if guess else "")})
+                        "fns": given or guess, "fn_from": "記載" if given else ("推定" if guess else ""),
+                        "inquiry": [i for x in as_list(t.get("inquiry")) if norm(x) for i in re.findall(id_shapes.of("INQ"), norm(x)) or [norm(x)]]})
     return out
 
 

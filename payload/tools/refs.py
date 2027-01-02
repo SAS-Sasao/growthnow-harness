@@ -145,16 +145,17 @@ class Refs:
             parts.append("本書 " + "・".join(f"p.{PAGE_OPEN}{token_id(r)}{PAGE_CLOSE}" for r in local))
         rest = [r for r in _ids(ids) if r not in local]
         for key, secs, _ in self.groups(rest):
+            if key == HIDDEN:   # 内部の問合せは出さない
+                continue
             parts.append(f"{key} {'・'.join(secs)}".strip())
-        return "・".join(parts)
+        return "・".join(parts) or ("—" if _ids(ids) else "")
 
     # ------------------------------------------------------------ HTML
     def html(self, ids, esc=html.escape) -> str:
         """HTML の文字。節・章を定義の行へのリンクに（#id-{ID}。どの頁かは resolve_links が張り直す）。"""
         out = []
         for key, secs, raw in self.groups(ids):
-            if key == HIDDEN:
-                out.append(HIDDEN)
+            if key == HIDDEN:   # 内部の問合せは出さない
                 continue
             first = {}
             for rid in raw:
@@ -164,7 +165,7 @@ class Refs:
                      for s in secs] or [f'<a class="ref" href="#id-{esc(raw[0])}" title="{esc("・".join(raw))}">{esc(key)}</a>']
             head = f'<span title="{esc(title)}">{esc(key)}</span> ' if secs else ""
             out.append(f'<span class="refgrp">{head}{"・".join(links)}</span>')
-        return "、".join(out)
+        return "、".join(out) or ("—" if _ids(ids) else "")
 
 
 def token_id(rid: str) -> str:

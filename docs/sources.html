@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +136,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +159,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -206,7 +219,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html" aria-current="page">出典の一覧</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html" aria-current="page">出典の一覧</a><div class="toc">
 <ul>
 <li><a href="#s-規格-公的な手引き-方法の原典">規格・公的な手引き・方法の原典</a></li>
 <li><a href="#s-実務の記事">実務の記事</a></li>
@@ -219,8 +232,37 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-出典の一覧">出典の一覧</h1>
-<p><a href="./methods.html">方法の台帳</a> が引く出典である。原本は <code>payload/templates/standards/methods.yaml</code> の <code class="nw">sources:</code>、この頁は <code>payload/tools/methods.py sync</code> が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。</p>
-<p>種別: 規格 ／ 公的な手引き・方法の原典 ／ 実務の記事（1 社・1 人の実例）。方法の手順は規格と手引きに依り、実務の記事は現場の数・失敗・工夫として引く（記事 1 本を決まりにしない）。</p>
+<p>この頁で分かること: 方法の台帳が引く、規格・手引き・記事の題と版と URL。</p>
+<ul>
+<li>方法の手順は、規格と公的な手引きに依る</li>
+<li>実務の記事は、現場の数・失敗・工夫として引く。1 社・1 人の実例である</li>
+<li>原文はリポジトリに置かない。取り直すときは、URL と取得日で取る</li>
+</ul>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>対象</td>
+<td><a href="./methods.html">方法の台帳</a>が引く出典の全部</td>
+</tr>
+<tr>
+<td>読む人</td>
+<td>決まりの根拠の原文を読みたい人、汎用版を直す担当</td>
+</tr>
+<tr>
+<td>関連</td>
+<td>どの方法に当てたかは<a href="./methods.html">方法の台帳</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>この頁は <code>payload/tools/methods.py sync</code> が、<code>payload/templates/standards/methods.yaml</code> の <code class="nw">sources:</code> から作る（手で直さない）。</p>
 <h2 id="s-規格-公的な手引き-方法の原典">規格・公的な手引き・方法の原典</h2>
 <p>「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、またはほかの文書が引いた値（原本と照らすまで、その値を既定にしない）。</p>
 <div class="tbl">
@@ -1163,6 +1205,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>公的な手引き・方法の原典</td>
 <td><div class="cw xl">MT-PM-26</div></td>
 <td><div class="cw xl">契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf）</div></td>
+</tr>
+<tr>
+<td>SRC-J37</td>
+<td><div class="cw">機能要件の合意形成ガイド ver.1.0 システム振舞い編</div></td>
+<td><div class="cw">2010</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/files/000004525.pdf">https://www.ipa.go.jp/archive/files/000004525.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td>公的な手引き・方法の原典</td>
+<td><div class="cw xl">MT-DS-12</div></td>
+<td><div class="cw xl">—</div></td>
+</tr>
+<tr>
+<td>SRC-J38</td>
+<td><div class="cw">機能要件の合意形成ガイド ver.1.0 データモデル編</div></td>
+<td><div class="cw">2010</div></td>
+<td><div class="cw">IPA SEC</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/archive/files/000004509.pdf">https://www.ipa.go.jp/archive/files/000004509.pdf</a></div></td>
+<td>2026-12-24</td>
+<td>原本</td>
+<td>公的な手引き・方法の原典</td>
+<td><div class="cw xl">MT-DS-12</div></td>
+<td><div class="cw xl">—</div></td>
 </tr>
 </tbody>
 </table>
@@ -3461,6 +3527,28 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw"><a href="https://dev.classmethod.jp/articles/contracted-development/">https://dev.classmethod.jp/articles/contracted-development/</a></div></td>
 <td>2026-12-25</td>
 <td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-ds-48</td>
+<td><div class="cw">システム開発の手戻りを防ぐ「成果物のつながり」完全ガイド｜画面設計・DB・テスト仕様書の整合性管理</div></td>
+<td>2026-02-03</td>
+<td>個人-127</td>
+<td>個人</td>
+<td>note</td>
+<td><div class="cw"><a href="https://note.com/manabu_ikarashi/n/nf6e1bbf8d12c">https://note.com/manabu_ikarashi/n/nf6e1bbf8d12c</a></div></td>
+<td>2026-12-24</td>
+<td><div class="cw">MT-DS-12</div></td>
+</tr>
+<tr>
+<td>SRC-A-ds-49</td>
+<td><div class="cw">要件定義書の成果物を1枚ずつ解説する記事がなかったので、架空のプロジェクトで自分でつくって解説します【システム化要件編・成果物DLあり】</div></td>
+<td>2026-04-30</td>
+<td>個人-128</td>
+<td>個人</td>
+<td>Zenn</td>
+<td><div class="cw"><a href="https://zenn.dev/h4gi/articles/b4ec38d81e3ef4">https://zenn.dev/h4gi/articles/b4ec38d81e3ef4</a></div></td>
+<td>2026-12-24</td>
+<td><div class="cw">MT-DS-12</div></td>
 </tr>
 </tbody>
 </table>

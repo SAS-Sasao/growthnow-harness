@@ -218,10 +218,10 @@ LEDGERS = {"issues": ("課題管理簿（Excel）", "DOC-P12-DS"), "risks": ("�
 STATES = ("未着手", "対応中", "完了", "取り下げ")
 # レビュー指摘表の状態（tools/review_sheet.py の STATUSES と同じ。閉じた状態は 完了・対応しない）
 FINDING_STATES = ("未着手", "対応中", "回答済", "確認待ち", "再指摘", "完了", "対応しない")
-# review_sheet.COLS の見出し（表）と HEAD_FIELDS の見出し（表の上のヘッダの欄）。管理の台帳の設計 2026-12-24
+# review_sheet.COLS の見出し（表）と HEAD_FIELDS の見出し（表の上の欄）。管理の台帳の設計 2026-12-24
 FINDING_COLUMNS = ["No", "回", "指摘箇所", "区分", "重要度", "指摘内容", "レビュー者", "起票日", "対応方針", "対応内容", "原因", "反映した版",
-                   "横展開", "横展開先", "対応者", "対応期限", "回答日", "状態", "確認日"]
-FINDING_HEADER = ["レビュー者（発注元）", "起票日", "レビュー日", "完了日", "指摘対応者（開発側）"]
+                   "横展開", "横展開先", "指摘対応者", "対応期限", "回答日", "状態", "確認日"]
+FINDING_HEADER = ["対象の成果物", "対象の版", "起票日", "レビュー日", "完了日", "結論", "レビュー者（発注元）", "指摘対応者（開発側）"]
 FIXED_LEDGERS = ("issue_change", "findings")   # 列が生成器で決まる台帳。原本に書いた列より生成器の列が勝つ
 
 
@@ -250,15 +250,15 @@ def mgmt_default(skey: str, plan: dict) -> dict:
         return {
             "policy": "合意した範囲・日程・費用を変える依頼は、全件を変更管理台帳に番号（CR）で起こし、影響を調べてから判断する。"
                       "承認の前には手を付けない",
-            "review": f"{reg}で、判断の前と反映の前の変更を毎回見る。工数・日程・費用が変わる変更は{steer}で判断する",
+            "review": f"{reg}で、判断の前と反映の前の変更を毎回見る。日程・費用が変わる変更は{steer}で判断する",
             "ledger": {**ledger, "states": "判断の欄で表す（空きは判断の前・承認・却下・保留）。承認した変更は、反映した版を書いて終える",
                        "columns": columns,
                        "customer": "依頼の受け付け・影響の説明・判断の記録は、この台帳で発注元と共有する",
-                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、道具が起票の案を出す"},
+                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから起票する"},
             "flow": [
                 {"step": "起票", "who": "依頼を受けた人（開発側）", "what": "依頼の中身と理由を台帳に起こす（指摘や問合せから来たときは元を書く）",
                  "place": "台帳", "within": "受けた日のうち"},
-                {"step": "影響の調査", "who": "開発側の PM と担当", "what": "影響する要件と成果物、影響の工数（人日）・日程・費用・品質への影響、基準にした版を台帳に書く",
+                {"step": "影響の調査", "who": "開発側の PM と担当", "what": "影響する要件と成果物、日程・費用・品質への影響、基準にした版を台帳に書く",
                  "place": reg, "within": "起票から 1 週間"},
                 {"step": "判断", "who": "判断者（下の表）",
                  "what": "承認・却下・保留を決め、判断者・判断日・会議体・契約の扱いを書き、受託側と発注元の責任者が承認する。契約の条件に影響するときは変更契約を締結する",
@@ -267,8 +267,8 @@ def mgmt_default(skey: str, plan: dict) -> dict:
                 {"step": "完了", "who": "開発側の PM", "what": "直した成果物のレビューが終わったら、反映した版を書く", "place": "台帳", "within": "—"},
             ],
             "deciders": [
-                {"size": "工数・日程・費用が変わらない", "who": "開発側の PM と発注の窓口", "meeting": reg},
-                {"size": "工数・日程・費用のどれかが変わる", "who": "発注元の PM と開発側の PM", "meeting": steer},
+                {"size": "日程・費用が変わらない", "who": "開発側の PM と発注の窓口", "meeting": reg},
+                {"size": "日程・費用のどちらかが変わる", "who": "発注元の PM と開発側の PM", "meeting": steer},
             ],
             "contract": [
                 {"case": "合意した範囲の中（誤りの直し・解釈の明確化）", "handling": "範囲内。追加の費用なし"},
@@ -278,41 +278,42 @@ def mgmt_default(skey: str, plan: dict) -> dict:
         }
     if skey == "findings":
         return {
-            "policy": f"レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。誰がいつレビューしたかは台帳の「レビューの記録」に、"
-                      "回の結論（合格・条件つき合格・再レビュー）は「回の結論」に書く。客先が指摘を書き、開発側が回答して直し、客先が確かめて閉じる。"
-                      "レビュー・指摘の対応・確認の工数は、発注元と開発側の両方が「レビューの記録」に書き、「集計」のシートで回ごと・所属ごと・人ごとに足す",
-            "wbs": "WBS の L6「内部レビュー」「内部指摘の修正」「客先レビュー」「客先指摘の修正」の実績の工数は、台帳のレビューの記録の工数から出す（確認はレビューの作業に足す）。"
+            "policy": f"レビューの指摘は、成果物ごとの{name}で 1 行 1 指摘で管理する。誰がいつレビューしたかと結論（合格・条件つき合格・再レビュー）は、"
+                      "台帳の「指摘」のシートの上の欄に書く（指摘が 0 件でも書く）。客先が指摘を書き、開発側が回答して直し、客先が確かめて閉じる。"
+                      "工数は、発注元のレビュー者と開発側の指摘対応者が、名前の左の欄に人ごとに書き、「集計」のシートで所属ごと・人ごとに足す。"
+                      "2 回目以降のレビューも同じ台帳に続け、工数は同じ人の欄に足し、対象の版・レビュー日・結論は最後の回のものに書き換える",
+            "wbs": "WBS の L6「内部レビュー」「内部指摘の修正」「客先レビュー」「客先指摘の修正」の実績の工数は、台帳の人ごとの工数から出す。"
                    "客先の 2 作業の日付は台帳のレビュー日・起票日・完了日から出し、残りが 0 件で完了日を入れたら完了",
-            "review": f"レビューの記録に発注元と開発側の工数を残し、{reg}で回・人・所属ごとの集計と指摘の密度を見る。"
+            "review": f"台帳に発注元と開発側の人ごとの工数を残し、{reg}で人・所属ごとの集計と 1 時間あたりの指摘の数を見る。"
                       "あわせて、成果物ごとの台帳の残り（完了・対応しない以外）の件数を見る",
             # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場はレビューの依頼の場所と同じと見なす
             # 取り込みの置き場所は固定のパス（deliverables/_incoming/review/。原本に持たない）、確認は review_sheet の「台帳の確認」（night-wbs）
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
                                           + "）で発注元と回す",
-                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、道具が"
-                                 "台帳の確認（記入の欠け・回答の遅れ・起票の漏れ・雛形との列のずれなど）と、完了の条件と指標の判定、レビュー指摘の集計をする",
+                       "intake": "開発側が共有の場の台帳を定期に確かめ（記入の欠け・回答の遅れ・起票の漏れなど）、"
+                                 "完了の条件と指標の判定、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "header": FINDING_HEADER, "columns": FINDING_COLUMNS,
-                       "sides": "表の見出しとヘッダの欄は、発注元（レビュー者）が書く欄と開発側（指摘対応者）が書く欄で色を分ける"},
+                       "sides": "指摘の表の見出しと人の欄は、発注元（レビュー者）が書く欄と開発側（指摘対応者）が書く欄で色を分ける"},
             "flow": [
                 {"step": "起票", "who": "発注元のレビューする人", "what": "成果物の台帳に指摘を書く（回・指摘箇所・区分・重要度・指摘内容・レビュー者・起票日）。"
-                 "レビューの記録に実施日・人・工数（1 人 × 1 回 × 1 作業で 1 行）を、回の結論に結論を書く", "place": "台帳", "within": "WBS の「客先レビュー」の期間"},
+                 "上の欄に対象の版・レビュー日・結論と、レビュー者の名前と工数を書く", "place": "台帳", "within": "WBS の「客先レビュー」の期間"},
                 {"step": "回答・修正", "who": "開発側の担当", "what": "対応方針を決めて対応内容を書き、直す（原因と反映した版も書く）。要望は変更管理台帳に、"
-                 "確認の依頼は問合せ一覧に起こして番号を対応内容に書く。状態を回答済にし、対応の工数をレビューの記録に書く",
+                 "確認の依頼は問合せ一覧に起こして番号を対応内容に書く。状態を回答済にし、上の欄に指摘対応者の名前と工数を書く",
                  "place": reg, "within": "WBS の「客先指摘の修正」の期間"},
                 {"step": "客先の確認", "who": "発注元のレビューする人", "what": "回答と直しを確かめて確認日を書く。足りなければ再指摘にする（対応中に戻る）。"
-                 "重要度「高」は次の回の再レビューで確かめる。確認の工数もレビューの記録に書く", "place": reg, "within": "回答の後の最初の定例"},
-                {"step": "完了", "who": "発注元のレビューする人", "what": "完了か対応しない（直さないと合意したもの）にして閉じる。完了の条件を満たしたらヘッダの完了日を入れる",
+                 "重要度「高」は直した後の再レビューで確かめる。確認にかけた時間も自分の工数に足す", "place": reg, "within": "回答の後の最初の定例"},
+                {"step": "完了", "who": "発注元のレビューする人", "what": "完了か対応しない（直さないと合意したもの）にして閉じる。完了の条件を満たしたら上の欄の完了日を入れる",
                  "place": "台帳", "within": "—"},
             ],
             "done": [
                 {"state": "完了", "condition": "直しを客先が確かめ、状態を完了にした", "who": "発注元のレビューする人"},
                 {"state": "対応しない", "condition": "直さないことを客先と合意し（理由は対応内容に書く）、状態を対応しないにした",
                  "who": "発注元のレビューする人"},
-                {"state": "成果物の客先レビューの完了", "condition": "残り（完了・対応しない以外の指摘）が 0 件で、重要度「高」は次の回の再レビューで確認済み、"
-                              "要望は変更管理台帳に・確認の依頼は問合せ一覧に起票済み、横展開先の直しが済、客先の最後の回の結論が合格か条件つき合格。"
-                              "満たしたらヘッダの完了日を入れる。"
+                {"state": "成果物の客先レビューの完了", "condition": "残り（完了・対応しない以外の指摘）が 0 件で、重要度「高」は再レビューで確認済み、"
+                              "要望は変更管理台帳に・確認の依頼は問合せ一覧に起票済み、横展開先の直しが済、結論（最後の回）が合格か条件つき合格。"
+                              "満たしたら上の欄の完了日を入れる。"
                               "品質の目標「文書の指摘の残り」の測り方",
                  "who": "開発側の PM・発注の窓口"},
             ],
@@ -595,7 +596,7 @@ def layout_rows(docs: list[dict]) -> list[dict]:
     groups: dict[str, list[str]] = {}
     review = None
     for d in docs:
-        if not isinstance(d, dict) or d.get("status") == "廃止" or tailor.excluded(d) or not tailor.published(d):
+        if not isinstance(d, dict) or d.get("status") == "廃止" or tailor.excluded(d) or not tailor.published(d) or tailor.internal(d):   # Pages に出すと決めた社内向けも除く
             continue
         if d.get("builtin") == "review":
             review = d
@@ -605,7 +606,12 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         name = _s(d.get("name"))
         if d.get("supplement"):   # 公的な様式の写しは、様式の名前を省いて 1 行に収める
             name = re.sub(r"（[^）]*）", "", name) + "（公的な様式）"
-        groups.setdefault(DP.join(DP.stage_dir(d), DP.level_dir(d)), []).append((_s(d.get("id")), name))
+        folders = [DP.join(DP.stage_dir(d), DP.level_dir(d))]
+        if d.get("per_level"):   # 段ごとに 1 ファイルの文書は、テストの段の全部のフォルダに載る
+            import wbs_phases
+            folders = [DP.level_doc_dir(d, p["name"]).rsplit("/", 1)[0] for p in wbs_phases.load_phases(DP_ROOT) if p.get("test")]
+        for folder in folders:
+            groups.setdefault(folder, []).append((_s(d.get("id")), name))
     own = {v: k for k, v in DP.STAGES.items()}
 
     def some(folder, docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
@@ -660,8 +666,8 @@ def doc_control_default(plan: dict) -> dict:
     return {
         "structure_policy": f"成果物は{unit}に置き、最新の版は 1 か所だけに置く。直すときは docs/ の原本を直して作り直す。"
                             f"置き方の例: {path}。全部の置き場所は成果物一覧にある",
-        "history": "版・日付・変更の概要・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。"
-                   "変更の概要には、変えた箇所と理由（決定・問合せ・指摘の ID）を書く。改訂では、関連する文書も合わせて直す。"
+        "history": "版・日付・改版した所・変更の概要・改版者・レビュー者・承認者を、各文書の末尾と Excel の「改版履歴」のシートに載せる。"
+                   "同じ版を何人かで直したときは、改版者ごとに行を分ける。変更の概要には、変えた内容と理由（決定・問合せ・指摘の ID）を書く。改訂では、関連する文書も合わせて直す。"
                    f"承認の版から内容を変えた文書は、次の承認まで「{REV.label(2, draft=True)}」のように案を付けて示す。"
                    "改訂の種別（内容の改訂か誤字・体裁だけか）・理由・承認者は、改版の記録に書く（経路は表「改訂の承認の経路」）",
         "layout": layout_rows(docs),
@@ -911,17 +917,15 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
         crit, provisional = RM.criteria(plan)
         out = []
         for k, lab, how, side, act in RM.CRITERIA:
-            v = crit[k]
-            text = "・".join(f"{u} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
-            out.append({"_item": lab, "_text": how, "_value": f"{side} {text}", "_state": "仮" if k in provisional else "決定", "_act": act})
+            out.append({"_item": lab, "_text": how, "_value": f"{side} {crit[k]:g}", "_state": "仮" if k in provisional else "決定", "_act": act})
         return out
     if key == "_mledger":   # 課題管理簿・リスク管理簿
         lg = sec.get("ledger") if isinstance(sec.get("ledger"), dict) else {}
         out = []
         for k, lab, v in (("name", "台帳", None), ("doc", "成果物", None), ("where", "置き場所", None), ("owner", "管理する人", None),
-                          ("header", "ヘッダの欄（表の上）", None), ("columns", "記載する項目", None), ("sides", "書く側の色", None),
+                          ("header", "上の欄（表の上）", None), ("columns", "記載する項目", None), ("sides", "書く側の色", None),
                           ("states", "状態", None), ("approve", "承認する場", None), ("note", "補足", None), ("customer", "発注元とのやり取り", None),
-                          ("intake", "リポジトリと取り込み", None)):
+                          ("intake", "台帳の起票と確認", None)):
             v = v if v is not None else lg.get(k)
             if not empty(v):
                 out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})
@@ -1240,9 +1244,9 @@ def decision_summary_parts(dec: dict | None) -> list[tuple]:
     areas = "・".join(f"{a} {n} 件" for a, n in s["areas"])
     out = [("lead", f"決めたことは {s['total']} 件（{areas}）。ここは要約で、全件の一覧（決めた日・決めた人・根拠・影響する ID）は"
                     f"決定の記録（{DECISION_DOC}）の Excel を参照する。下の表は影響の広い順に {len(s['top'])} 件"),
-           ("table", [a for a, _ in s["areas"]], [[f"{n} 件" for _, n in s["areas"]]]),   # 分野ごとの件数（横に 1 行）
-           ("table", ["決めたこと", "決めた日", "分野", "影響する数", "ID"],
-            [[r.get("label") or first_sentence(r.get("decision")), r.get("decided_on"), r["_area"], f"{r['_n']} 件", r.get("id")]
+           ("table", [f"{a}（件）" for a, _ in s["areas"]], [[str(n) for _, n in s["areas"]]]),   # 分野ごとの件数（横に 1 行）
+           ("table", ["決めたこと", "決めた日", "分野", "影響する数（件）", "ID"],
+            [[r.get("label") or first_sentence(r.get("decision")), r.get("decided_on"), r["_area"], str(r["_n"]), r.get("id")]
              for r in s["top"]])]
     notes = []
     if s["guessed"]:

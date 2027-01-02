@@ -229,16 +229,28 @@ for _pre in (_RV, f"_{_RV}社内_"):
 STAYS_FLAT = [*STAYS, *(v for v in MOVES.values() if v08(v) == v)]
 
 
+_LEDGERS: dict[tuple[str, bool], bytes] = {}   # (文書の ID, 社内の台帳か) → 台帳のファイルの中身
+
+
+def _ledger(p: pathlib.Path, did: str) -> None:
+    """空の台帳を p に置く。中身は ID と社内の台帳かだけで決まり、作るのに 1 冊で約 1 秒かかるので、1 回だけ作って写す。"""
+    import review_sheet
+    key = (did, review_sheet.is_internal(p))
+    if key not in _LEDGERS:
+        review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY, internal=key[1])
+        _LEDGERS[key] = p.read_bytes()
+    else:
+        p.write_bytes(_LEDGERS[key])
+
+
 def legacy_case(tmp: pathlib.Path, moves: dict[str, str] = MOVES, stays: list[str] | None = None) -> pathlib.Path:
     """原本と、前の構成の deliverables/（MOVES の前のパスと STAYS）を持つ案件。段のフォルダの前の構成は moves=MOVES_FLAT, stays=STAYS_FLAT。"""
-    import review_sheet
     root = make(tmp)
     for rel in [*moves, *(STAYS if stays is None else stays)]:
         p = root / "deliverables" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         if ("_review/" in rel or "_レビュー/" in rel) and rel.endswith(".xlsx") and "集計" not in rel:
-            did = re.search(r"DOC-[A-Z]\d+", rel.split(_RV)[1]).group(0)
-            review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY, internal=review_sheet.is_internal(p))
+            _ledger(p, re.search(r"DOC-[A-Z]\d+", rel.split(_RV)[1]).group(0))
         else:
             p.write_bytes(f"前の構成の仮の中身: {rel}\n".encode())
     return root

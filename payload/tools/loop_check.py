@@ -10,7 +10,8 @@
       シナリオのステップ定義（tests/steps/<feature>/ の test_*.py）より前のコミットで足した
   DL2 テストの確定が実装より先: src/ を変えたコミット（依存の定義 pyproject.toml・uv.lock・package.json・package-lock.json だけは数えない）の時点で確定の一覧（docs/00-project/test-locks/*.json）が無い・
       範囲の中で足した確定の一覧より前に src/ を変えた
-  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e・tests/external の .py と src/ を両方変えた
+  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e・tests/external の .py か画面の単体の試験
+      （src/web の *.test.* など。test_lock.WEB_TESTS。src/ の下にあるが実装に数えない）と、src/ を両方変えた
   DL4 赤の記録: tests/steps・tests/unit の test_*.py を足した・変えたコミットの本文に、red_check の記録の行
       （`red_check.py … --trailer` が出す `Red-Check: exit=0 …`）が無い・exit が 0 でない
   DL5 シナリオの結び付け: 確定の一覧のある feature の凍結した .feature のシナリオが、tests/steps の @scenario・scenarios() の
@@ -20,6 +21,9 @@
       （手で回す分は総合テスト仕様書の Excel に記録する。自動にするときは tests/e2e に結び付ける）
   DL6 題の形: src/ を変えたコミットの題が `feat: 緑 …`・`fix: 緑 …`・`refactor: …` でない・テストのコミットの題が
       `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い
+  DL7 実装だけの変更の理由（知らせるだけで止めない）: src/ を変え、仕様（specs/・要件と設計の原本）もテストも変えていない範囲で、理由の無いコミットごと。
+      理由は、緑の題の UT 番号かシナリオ・コミットの本文の「仕様を変えない理由: …」の行・実行の記録の loop_allow のどれか。
+      機能要件の範囲（project.yaml の anchor_businesses）を書いた案件だけで見る
 
 許す: docs/00-project/runs/*.yaml の `loop_allow: [{rule, commit | target, reason}]`（実行の記録。オーケストレーターが書き、
 PR で人が読む）。reason が空の行は数えない。許したものは「許した」として出す（黙って消さない）。
@@ -38,6 +42,7 @@ import subprocess
 import sys
 
 import id_shapes
+import test_lock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCKS = "docs/00-project/test-locks/"
@@ -57,7 +62,9 @@ RED_TITLE = re.compile(r"^test: 赤[ 　]")
 UT_RE = re.compile(id_shapes.of("UT", capture=True))
 SCENARIO_KW = ("Scenario Outline", "Scenario Template", "Scenario", "Example",
                "シナリオアウトライン", "シナリオテンプレート", "シナリオテンプレ", "テンプレ", "シナリオ")
-ERROR, ALLOWED = "error", "allowed"
+ERROR, ALLOWED, NOTICE = "error", "allowed", "notice"   # notice は知らせるだけ（終了コードを変えない）
+SPEC_DIRS = ("specs/", "docs/01-requirements/", "docs/02-design/", "tests/")   # 仕様とテスト（DL7）
+REASON_RE = re.compile(r"^仕様を変えない理由[:：][ \t　]*\S", re.M)
 
 
 class GitError(RuntimeError):
@@ -90,7 +97,7 @@ def _is_test(path: str, dirs=TEST_DIRS) -> bool:
 
 
 def _is_impl(path: str) -> bool:
-    return path.startswith(SRC) and path.rsplit("/", 1)[-1] not in DEPENDENCY_FILES
+    return path.startswith(SRC) and path.rsplit("/", 1)[-1] not in DEPENDENCY_FILES and not test_lock.is_web_test(path)
 
 
 def _feature_of(path: str, top: str) -> str | None:
@@ -99,7 +106,11 @@ def _feature_of(path: str, top: str) -> str | None:
 
 
 def commits(root: pathlib.Path, base: str) -> list[dict]:
-    """<base>..HEAD のコミット（古い順・マージを除く）と、変えたファイル（状態つき）・題・本文。"""
+    """<base>..HEAD のコミット（古い順・マージを除く）と、変えたファイル（状態つき）・題・本文。
+
+    履歴が浅いと、base より前のコミットが base につながらず、過去の全部がこの範囲に入る。数えずに止める。"""
+    if _git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise GitError("履歴が浅い（--depth で取った）ので、比べる元からのコミットを数えられない。git fetch --unshallow で全部の履歴を取ってから回す")
     _git(root, "rev-parse", "--verify", f"{base}^{{commit}}")
     out = []
     for sha in _git(root, "rev-list", "--reverse", "--no-merges", f"{base}..HEAD").split():
@@ -132,12 +143,16 @@ def allowances(root: pathlib.Path) -> list[dict]:
     out = []
     for p in sorted((root / RUNS).glob("*.yaml")):
         try:
-            doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            text = p.read_text(encoding="utf-8")
+            doc = yaml.safe_load(text) or {}
+            raw = yaml.load(text, Loader=yaml.BaseLoader) or {}   # 全部を文字で読む
         except yaml.YAMLError:
             continue
-        for a in doc.get("loop_allow") or [] if isinstance(doc, dict) else []:
+        for i, a in enumerate(doc.get("loop_allow") or [] if isinstance(doc, dict) else []):
             if isinstance(a, dict) and str(a.get("reason") or "").strip() and a.get("rule"):
-                out.append({**a, "from": p.relative_to(root).as_posix()})
+                # 番号は書いた字のまま使う。頭の 7 字が数字だけだと数に読まれ、頭の 0 が消えて許しが効かない
+                sha = {"commit": raw["loop_allow"][i]["commit"]} if a.get("commit") is not None else {}
+                out.append({**a, **sha, "from": p.relative_to(root).as_posix()})
     return out
 
 
@@ -270,6 +285,18 @@ def _external_tagged(root: pathlib.Path) -> set[tuple[str, str]]:
     return {(rel, name) for rel, scs in _locked_features(root) for name, tags in scs if TAG_EXTERNAL in tags}
 
 
+def _anchored(root: pathlib.Path) -> bool:
+    """機能要件の範囲（anchor_businesses）を書いた案件か。"""
+    import source_yaml as yaml
+    from function_anchor import scope_of
+    p = root / "project.yaml"
+    try:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
+    except yaml.YAMLError:
+        return False
+    return bool(scope_of(doc.get("project"))) if isinstance(doc, dict) else False
+
+
 # ---------------------------------------------------------------- 本体
 def check(root: pathlib.Path, base: str) -> dict:
     root = pathlib.Path(root).resolve()
@@ -320,7 +347,7 @@ def check(root: pathlib.Path, base: str) -> dict:
             add("DL2", c["sha"][:7], f"{short(c)}「{c['title']}」が、{'・'.join(sorted(later))} のテストの確定より前に実装を変えた", c["sha"])
 
     for c in cs:
-        tests = [p for p in c["files"] if p.startswith(TEST_DIRS) and p.endswith(".py")]
+        tests = [p for p in c["files"] if (p.startswith(TEST_DIRS) and p.endswith(".py")) or test_lock.is_web_test(p)]
         src = [p for p in c["files"] if _is_impl(p)]
         # DL3 テストと実装を混ぜない
         if tests and src:
@@ -364,18 +391,29 @@ def check(root: pathlib.Path, base: str) -> dict:
             add("DL5", f"{FEATURES}{rel}", msg, target=f"{rel}: {name}")
         pend = pending_system(root)
 
+    # DL7 実装だけの変更の理由（知らせるだけ）
+    stated = lambda c: REASON_RE.search(c["message"]) or (GREEN_TITLE.match(c["title"]) and (UT_RE.search(c["title"]) or "シナリオ" in c["title"]))  # noqa: E731
+    silent = [c for c in src_commits if not stated(c)]
+    if silent and not any(touches(c, SPEC_DIRS) for c in cs) and _anchored(root):
+        for c in silent:   # 1 つに理由があっても、ほかのコミットの理由にはならない
+            add("DL7", short(c), f"{short(c)}「{c['title']}」が、仕様もテストも変えずに実装（src/）だけを変えたのに、理由が書かれていない。動きが変わるなら仕様から直し"
+                "（決まりは .claude/rules/spec-anchor.md）、変わらないならコミットの本文に「仕様を変えない理由: …」の行を書く", c["sha"])
+            if items[-1]["kind"] == ERROR:
+                items[-1]["kind"] = NOTICE
+
     return {"ok": not any(i["kind"] == ERROR for i in items), "commits": len(cs), "items": items, "pending_system": pend}
 
 
 def to_markdown(res: dict) -> str:
     errs = [i for i in res["items"] if i["kind"] == ERROR]
     oks = [i for i in res["items"] if i["kind"] == ALLOWED]
-    lines = [f"## 二重の輪の検査: {'通った' if res['ok'] else '止める'}（コミット {res['commits']} 件・誤り {len(errs)} 件・許した {len(oks)} 件）", ""]
+    tell = [i for i in res["items"] if i["kind"] == NOTICE]
+    lines = [f"## 二重の輪の検査: {'通った' if res['ok'] else '止める'}（コミット {res['commits']} 件・誤り {len(errs)} 件・許した {len(oks)} 件" + (f"・知らせ {len(tell)} 件" if tell else "") + "）", ""]
     if res["items"]:
         lines += ["| 検査 | 場所 | 中身 |", "|---|---|---|"]
-        for i in errs + oks:
+        for i in errs + tell + oks:
             msg = i["msg"] + (f"（許した理由: {i['reason']}。{i['from']}）" if i["kind"] == ALLOWED else "")
-            lines.append(f"| {i['code']}{'（許した）' if i['kind'] == ALLOWED else ''} | {i['where']} | {msg.replace('|', '｜')} |")
+            lines.append(f"| {i['code']}{'（許した）' if i['kind'] == ALLOWED else '（知らせるだけ）' if i['kind'] == NOTICE else ''} | {i['where']} | {msg.replace('|', '｜')} |")
     if res.get("pending_system"):
         lines += ["", f"総合 未実施 {len(res['pending_system'])} 本（@総合 のシナリオ。結び付けを求めない。総合テストの周で回し、成績を記録する）: "
                   + "・".join(res["pending_system"])]

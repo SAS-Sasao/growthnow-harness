@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import fnmatch
+import functools
 import pathlib
 import re
 import sys
@@ -862,7 +863,8 @@ def check(plan: dict, statuses: list[str] | None = None) -> list[tuple[str, str,
 
 
 # ---------------------------------------------------------------- Excel
-def _font(**kw):
+@functools.lru_cache(maxsize=None)
+def _font(**kw):   # 返した物は、ほかのセルにも使うので書き換えない（_fill も同じ）
     from openpyxl.styles import Font
     return Font(name=ST.font(), sz=kw.pop("sz", ST.pt("table", "excel")), **kw)
 
@@ -1262,9 +1264,7 @@ def holiday_sheet(wb, m: dict, lists: dict) -> list[str]:
     ws.row_dimensions[2].height = DL.row_height_pt(DL.lines_needed(c.value, 76), ST.pt("note", "excel"))
     ws.cell(row=4, column=1, value="遅延の数え方")
     ws.cell(row=4, column=2, value=m["mode"])
-    ST.excel_table(ws, 4, 1, 4, 2, label_col=False)
-    ST.excel_header(ws.cell(row=4, column=1))
-    ST.excel_body(ws.cell(row=4, column=2))
+    ST.excel_table(ws, 4, 1, 4, 2, label_col=True, head=False)
     ws.cell(row=6, column=1, value="日付")
     ws.cell(row=6, column=2, value="名前")
     for i, (d, name) in enumerate(m["holidays"], 7):
@@ -1823,6 +1823,7 @@ def _status_colors(i: int) -> tuple[str, str]:
     return s, _mix(*light)
 
 
+@functools.lru_cache(maxsize=None)
 def _fill(key: str):
     """塗りの名前 → openpyxl の塗り（条件付き書式とセルの両方に使う）。2 色の組は上の段（予定）と下の段（実績）。
     plan{n}・act{n}・plan_act{n} は状況（STATUSES の n 番目）の色、chip{n} はその凡例の札。"""

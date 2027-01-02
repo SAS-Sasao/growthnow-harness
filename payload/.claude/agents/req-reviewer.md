@@ -14,6 +14,7 @@ color: red
 
 ## 読むもの
 - `docs/01-requirements/` の全部・RFP・`uv run python tools/spec_check.py` の結果
+- 見る文書の種類ごとの決まり（文書の番号で引き、出た行だけを読む）: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`。右端の列（検査に無い物）で、頼まれた観点に当たる物を見る
 
 ## 書くもの
 - 無し（結果は返答で返す）

@@ -1,0 +1,88 @@
+# 計画の見直しとフェーズ完了の報告の試験だけが使う体裁（templates/style.yaml の写し）。案件が自分の体裁を直しても、頁の数などの試験が落ちないように持つ
+# 自前の様式の体裁（字体・色・表）の決まり。1 か所にまとめ、全部の生成器がここを読む。
+#
+# 読むもの: tools/render.py（Word・Excel・HTML）・tools/render_slides.py（PowerPoint）・tools/diagrams.py（図の字体）
+# 当てる範囲: 自前の様式（DOC-P01 PJ 計画書・DOC-R01 業務要件定義書・DOC-X01 成果物一覧 など、公的な様式の無い文書）
+# 当てない範囲: 公的な様式（templates/public/ の IPA・デジタル庁）と発注元の様式（docs/templates/）。様式の体裁をそのまま守る
+#
+# 決めた日: 2026-12-19
+# 元にしたもの: templates/slides/README.md の決まり（PowerPoint の様式で先に決めた字体・5 色・表の作り）
+
+version: 1
+
+font:
+  family: BIZ UDPゴシック             # 和文・欧文とも。Windows に標準で入る UD 書体。数字と記号が読み分けやすい
+  family_en: BIZ UDPGothic            # 英語名（HTML・CSS・Office のテーマの欧文名）
+  fallback: [BIZ UDゴシック, Noto Sans JP, Hiragino Sans, Yu Gothic, sans-serif]   # HTML と、字体の無い環境の代わり
+  mono: [BIZ UDゴシック, Consolas, monospace]                                    # ID・コードの等幅（HTML のコードだけ）
+
+size:                                 # pt（Word・Excel・PowerPoint）。HTML は px に読み替える（本文 15px）
+  min: 10                             # これより小さい字は使わない（検査でも見る）
+  body: { word: 10.5, excel: 10, slide: 14 }
+  table: { word: 10, excel: 10, slide: 11 }
+  table_head: { word: 10, excel: 10, slide: 11 }
+  h1: { word: 18, slide: 22 }         # 文書の題・スライドの題（スライドは 1 行に入らなければ 18pt の 2 行まで）
+  h2: { word: 14 }
+  h3: { word: 12 }
+  note: { word: 10, excel: 10, slide: 10 }   # 注記・出典・下の帯
+  box: { slide: 11 }                  # 図の箱の字（業務フロー・全体図の箱は中身に合わせて 10pt まで下げる）
+  doc_map: { slide_min: 9 }           # 位置づけの図（成果物の関連の図）の字の下限。1 枚に入る一番大きな字で描き、これより小さくなるなら字を下げずに、線を束ねた全体図と分野ごとの図に分ける（tools/doc_map_grid.py）
+  cloud_overview: { slide_min: 8 }    # クラウドの構成図も、1 枚に入れるため箱の字から 0.5pt ずつ 8pt まで下げてよい
+  system_flow: { slide_min: 9 }       # システム要件定義書の業務の全体の図も、列をまとめずに 1 枚へ入れるため 9pt まで下げてよい（入らない案件は縮めず 2 枚に分ける。検査もこの下限で見る）
+  foot: { slide: 10 }                 # スライドのフッタ（文書 ID と n / N）
+  chapter: { slide: 96 }              # 章扉の大きい章番号
+
+color:                                # この 5 色と、Excel の表の線の濃淡 2 つ、意味の色 2 つだけを使う
+  ink: "#1B2733"                      # 墨: 本文・罫の強い線
+  indigo: "#234E70"                   # 藍: 見出しの線・強調・リンク・スライドの題の下線
+  indigo_light: "#E4EBF1"             # 薄い藍: 表の見出しの行の網・帯
+  rule: "#B9C4CE"                     # 罫: 表の行の区切り・枠
+  line: "#8A97A3"                     # 線: Excel の表の外枠と、一覧の表の四方の線（画面と紙で見える濃さ）
+  line_soft: "#D3DAE0"                # 薄い線: Excel の項目と文章の欄の、行の間の横線
+  gray: "#5E666E"                     # 灰: 注記・出典・補足
+  white: "#FFFFFF"
+  warn: "#B9671A"                     # 未決（橙）: 破線の枠と「未決」の札。白黒でも破線で分かる
+  ng: "#A33A3A"                       # 期限切れ・致命（赤）: 使う所を絞る
+
+table:                                # Word・Excel・PowerPoint・HTML で同じ表に見せる
+  head_fill: indigo_light             # 見出しの行だけ網を掛ける
+  head_bold: true
+  head_rule: { color: indigo, width_pt: 1.5 }   # 見出しの行の下の線
+  row_rule: { color: rule, width_pt: 0.5 }      # 行の区切りは細い横の線
+  vertical_rules: false               # 縦の罫線は引かない（Word・PowerPoint・HTML。Excel は下の excel_lines）
+  outer_frame: false                  # 外枠も引かない（上下の線だけ。Word・PowerPoint・HTML）
+  excel_lines:                        # Excel の表の線は、表の種類で決める（frame: 外枠 / row: 行の間 / col: 列の間。値は色の名前か none）
+    kinds:
+      list: { frame: line, row: line, col: line }            # 一覧の表（3 列以上で、1 行が 1 件）: 四方の細い線
+      text: { frame: line, row: line_soft, col: none }       # 項目と文章の 2 列の欄（1 列だけの表も）: 外枠と、行の間の薄い横線
+      flow: { frame: none, row: line_soft, col: none }       # 業務フローを表の形で描くシート: 図の仲間なので枠も縦の線も引かない
+      items: { frame: line, row: line_soft, col: line, label: none }   # 1 件 1 行の項目と内容: 内容の中の列だけ縦の線。項目の列は塗りで分かれる
+      anchor: { frame: line, row: line_soft, col: line, label: none, subhead: line }   # 機能要件: items に、中の表の見出しの行（番号・内容）の上と左の線を足す
+      review: { frame: line, row: line_soft, col: line, label: none, subhead: line }   # 計画の見直しの差: anchor と同じ線で、列が 1 つ多い
+    two_col_lists:                    # 2 列でも一覧として四方の線を引く表（見出しの始まりの文字の組と、理由）。ここに無い 2 列の表は text
+      - { heads: [状態, 件数], why: 数を上下に比べる集計 }
+      - { heads: [項目, 件数], why: 数を上下に比べる集計 }
+      - { heads: [項目, 値], why: 数を上下に比べる集計 }
+      - { heads: [日付, 名前], why: 休日を 1 行に 1 日ずつ足していく一覧 }
+      - { heads: [チーム, 元の呼び名], why: 1 行に 1 チームずつ足していく一覧 }
+      - { heads: [担当者, 所属のチーム], why: 1 行に 1 人ずつ足していく一覧 }
+      - { heads: [工数（時間）, 指摘対応者], why: 1 行に 1 人ずつ書き込む欄。左のレビュー者の欄と同じ形にそろえる }
+      - { heads: [機能, ""], why: 機能を 1 行に 1 つ並べる一覧（関わる機能・CRUD マトリックス）。機能や列が増えても同じ形にする }
+  excel_pad: { indent: 1, min_width: 10 }   # Excel の表の左の余白（字下げの数）。min_width より狭い列は、字下げで折り返しが増えるので詰めたままにする
+  zebra: false                        # 縞を付けない（PowerPoint の既定の青い縞は外す）
+  num_align: right                    # 数は右寄せ・桁区切り
+  id_bold: true                       # ID の列は太字・折り返さない
+  empty: "—"                          # 空欄は横棒
+  tbd: { bold: true, underline: true }   # TBD は太字と下線（色に頼らない）
+  repeat_head: true                   # 頁・枚をまたぐ表は見出しの行を繰り返す
+  cell_pad_pt: { x: 4, y: 2 }
+
+marks:                                # 状態の示し方（どの形式でも同じ）
+  undecided: { frame: dashed, color: warn, tag: 未決 }   # 決まっていない
+  tentative: { frame: solid, color: gray, tag: 仮 }      # 仮の値
+  estimated: { tag: 推定 }                               # 原本に無く、文から推したもの
+
+page:
+  word: { size: A4, orientation: portrait, margin_mm: 20 }
+  excel: { print_size: A4, orientation: landscape, fit_width: 1, freeze_head: true }
+  slide: { size: "16:9", width_in: 13.333, height_in: 7.5 }

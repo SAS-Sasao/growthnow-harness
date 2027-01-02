@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1054 520" width="1054" height="520" role="group" aria-label="どの頁から読むか">
+<title>どの頁から読むか</title><desc>初めて使う人は、はじめに、実行手順書、担当するチームの頁の順に読む。案件を回している人は、用事から頁を引き、読んだら作業に戻る。汎用版を直す人とオーナーの頁は分けてある。箱を押すとその頁が開く。</desc>
+<style>svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5a6675;--bd:#aeb8c4;--h:#1a7a56;--hb:#e8f5ef}
+@media (prefers-color-scheme:dark){svg{--bg:#14181e;--band:#1d242d;--box:#28313c;--t:#e8ecf1;--m:#b0bac6;--ln:#a3afbd;--bd:#566372;--h:#5cc79a;--hb:#1d3a30}}
+text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
+.m{fill:var(--m)}.b{font-weight:700}.l{fill:none;stroke:var(--ln);stroke-width:1.8;stroke-linejoin:round}.d{stroke-dasharray:6 4}
+.box{fill:var(--box);stroke:var(--bd);stroke-width:1.4}.hum{fill:var(--hb);stroke:var(--h);stroke-width:2}.band{fill:var(--band)}.p{fill:none;stroke:var(--h);stroke-width:2;stroke-linecap:round}
+svg{--a:#1f5c7a}
+@media (prefers-color-scheme:dark){svg{--a:#8cc0dd}}
+a{outline:none}a .b{fill:var(--a)}a:hover .box,a:focus-visible .box{stroke:var(--a);stroke-width:3}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ln)"/></marker></defs>
+<rect width="1054" height="520" style="fill:var(--bg)"/>
+<rect class="band" x="0" y="0" width="1054" height="412" rx="8"/>
+<rect class="band" x="0" y="424" width="1054" height="96" rx="8"/>
+<g class="p" transform="translate(71.0,34) scale(1.08333)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="84" y="77" font-size="14" text-anchor="middle" class="b">初めて使う人</text>
+<text x="84" y="95" font-size="12" text-anchor="middle" class="m">左から順に読む</text>
+<a href="./guide-start.html" aria-label="はじめに。仕組みと準備、案件の作り方">
+<g class="bx" data-n="はじめに"><rect class="box" x="190" y="38" width="170" height="76" rx="6"/>
+<text x="275" y="64.76" font-size="16" text-anchor="middle" class="b">はじめに</text>
+<text x="275" y="82.76" font-size="12" text-anchor="middle" class="m">仕組みと準備、</text>
+<text x="275" y="99.76" font-size="12" text-anchor="middle" class="m">案件の作り方</text>
+</g>
+</a>
+<a href="./runbook.html" aria-label="実行手順書。場面ごとに、打つ物と確かめる物">
+<g class="bx" data-n="実行手順書"><rect class="box" x="396" y="38" width="170" height="76" rx="6"/>
+<text x="481" y="64.76" font-size="16" text-anchor="middle" class="b">実行手順書</text>
+<text x="481" y="82.76" font-size="12" text-anchor="middle" class="m">場面ごとに、</text>
+<text x="481" y="99.76" font-size="12" text-anchor="middle" class="m">打つ物と確かめる物</text>
+</g>
+</a>
+<rect class="fr" x="602" y="12" width="440" height="128" rx="8" fill="none" stroke="var(--bd)"/>
+<text x="822" y="31" font-size="14" text-anchor="middle" class="b">担当するチームの頁</text>
+<a href="./guide-pj.html" aria-label="PJ 管理。取り決め・計画・見積">
+<g class="bx" data-n="PJ 管理"><rect class="box" x="610" y="40" width="138" height="43" rx="6"/>
+<text x="679" y="57.68" font-size="13" text-anchor="middle" class="b">PJ 管理</text>
+<text x="679" y="75.68" font-size="12" text-anchor="middle" class="m">取り決め・計画・見積</text>
+</g>
+</a>
+<a href="./guide-migration.html" aria-label="マイグレーション。移行のある案件だけ">
+<g class="bx" data-n="マイグレーション"><rect class="box" x="753" y="40" width="138" height="43" rx="6"/>
+<text x="822" y="57.68" font-size="13" text-anchor="middle" class="b">マイグレーション</text>
+<text x="822" y="75.68" font-size="12" text-anchor="middle" class="m">移行のある案件だけ</text>
+</g>
+</a>
+<a href="./guide-req.html" aria-label="要件定義。要件定義書一式">
+<g class="bx" data-n="要件定義"><rect class="box" x="896" y="40" width="138" height="43" rx="6"/>
+<text x="965" y="57.68" font-size="13" text-anchor="middle" class="b">要件定義</text>
+<text x="965" y="75.68" font-size="12" text-anchor="middle" class="m">要件定義書一式</text>
+</g>
+</a>
+<a href="./guide-design.html" aria-label="設計。設計書・テストの仕様">
+<g class="bx" data-n="設計"><rect class="box" x="610" y="89" width="138" height="43" rx="6"/>
+<text x="679" y="106.68" font-size="13" text-anchor="middle" class="b">設計</text>
+<text x="679" y="124.68" font-size="12" text-anchor="middle" class="m">設計書・テストの仕様</text>
+</g>
+</a>
+<a href="./guide-build.html" aria-label="実装。コード・エビデンス">
+<g class="bx" data-n="実装"><rect class="box" x="753" y="89" width="138" height="43" rx="6"/>
+<text x="822" y="106.68" font-size="13" text-anchor="middle" class="b">実装</text>
+<text x="822" y="124.68" font-size="12" text-anchor="middle" class="m">コード・エビデンス</text>
+</g>
+</a>
+<a href="./guide-infra.html" aria-label="インフラ。環境と反映">
+<g class="bx" data-n="インフラ"><rect class="box" x="896" y="89" width="138" height="43" rx="6"/>
+<text x="965" y="106.68" font-size="13" text-anchor="middle" class="b">インフラ</text>
+<text x="965" y="124.68" font-size="12" text-anchor="middle" class="m">環境と反映</text>
+</g>
+</a>
+<path class="l" d="M148,76 L189,76" marker-end="url(#ar)"/>
+<path class="l" d="M360,76 L395,76" marker-end="url(#ar)"/>
+<path class="l" d="M566,76 L601,76" marker-end="url(#ar)"/>
+<path class="l" d="M84,122 L84,193" marker-end="url(#ar)"/>
+<text x="94" y="163" font-size="12" text-anchor="start" class="m">案件が動いたら</text>
+<g class="p" transform="translate(71.0,200) scale(1.08333)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="84" y="243" font-size="14" text-anchor="middle" class="b">案件を回している人</text>
+<text x="84" y="261" font-size="12" text-anchor="middle" class="m">用事から頁を引く</text>
+<path class="l" d="M160,232 L812,232 Q822,232 822,222 L822,141" marker-end="url(#ar)"/>
+<path class="l" d="M481,232 L481,115" marker-end="url(#ar)"/>
+<text x="491" y="184" font-size="13" text-anchor="start" class="">打つ物を</text>
+<text x="491" y="201" font-size="13" text-anchor="start" class="">知りたい</text>
+<text x="832" y="184" font-size="13" text-anchor="start" class="">担当の工程を</text>
+<text x="832" y="201" font-size="13" text-anchor="start" class="">詳しく知りたい</text>
+<path class="l" d="M204,232 L204,321" marker-end="url(#ar)"/>
+<text x="213" y="266" font-size="13" text-anchor="start" class="">次に何をするか</text>
+<text x="213" y="284" font-size="13" text-anchor="start" class="">知りたい</text>
+<a href="./guide-lead.html" aria-label="案件リード。次に何をするか知りたい">
+<g class="bx" data-n="案件リード"><rect class="box" x="190" y="322" width="134" height="44" rx="6"/>
+<text x="257" y="349.04" font-size="14" text-anchor="middle" class="b">案件リード</text>
+</g>
+</a>
+<path class="l" d="M257,366 L257,390"/>
+<path class="l" d="M347,232 L347,321" marker-end="url(#ar)"/>
+<text x="356" y="266" font-size="13" text-anchor="start" class="">止まった・</text>
+<text x="356" y="284" font-size="13" text-anchor="start" class="">エラーが出た</text>
+<a href="./guide-ops.html" aria-label="同期・困ったとき。止まった・エラーが出た">
+<g class="bx" data-n="同期・困ったとき"><rect class="box" x="333" y="322" width="134" height="44" rx="6"/>
+<text x="400" y="349.04" font-size="14" text-anchor="middle" class="b">同期・困ったとき</text>
+</g>
+</a>
+<path class="l" d="M400,366 L400,390"/>
+<path class="l" d="M490,232 L490,321" marker-end="url(#ar)"/>
+<text x="499" y="266" font-size="13" text-anchor="start" class="">PC を閉じて</text>
+<text x="499" y="284" font-size="13" text-anchor="start" class="">続けたい</text>
+<a href="./guide-cloud.html" aria-label="クラウドで動かす。PC を閉じて続けたい">
+<g class="bx" data-n="クラウドで動かす"><rect class="box" x="476" y="322" width="134" height="44" rx="6"/>
+<text x="543" y="349.04" font-size="14" text-anchor="middle" class="b">クラウドで動かす</text>
+</g>
+</a>
+<path class="l" d="M543,366 L543,390"/>
+<path class="l" d="M633,232 L633,321" marker-end="url(#ar)"/>
+<text x="642" y="266" font-size="13" text-anchor="start" class="">成果物の列や形を</text>
+<text x="642" y="284" font-size="13" text-anchor="start" class="">知りたい</text>
+<a href="./deliverable-specs.html" aria-label="成果物の形。成果物の列や形を知りたい">
+<g class="bx" data-n="成果物の形"><rect class="box" x="619" y="322" width="134" height="44" rx="6"/>
+<text x="686" y="349.04" font-size="14" text-anchor="middle" class="b">成果物の形</text>
+</g>
+</a>
+<path class="l" d="M686,366 L686,390"/>
+<path class="l" d="M776,232 L776,321" marker-end="url(#ar)"/>
+<text x="785" y="266" font-size="13" text-anchor="start" class="">空の見本が</text>
+<text x="785" y="284" font-size="13" text-anchor="start" class="">ほしい</text>
+<a href="./templates.html" aria-label="雛形集。空の見本がほしい">
+<g class="bx" data-n="雛形集"><rect class="box" x="762" y="322" width="134" height="44" rx="6"/>
+<text x="829" y="349.04" font-size="14" text-anchor="middle" class="b">雛形集</text>
+</g>
+</a>
+<path class="l" d="M829,366 L829,390"/>
+<path class="l" d="M812,232 L909,232 Q919,232 919,242 L919,321" marker-end="url(#ar)"/>
+<text x="928" y="266" font-size="13" text-anchor="start" class="">文の書き方を</text>
+<text x="928" y="284" font-size="13" text-anchor="start" class="">そろえたい</text>
+<a href="./rules.html" aria-label="書き方の決まり。文の書き方をそろえたい">
+<g class="bx" data-n="書き方の決まり"><rect class="box" x="905" y="322" width="134" height="44" rx="6"/>
+<text x="972" y="349.04" font-size="14" text-anchor="middle" class="b">書き方の決まり</text>
+</g>
+</a>
+<path class="l" d="M972,366 L972,390"/>
+<path class="l" d="M972,390 L94,390 Q84,390 84,380 L84,284" marker-end="url(#ar)"/>
+<text x="94" y="338" font-size="12" text-anchor="start" class="m">読んだら</text>
+<text x="94" y="355" font-size="12" text-anchor="start" class="m">作業に戻る</text>
+<g class="p" transform="translate(71.0,432) scale(1.08333)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="84" y="475" font-size="14" text-anchor="middle" class="b">汎用版を直す人</text>
+<text x="84" y="493" font-size="12" text-anchor="middle" class="m">とオーナー</text>
+<path class="l" d="M148,472 L189,472" marker-end="url(#ar)"/>
+<a href="./harness-design.html" aria-label="ハーネスの設計。仕組みの全体を知る">
+<g class="bx" data-n="ハーネスの設計"><rect class="box" x="190" y="442" width="205" height="60" rx="6"/>
+<text x="292.5" y="468.54" font-size="14" text-anchor="middle" class="b">ハーネスの設計</text>
+<text x="292.5" y="486.54" font-size="12" text-anchor="middle" class="m">仕組みの全体を知る</text>
+</g>
+</a>
+<a href="./lessons.html" aria-label="知見集。前の失敗を避ける">
+<g class="bx" data-n="知見集"><rect class="box" x="405" y="442" width="205" height="60" rx="6"/>
+<text x="507.5" y="468.54" font-size="14" text-anchor="middle" class="b">知見集</text>
+<text x="507.5" y="486.54" font-size="12" text-anchor="middle" class="m">前の失敗を避ける</text>
+</g>
+</a>
+<a href="./backlog.html" aria-label="後でやること。残りの作業を見る">
+<g class="bx" data-n="後でやること"><rect class="box" x="620" y="442" width="205" height="60" rx="6"/>
+<text x="722.5" y="468.54" font-size="14" text-anchor="middle" class="b">後でやること</text>
+<text x="722.5" y="486.54" font-size="12" text-anchor="middle" class="m">残りの作業を見る</text>
+</g>
+</a>
+<a href="./owner-decisions.html" aria-label="決定の一覧。決めることを見る">
+<g class="bx" data-n="決定の一覧"><rect class="box" x="835" y="442" width="205" height="60" rx="6"/>
+<text x="937.5" y="468.54" font-size="14" text-anchor="middle" class="b">決定の一覧</text>
+<text x="937.5" y="486.54" font-size="12" text-anchor="middle" class="m">決めることを見る</text>
+</g>
+</a>
+</svg>

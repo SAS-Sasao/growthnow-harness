@@ -1,8 +1,18 @@
 # 出典の一覧
 
-[方法の台帳](./methods.md) が引く出典である。原本は `payload/templates/standards/methods.yaml` の `sources:`、この頁は `payload/tools/methods.py sync` が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。
+この頁で分かること: 方法の台帳が引く、規格・手引き・記事の題と版と URL。
 
-種別: 規格 ／ 公的な手引き・方法の原典 ／ 実務の記事（1 社・1 人の実例）。方法の手順は規格と手引きに依り、実務の記事は現場の数・失敗・工夫として引く（記事 1 本を決まりにしない）。
+- 方法の手順は、規格と公的な手引きに依る
+- 実務の記事は、現場の数・失敗・工夫として引く。1 社・1 人の実例である
+- 原文はリポジトリに置かない。取り直すときは、URL と取得日で取る
+
+| 項目 | 内容 |
+|---|---|
+| 対象 | [方法の台帳](./methods.md)が引く出典の全部 |
+| 読む人 | 決まりの根拠の原文を読みたい人、汎用版を直す担当 |
+| 関連 | どの方法に当てたかは[方法の台帳](./methods.md) |
+
+この頁は `payload/tools/methods.py sync` が、`payload/templates/standards/methods.yaml` の `sources:` から作る（手で直さない）。
 
 ## 規格・公的な手引き・方法の原典
 
@@ -87,6 +97,8 @@
 | SRC-G43 | A Case Study of Onboarding in Software Teams: Tasks and Strategies | 2021 | Ju・Sajnani・Kelly・Herzig（ICSE 2021） | <https://arxiv.org/pdf/2103.05055> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-PM-17 | 転載の元: arXiv の著者の版（学会の版は未確認） |
 | SRC-G44 | Change impact analysis | 取得日の版（2026-12-25） | Wikipedia | <https://en.wikipedia.org/wiki/Change_impact_analysis> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-RQ-07 | 転載の元: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認） |
 | SRC-J40 | 情報システム・モデル取引・契約書〈アジャイル開発版〉（契約前チェックリストを含む） | 2020-03-31 | IPA | <https://www.ipa.go.jp/digital/model/agile20200331.html> | 2026-12-25 | 原本 | 公的な手引き・方法の原典 | MT-PM-26 | 契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf） |
+| SRC-J37 | 機能要件の合意形成ガイド ver.1.0 システム振舞い編 | 2010 | IPA SEC | <https://www.ipa.go.jp/archive/files/000004525.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-DS-12 | — |
+| SRC-J38 | 機能要件の合意形成ガイド ver.1.0 データモデル編 | 2010 | IPA SEC | <https://www.ipa.go.jp/archive/files/000004509.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-DS-12 | — |
 
 ## 実務の記事
 
@@ -301,3 +313,5 @@
 | SRC-A-pm-87 | 受託アジャイルを始めたい人から受けた相談とその回答 | 2022-11-28 | 個人-126 | 個人 | Qiita | <https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41> | 2026-12-25 | MT-PM-26 |
 | SRC-A-pm-88 | 案件開始時に決めておくべき意思決定ルール 顧客確認待ちを減らすキックオフの合意事項 | 2026-05-09 | 株式会社テックエイド | 会社の技術ブログ | 会社の技術ブログ（テックエイド） | <https://techaide.jp/blog/decision-rules-to-set-at-project-start/> | 2026-12-25 | MT-PM-25 |
 | SRC-A-pm-89 | 受託開発で開発開始時に確認すること | 2013-05-17 | クラスメソッド | 会社の技術ブログ | 会社の技術ブログ（DevelopersIO） | <https://dev.classmethod.jp/articles/contracted-development/> | 2026-12-25 | MT-PM-25 |
+| SRC-A-ds-48 | システム開発の手戻りを防ぐ「成果物のつながり」完全ガイド｜画面設計・DB・テスト仕様書の整合性管理 | 2026-02-03 | 個人-127 | 個人 | note | <https://note.com/manabu_ikarashi/n/nf6e1bbf8d12c> | 2026-12-24 | MT-DS-12 |
+| SRC-A-ds-49 | 要件定義書の成果物を1枚ずつ解説する記事がなかったので、架空のプロジェクトで自分でつくって解説します【システム化要件編・成果物DLあり】 | 2026-04-30 | 個人-128 | 個人 | Zenn | <https://zenn.dev/h4gi/articles/b4ec38d81e3ef4> | 2026-12-24 | MT-DS-12 |

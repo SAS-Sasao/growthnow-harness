@@ -394,6 +394,13 @@ def has_name(it: dict) -> bool:
     return filled(it.get("name")) and not MASKED.match(str(it.get("name")).strip())
 
 
+def unmarked_names(st) -> bool:
+    """参画者の表に名前のある人が 1 人でもいて、架空の印（meta.names）が無いか。印は表に 1 つで、人の行の印は数えない。
+    検査 PK6 と、Pages の公開の守り（build_pages.names_gap）が同じこの関数で決める。"""
+    meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
+    return any(has_name(it) for it in _items(st if isinstance(st, dict) else {})) and str(meta.get("names") or "").strip() != NAMES_MARK
+
+
 def person_name(it: dict) -> str:
     """表に出す名前。分からない人は空にせず「部署・役割（名前は未確認）」。"""
     if has_name(it):
@@ -413,10 +420,10 @@ def names_by_id(st) -> dict[str, str]:
     return {str(it.get("id")): person_name(it) for it in _items(st) if it.get("id")}
 
 
-def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str]:
+def visibility(root: pathlib.Path, run=None, env=None, asked: str = "") -> tuple[bool | None, str]:
     """リポジトリが非公開か（True・False・None は分からない）と、どう確かめたか・分からなかった理由と次の手。
     1. CI の event（GITHUB_EVENT_PATH）の repository.private（pull_request などの event にある。予定の実行の event には無い）
-    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）
+    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）。asked（owner/name）を渡せば、そのリポジトリに聞く
     分からないときは公開とみなす（実名を公開に出したら戻せないため）。"""
     import json
     import os
@@ -431,7 +438,7 @@ def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str
         if isinstance(repo, dict) and isinstance(repo.get("private"), bool):
             return repo["private"], "CI の event の repository.private"
     try:
-        got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, "repos/{repo}")
+        got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, f"repos/{asked}" if asked else "repos/{repo}")
         vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
         if vis in ("PRIVATE", "INTERNAL", "PUBLIC"):
             return vis != "PUBLIC", "gh の visibility"
@@ -505,8 +512,32 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
             out.append(("warn", "PK7.所属", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "
                                           f"side: 発注元 か side: 開発側 を書く（案: side: {org_layout.side_or_guess(it)}。部署と役割から推した。"
                                           "無いと体制図の左右に出ず、図の下の「所属が未記入」の枠に出る）"))
-    meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
-    if any(has_name(it) for it in items) and str(meta.get("names") or "").strip() != NAMES_MARK:
+    num = lambda it: n if isinstance(n := org_layout.count_of(it), int) else None   # noqa: E731
+    who = lambda it: _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))   # noqa: E731
+    by = {_join(it.get("id")): it for it in items}
+    for it in items:   # 内数の行（part_of）の元の行と、人数（count）
+        say = lambda bad, fix, it=it: out.append(("warn", "PK7", f"KO.8 {who(it)}: {bad}。{SH_FILE} の items の {_join(it.get('id')) or who(it)} の行の {fix}"))   # noqa: E731
+        if filled(it.get("count")) and num(it) is None:
+            say(f"人数（count）の「{_join(it['count'])}」が数字でない（体制図には文字のまま出て、人数の合計には 1 人と数える）", "count に、数字だけを書く")
+        elif has_name(it) and (num(it) or 0) > 1:
+            say(f"名前のある行に人数（count）が {num(it)} 人とある（体制図には名前の 1 人だけが出る）", "count を消し、残りの人数は別の行に書く")
+        if not filled(it.get("part_of")):
+            continue
+        of = _join(it.get("part_of"))
+        up, n, most = by.get(of), num(it), num(by.get(of) or {})
+        bad = ("part_of に ID を並びで書いている（元の行は 1 つだけ書ける。体制図では内数にならない）" if isinstance(it["part_of"], (list, dict)) else
+               "part_of に自分の ID を書いている" if of == _join(it.get("id")) else f"part_of の「{of}」が参画者の表に無い" if up is None else
+               f"part_of の「{of}」も内数の行である（内数の内数は書けない）" if filled(up.get("part_of")) else
+               f"part_of の「{of}」の行に人数（数字の count）が無く、内数の {n} 人が何人のうちかが読めない" if n is not None and most is None else
+               f"内数の {n} 人が、part_of の「{of}」の {most} 人より多い" if n is not None and n > most else "")
+        if bad:
+            say(bad, "part_of に、この人数を含む行の ID を 1 つだけ書く（元の行には人数を書く）")
+    for i, up in by.items():
+        mine = [num(it) if num(it) is not None else 1 for it in items if not isinstance(it.get("part_of"), (list, dict)) and _join(it.get("part_of")) == i and it is not up]
+        if len(mine) > 1 and num(up) is not None and sum(mine) > num(up) >= max(mine):
+            out.append(("warn", "PK7", f"KO.8 {who(up)}: part_of で「{i}」を指す {len(mine)} 行の人数の和が {sum(mine)} 人で、元の行の {num(up)} 人より多い。"
+                                       f"{SH_FILE} の items の count か part_of を直す"))
+    if unmarked_names(st):
         priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")
         if priv is False:
             out.append(("error", "PK6", f"stakeholders.yaml: 公開のリポジトリ（{how}）に、架空の印の無い参画者の名前がある。"
@@ -550,33 +581,46 @@ def member_gaps(root: pathlib.Path) -> list[str]:
     return out
 
 
-def _segments(p: pathlib.Path) -> list[str]:
-    """生成物の文を、表の行・段落・行ごとに分ける（語と値が同じ所にあるかを見るため。独立レビュー S5）。"""
+def _segments(p: pathlib.Path) -> list[tuple[str, bool]]:
+    """生成物の文を、表の行・段落・行ごとに分ける（語と値が同じ所にあるかを見るため。独立レビュー S5）。
+    返す: (文, その枚・シート・頁のどこかに「千円」と書いてあるか)。千円の表の升は数だけなので、単位は行の外にある。
+    中を読めないときは例外（呼ぶ側が「確かめていない」と知らせる。空を返すと、値が無いのと同じに見える）。"""
     import zipfile
     if p.suffix == ".xlsx":
-        try:
-            from openpyxl import load_workbook
-            wb = load_workbook(p, read_only=True, data_only=True)
-            return [" ".join(str(c) for c in row if c is not None) for ws in wb.worksheets for row in ws.iter_rows(values_only=True)]
-        except Exception:
-            return []
+        from openpyxl import load_workbook
+        wb = load_workbook(p, read_only=True, data_only=True)
+        out = []
+        for ws in wb.worksheets:
+            rows_ = [" ".join(str(c) for c in row if c is not None) for row in ws.iter_rows(values_only=True)]
+            sen = any("千円" in r for r in rows_)
+            out += [(r, sen) for r in rows_]
+        return out
     if p.suffix == ".html":
         xml = p.read_text(encoding="utf-8", errors="ignore")
-        xml = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", xml)
+        pages = [re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", xml)]
         rows, para = r"(?is)<tr\b.*?</tr>", r"(?i)</(p|li|h\d|div|td|th|caption|dd|dt)>|<br\s*/?>|\n"
     else:
-        try:
-            with zipfile.ZipFile(p) as z:
-                xml = " ".join(z.read(n).decode("utf-8", "ignore") for n in z.namelist()
-                               if re.match(r"(ppt/slides/slide|word/document|ppt/notesSlides/)", n))
-        except (zipfile.BadZipFile, OSError):
-            return []
+        with zipfile.ZipFile(p) as z:
+            pages = [z.read(n).decode("utf-8", "ignore") for n in z.namelist()
+                     if re.match(r"(ppt/slides/slide|word/document|ppt/notesSlides/)", n)]
         rows, para = r"(?s)<(?:a|w):tr\b.*?</(?:a|w):tr>", r"</(?:a|w):p>"
-    found = re.findall(rows, xml)
-    rest = re.sub(rows, "\n", xml)
-    parts = found + re.split(para, rest)
-    clean = (re.sub(r"\s+", " ", re.sub(r"&[a-z]+;|&#\d+;", " ", re.sub(r"<[^>]+>", " ", x or ""))).strip() for x in parts)
-    return [x for x in clean if x]
+    out = []
+    for xml in pages:
+        sen = "千円" in re.sub(r"<[^>]+>", "", xml)
+        found = re.findall(rows, xml)
+        rest = re.sub(rows, "\n", xml)
+        parts = found + re.split(para, rest)
+        clean = (re.sub(r"\s+", " ", re.sub(r"&[a-z]+;|&#\d+;", " ", re.sub(r"<[^>]+>", " ", x or ""))).strip() for x in parts)
+        out += [(x, sen) for x in clean if x]
+    return out
+
+
+def _thousand_res(v: int) -> tuple[int, re.Pattern]:
+    """千円の表の升の数（単位の字が付かない）。返す: (千円の数, 式)。番号（INQ-250）や件数（250 件）の一部は数えない。"""
+    ks = sorted({v // 1000, -(-v // 1000)})
+    year = r"(?!/(?:0?[1-9]|1[0-2])(?!\d))"   # 「2027/01/01」の年は金額でない
+    alt = "|".join(dict.fromkeys(x for k in ks for x in (re.escape(f"{k:,}"), str(k) + (year if 1900 <= k <= 2099 else ""))))
+    return ks[0], re.compile(rf"(?<![\d,.A-Za-z])(?<![A-Za-z0-9]-)(?:{alt})(?![\d,.A-Za-z%％]|\s*[件名人日時分秒年月]|-[A-Za-z0-9])")
 
 
 def _amount_res(v: int) -> list[re.Pattern]:
@@ -586,7 +630,9 @@ def _amount_res(v: int) -> list[re.Pattern]:
         x = v / div
         if x >= 0.1 and abs(x * 10 - round(x * 10)) < 1e-9:
             t = f"{x:,.1f}".rstrip("0").rstrip(".")
-            pats.append(rf"(?<![\d,.]){re.escape(t)}\s*{unit}")
+            pats.append(rf"(?<![\d,.]){re.escape(t)}\s*[（(]?{unit}")
+    if v >= 1000:   # 生成物の金額は千円（estimate.sen。「2,353（千円）」）。計算で千円に切り上げた数と、切り捨てた数の両方を見る
+        pats += [rf"(?<![\d,.]){re.escape(f'{k:,}')}\s*[（(]?千円" for k in sorted({v // 1000, -(-v // 1000)})]
     return [re.compile(x) for x in pats]
 
 
@@ -630,7 +676,7 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
     words = list(estimate.PRICE_WORDS) + list(estimate.RESERVE_WORDS)
     words += [str(x.get("name")).strip() for x in est.get("reserves") or [] if isinstance(x, dict) and filled(x.get("name"))]
     words = list(dict.fromkeys(w for w in words if w))
-    amount_res = [(v, _amount_res(v)) for v in values]
+    amount_res = [(v, _amount_res(v), _thousand_res(v)) for v in values]
     rate_res = [(r, _rate_res(r), {w for w in ws_ if w}) for r, ws_ in rate_words.items()]
     internal = _internal_docs(root)
     out_dir = pathlib.Path(root) / "deliverables"
@@ -642,9 +688,19 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
         if any(x.startswith("_") for x in rel.parts[:-1]) or set(DOC_ID.findall(rel.as_posix())) & internal:
             continue
         both, only_w, only_v = [], [], []
-        for seg in _segments(p):
+        try:
+            segments = _segments(p)
+        except MemoryError:
+            raise
+        except Exception as e:   # noqa: BLE001  壊れた文書・別の形式
+            res.append(("error", "PK4", f"deliverables/{rel.as_posix()}: 中を読めないので、社内だけの値が出ていないかを確かめていない"
+                                        f"（{type(e).__name__}）。作り直すか、要らないファイルなら移す"))
+            continue
+        for seg, sen in segments:
             ws = [w for w in words if w in seg]
-            vs = [f"{v:,}" for v, rs in amount_res if any(r.search(seg) for r in rs)]
+            # 千円の表の升の数は、値付けの語と同じ行なら小さくても数え、語が無ければ 4 桁以上だけ知らせる（小さい数は偶然が多い）
+            vs = [f"{v:,}" for v, rs, (k, bare) in amount_res
+                  if any(r.search(seg) for r in rs) or (sen and (ws or k >= 1000) and bare.search(seg))]
             rs_hit = [(r, own) for r, rr, own in rate_res if rr.search(seg)]
             paired = [f"{r * 100:g}%" for r, own in rs_hit if any(w in seg for w in own)]   # 率とその率の語が同じ行
             if (ws and vs) or paired:

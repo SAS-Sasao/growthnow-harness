@@ -14,6 +14,10 @@
   python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note "…"
   python tools/impact.py --rows                   # 行の単位の出し方（--stage を付けないときと同じ。互換のため）
   - 注記の欄（status・inquiry・source など）だけの変更と、名前の対応表（docs/00-project/renames.yaml）の言い換えだけの変更は要確認にしない
+  - 原本の書き方に後から増えた欄（ADDED_KEYS）を初めて書いただけの変更は「欄を足しただけ」として件数だけ出し、要確認にしない。
+    次からの変更は今までどおり中身の変更にする。初めてかどうかは、比べる版に加えて最新の凍結の版（spec/vN）で決める:
+    凍結の版に欄があれば中身が今と同じとき、無ければその版で機能の業務が範囲（anchor_businesses）に入っていないときだけ「初めて」とみなす。
+    初めての凍結の前は、--record が記録（impact-reviews.yaml の added）に残した欄の指紋と比べ、違えば中身の変更にする
   - 根拠の参照（basis・inquiry・blocks・source・decided_by・affects・supersedes・question）はたどらない。後の段へだけたどる
   - 確認済の組は、起点の中身の指紋がまた変わるまで出さない
 
@@ -28,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
 import hashlib
 import json
 import pathlib
@@ -56,6 +61,11 @@ REVIEWS = "docs/00-project/impact-reviews.yaml"   # 組ごとの確かめの記�
 RENAMES = "docs/00-project/renames.yaml"           # 名前の対応表（旧 → 新）。案件にあれば言い換えの区別に使う
 # 注記の欄: ここだけが変わっても下流の作りは変わらない（問合せの状態・出典・反映先・札）
 NOTE_KEYS = {"status", "inquiry", "source", "decided_by", "open", "blocks", "answer", "answered_on", "note", "notes", "label", "reflected_to"}
+# 原本の書き方に後から増えた欄: 前の版の行に無く、今の行に初めて書いただけなら、下流の作りは変わらない（今ある決めを、読む人のために並べ直す欄）
+ADDED_KEYS = {("docs/01-requirements/", "functional-requirements.yaml"): {"when", "main_br", "principles", "principles_retired"},
+              ("docs/02-design/", "functions.yaml"): {"principle_checks"}}
+ADDED = "欄を足しただけ"
+NUMBERED = {"principles": "number", "principles_retired": "number", "principle_checks": "principle"}   # 番号で指す行の並び。並べ替えても中身は同じ
 # 根拠の参照: 後の段が前の段を根拠に挙げるだけの参照。たどると要件の中・前の段へ広がる（試しの案件で 612 件）
 BASIS_KEYS = {"basis", "inquiry", "blocks", "source", "decided_by", "affects", "supersedes", "question", "decision", "decisions"}
 RESULTS = ("直した", "直さなくてよい")
@@ -147,6 +157,13 @@ def _load(text: str):
     return _PARSED[key]
 
 
+def _by_number(rel: str, row: dict) -> dict:
+    """後から増えた欄のうち、番号で指す行の並びを番号の順にそろえる（番号の無い行は後ろ）。"""
+    keys = [k for k in added_keys(rel) if k in NUMBERED and isinstance(row.get(k), list)]
+    at = lambda k: lambda x: n if isinstance(x, dict) and isinstance(n := x.get(NUMBERED[k]), int) else float("inf")  # noqa: E731
+    return row | {k: sorted(row[k], key=at(k)) for k in keys} if keys else row
+
+
 def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
     """{ID: {ファイル: 中身}}。items の行・processes・1 ファイル 1 件（エンティティ・決定表・画面）・API。"""
     out: dict[str, dict[str, object]] = {}
@@ -165,7 +182,7 @@ def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
                     rows.append(op | {"id": op["x-id"], "_op": f"{method.upper()} {path}"})
         for row in rows:
             if row.get("id"):
-                out.setdefault(str(row["id"]), {})[rel] = row
+                out.setdefault(str(row["id"]), {})[rel] = _by_number(rel, row)
     return out
 
 
@@ -239,14 +256,21 @@ def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[
     ref_from, note = run_base(root, ref_from)
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
     old, new = records(old_snap), records(new_snap)
-    changed = diff(old, new)
+    since = Since(root, rename_pairs(root))
+    changed = _changed(old, new, since)
+    for c in changed:
+        o, n = old.get(c["id"], {}), new.get(c["id"], {})
+        if c["change"] == "変えた" and set(o) == set(n):
+            was, m = _plain(o), _without_added(o, n, since, c["id"])
+            if all(_canon(was[f]) == _canon(m[f]) for f in o):
+                c["change"] = ADDED
     if ids:   # 指定した ID だけ。版の間で変わっていない ID も、起点として下流をたどる
         changed = [c for c in changed if c["id"] in ids] + [
             {"id": i, "change": "指定（版の間では変わっていない）" if i in new or i in old else "指定（どちらの版にも無い）",
              "files": sorted(new.get(i) or old.get(i) or {})}
             for i in ids if i not in {c["id"] for c in changed}]
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "ids": ids or [], "changed": changed,
-            "downstream": downstream(changed, new_snap, new)}
+            "downstream": downstream([c for c in changed if ids or c["change"] != ADDED], new_snap, new)} | since.note([c["change"] for c in changed])
 
 
 # ---------------------------------------------------------------- 確かめる段を選び、「起点 × 下流の文書」の組で出す（backlog 132）
@@ -293,20 +317,113 @@ def _fields(old: dict, new: dict) -> list[str]:
     return sorted(keys)
 
 
-def origins(old_snap: dict, new_snap: dict, stage: str, renames: list[tuple[str, str]]) -> list[dict]:
-    """確かめる段より前の段のファイルの中で変わった ID と、その変化の種類（中身・注記だけ・言い換えだけ）。"""
+def added_keys(rel: str) -> set[str]:
+    """そのファイルに後から増えた欄の名前（ADDED_KEYS）。ファイルの名前まで合うときだけ。"""
+    return next((k for (pf, name), k in ADDED_KEYS.items() if rel.startswith(pf) and pathlib.PurePosixPath(rel).name == name), set())
+
+
+def _empty(v) -> bool:
+    return v is None or v in ("", [], {})
+
+
+class Since:
+    """後から増えた欄を、初めて書いただけか。最新の凍結の版（spec/vN）の中身と範囲（project.yaml の anchor_businesses）で決める。
+
+    比べる版の既定は前回の設計が読んだ要件の版で、凍結の版より古いことがある。そこに欄が無いことだけで決めると、凍結の後の変更まで
+    「足しただけ」に見える。範囲を比べる版で見ると、設計の入口の版から比べたときに、設計の中で初めて書いた確かめ方が要確認になる。"""
+
+    def __init__(self, root: pathlib.Path, renames: list[tuple[str, str]]):
+        self.root, self.renames = root, renames
+
+    @functools.cached_property
+    def _tag(self) -> str | None:
+        import function_anchor   # 向こうがこの道具を読むので、使うときに読む
+        return function_anchor.frozen_tag(self.root)
+
+    @functools.cached_property
+    def _rows(self) -> dict:
+        return records(snapshot(self.root, self._tag)) if self._tag else {}
+
+    def note(self, kinds) -> dict[str, str]:
+        """「足しただけ」と数えた物があるのに、凍結の版が手元に無いときの一言 {tag_note: 文}。ほかのときは空。"""
+        if ADDED not in kinds or self._tag:
+            return {}
+        return {"tag_note": f"凍結の版（spec/vN）が手元に無いので、「{ADDED}」は凍結の前とみなして数えた。凍結した案件なら `git fetch --tags` で取ってから回し直す"}
+
+    @functools.cached_property
+    def seen(self) -> dict[tuple[str, str, str], set[str]]:
+        """--record が残した、足しただけの欄の指紋 {(機能, ファイル, 欄): 指紋の組}。前の形の記録には無い。
+        2 つの枝の記録を両方残すと、同じ欄に違う指紋が並ぶ。どちらで設計したかが分からないので、全部と合わなければ要確認にする。"""
+        out: dict[tuple[str, str, str], set[str]] = {}
+        for x in _kept(self.root):
+            out.setdefault((str(x.get("origin")), str(x.get("file")), str(x.get("field"))), set()).add(str(x.get("fingerprint")))
+        return out
+
+    @functools.cached_property
+    def _scoped(self) -> set[str]:
+        """最新の凍結の版で、範囲に入っていた機能。"""
+        import function_anchor
+        if not self._tag:
+            return set()
+        with function_anchor.Frozen(self.root, self._tag) as a:
+            return set(a.functions())
+
+    def first(self, i: str, rel: str, key: str, value) -> bool:
+        """比べる版に無い欄 key の今の中身 value（無ければ None）が、初めて書いただけのものか。凍結の版に欄があれば、中身が同じとき。
+        欄が無ければ、その版で範囲に入っていない機能（凍結の版が無いときも）で、記録に指紋が無いか、指紋が同じとき。"""
+        was = ((self._rows.get(i) or {}).get(rel) or {}).get(key)
+        if _empty(was):
+            if i in self._scoped:
+                return value is None
+            return self.seen.get((i, rel, key), set()) <= {_value_print(value), _value_print(value, [(n, o) for o, n in self.renames])}
+        return _canon(value, True) in (_canon(was, True), _renamed(_canon(was, True), self.renames))
+
+
+def _value_print(value, renames=()) -> str:
+    """欄 1 つの中身（注記の欄を除く）の指紋。記録には前の文が残らないので、言い換えは今の文を旧い名前に戻して比べる。"""
+    return hashlib.sha1(_renamed(_canon(value, True), sorted(renames, key=lambda x: -len(x[0]))).encode()).hexdigest()[:12]
+
+
+def _changed(old: dict, new: dict, since: Since) -> list[dict]:
+    """diff に、記録した後に欄を全部消して比べる版と同じ中身に戻った ID を足す（2 つの版の差には出ない）。"""
+    out = diff(old, new)
+    have = {c["id"] for c in out}
+    back = {i for i, rel, k in since.seen if i in old and i in new and i not in have and rel in new[i]
+            and _empty(new[i][rel].get(k)) and not since.first(i, rel, k, None)}
+    return sorted(out + [{"id": i, "change": "変えた", "files": sorted(new[i])} for i in back], key=lambda c: c["id"])
+
+
+def _plain(rows: dict) -> dict:
+    """後から増えた欄のうち、空のものを除いた行（空で置いた欄は、欄が無いのと同じ）。"""
+    return {rel: {k: v for k, v in row.items() if not (k in added_keys(rel) and _empty(v))} if isinstance(row, dict) else row for rel, row in rows.items()}
+
+
+def _without_added(old: dict, new: dict, since: Since, i: str) -> dict:
+    """new の行から、後から増えた欄のうち、初めて書いただけのものを除く {ファイル: 行}。凍結の後に消した欄は、空（None）で残す。"""
+    was, out = _plain(old), _plain(new)
+    for rel, row in out.items():
+        if isinstance(row, dict) and isinstance(was.get(rel), dict):
+            fresh = {k: row.pop(k, None) for k in added_keys(rel) if k not in was[rel]}
+            row.update({k: v for k, v in fresh.items() if not since.first(i, rel, k, v)})
+    return out
+
+
+def origins(old_snap: dict, new_snap: dict, stage: str, since: Since) -> list[dict]:
+    """確かめる段より前の段のファイルの中で変わった ID と、その変化の種類（中身・注記だけ・言い換えだけ・欄を足しただけ）。"""
     before = lambda rel: ORDER.get(stage_of(rel), 99) < ORDER[stage]   # noqa: E731
     old = records({k: v for k, v in old_snap.items() if before(k)})
     new = records({k: v for k, v in new_snap.items() if before(k)})
-    out = []
-    for c in diff(old, new):
+    out, renames = [], since.renames
+    for c in _changed(old, new, since):
         o, n = old.get(c["id"], {}), new.get(c["id"], {})
-        if c["change"] != "変えた":
+        if c["change"] != "変えた" or _canon(o) == _canon(n):   # 同じなのは、記録した後に欄を消した ID（_changed）だけ
             kind = "中身"
         elif {f: _canon(v, True) for f, v in o.items()} == {f: _canon(v, True) for f, v in n.items()}:
             kind = "注記だけ"
         elif {f: _renamed(_canon(v, True), renames) for f, v in o.items()} == {f: _canon(v, True) for f, v in n.items()}:
             kind = "言い換えだけ"
+        elif set(o) == set(n) and _soft_rows(_plain(o), _without_added(o, n, since, c["id"]), renames):
+            kind = ADDED
         else:
             kind = "中身"
         out.append(c | {"kind": kind, "fields": _fields(o, n), "fingerprint": _fingerprint(n)})
@@ -322,14 +439,18 @@ def _fingerprint(rows: dict, before: str | None = None) -> str:
     前の形は起点の ID がいちばん前の段で持つ行だけから作り、設計の行の変更で受け入れ・単体テスト仕様の組が戻らなかった）。"""
     if before is not None:
         rows = {r: v for r, v in rows.items() if ORDER.get(stage_of(r), 99) < ORDER[before]}
-    return hashlib.sha1(_canon({f: _strip(v) for f, v in sorted(rows.items())}).encode()).hexdigest()[:12]
+    return hashlib.sha1(_canon({f: _strip(v) for f, v in sorted(_plain(rows).items())}).encode()).hexdigest()[:12]
 
 
-def _soft(old: dict, new: dict, before: str, renames: list[tuple[str, str]]) -> bool:
-    """組の下流の段（before）より前の段の行の全部で、変化が注記だけか名前の対応表の言い換えだけか。"""
+def _soft(old: dict, new: dict, before: str, since: Since, i: str) -> bool:
+    """組の下流の段（before）より前の段の行の全部で、変化が注記だけか、名前の対応表の言い換えだけか、欄を足しただけか。"""
     pick = lambda d: {r: v for r, v in d.items() if ORDER.get(stage_of(r), 99) < ORDER[before]}   # noqa: E731
     o, n = pick(old), pick(new)
-    return set(o) == set(n) and all(_canon(n[f], True) in (_canon(o[f], True), _renamed(_canon(o[f], True), renames)) for f in o)
+    return set(o) == set(n) and _soft_rows(_plain(o), _without_added(o, n, since, i), since.renames)
+
+
+def _soft_rows(o: dict, n: dict, renames: list[tuple[str, str]]) -> bool:
+    return all(_canon(n[f], True) in (_canon(o[f], True), _renamed(_canon(o[f], True), renames)) for f in o)
 
 
 def forward(starts: list[str], snap: dict[str, str], recs: dict[str, dict[str, object]], stage: str) -> list[dict]:
@@ -375,11 +496,69 @@ def _ledger(root: pathlib.Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def _write_ledger(root: pathlib.Path, items: list[dict]) -> None:
+def _kept(root: pathlib.Path) -> list[dict]:
+    """記録の added（足しただけの欄の指紋）の行。並びでない・欄の欠けた行があれば、所を言って止める（ValueError）。
+    読み飛ばすと、記録した後に変えた文が「足しただけ」に見え、次の --record が変えた後の指紋を書いてしまう。"""
+    doc = _ledger(root)
+    if "added" not in doc:
+        return []
+    rows, need = doc["added"], ("origin", "file", "field", "fingerprint")
+    if not isinstance(rows, list):
+        bad = ["行の並びでない"]
+    else:
+        lacks = [[k for k in need if not isinstance(x.get(k), (str, int, float)) or x[k] == ""] if isinstance(x, dict) else ["行の全部"] for x in rows]
+        bad = [f"{n} 行目の {'・'.join(ks)}" for n, ks in enumerate(lacks, 1) if ks]
+    if bad:
+        raise ValueError(f"{REVIEWS} の added（足しただけの欄の指紋）が読めない: {'／'.join(bad)}。1 行に {'・'.join(need)} の 4 つが要る。"
+                         "消すと、その後の変更が要確認にならないので、Git の前の版の行に戻してから回し直す")
+    return rows
+
+
+def _items(root: pathlib.Path) -> list[dict]:
+    """記録の items。並びでない・行に id が無いときは、所を言って止める（ValueError）。同じ組の行は 1 つにまとめる。
+    2 つの枝の記録を両方残すと同じ組が 2 行並び、confirm と run_stage が別の行を見て、確かめても要確認のまま止まり続けるため。
+    まとめるときは確認済でない行を残す（片方の枝だけ確かめた組は、確かめ直す）。どちらも確認済なら後の行を残す。"""
+    rows = _ledger(root).get("items") or []
+    if not isinstance(rows, list):
+        bad = ["行の並びでない"]
+    else:
+        bad = [f"{n} 行目{'の id が無い' if isinstance(x, dict) else 'が行の形でない'}" for n, x in enumerate(rows, 1)
+               if not (isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"])]
+    if bad:
+        raise ValueError(f"{REVIEWS} の items が読めない: {'／'.join(bad)}。書き足した行は直し、手で崩した所は Git の前の版の行に戻してから回し直す")
+    return one_per_pair(rows)
+
+
+def one_per_pair(rows: list[dict]) -> list[dict]:
+    """同じ組の行を 1 つにまとめる（確認済でない行を残し、どちらも確認済なら後の行）。id の無い行はそのまま残す。
+    案件概要の数え（tools/onboarding.py）も同じまとめ方を使う。"""
+    out: dict = {}
+    for n, x in enumerate(rows):
+        key = x["id"] if isinstance(x.get("id"), str) and x["id"] else n
+        if key not in out or out[key].get("status") == DONE:
+            out[key] = x
+    return list(out.values())
+
+
+def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict], changes: list[dict] | None = None) -> None:
+    """記録を書き直す。changes（追加開発の変更ごとの確かめ。tools/change_file.py の reviewed）は、渡さなければ今ある物を残す。"""
+    changes = _ledger(root).get("changes") if changes is None else changes
     p = root / REVIEWS
     p.parent.mkdir(parents=True, exist_ok=True)
     head = "# 影響の確かめの記録（tools/impact.py が足し、confirm で確認済にする）。組の ID は「起点の ID>下流のファイル」\n"
-    p.write_text(head + yaml.safe_dump({"items": items}, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    p.write_text(head + yaml.safe_dump({"items": items} | ({"added": added} if added else {}) | ({"changes": changes} if changes else {}), allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+
+
+def _added_rows(root: pathlib.Path, old: dict, new: dict, stage: str, since: Since) -> list[dict]:
+    """記録に残す、足しただけの欄の指紋（確かめる段より前の段のファイルだけ）。前からある行は書き換えない。"""
+    out = _kept(root)
+    for i in sorted(set(old) & set(new)):
+        was = _plain(old[i])
+        for rel, row in sorted(_plain(new[i]).items()):
+            if ORDER.get(stage_of(rel), 99) < ORDER[stage] and rel in was:
+                out += [{"origin": i, "file": rel, "field": k, "fingerprint": _value_print(row[k])} for k in sorted(added_keys(rel))
+                        if k in row and k not in was[rel] and (i, rel, k) not in since.seen and since.first(i, rel, k, row[k])]
+    return out
 
 
 def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str | None, record: bool = False,
@@ -395,16 +574,26 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     base = run_base(root, ref_from)
     ref_from, note = base
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
-    orig = origins(old_snap, new_snap, stage, rename_pairs(root))
+    since = Since(root, rename_pairs(root))
+    orig = origins(old_snap, new_snap, stage, since)
     content = [o for o in orig if o["kind"] == "中身"]
     recs = records(new_snap)
-    items = list(_ledger(root).get("items") or [])
-    by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
+    items = _items(root)
+    by_id = {i["id"]: i for i in items}
     # 手で書いた行の file が決まった置き場所の外だと、段が決まらず確かめられない。黙って飛ばさず、行を言って止める（記録は書かない）
-    outside = [i for i in items if isinstance(i, dict) and i.get("file") and stage_of(str(i["file"])) not in ORDER]
+    outside = [i for i in items if i.get("file") and stage_of(str(i["file"])) not in ORDER]
     if outside:
         raise ValueError(f"{REVIEWS} の {len(outside)} 行の file が決まった置き場所（{'・'.join(p for p, _ in STAGES)}）の外にある。file を直すか行を消す: "
                          + "／".join(f"id: {i.get('id')}（file: {i['file']}）" for i in outside))
+    old_recs = records(old_snap)
+    # 確かめた後に、後から増えた欄を初めて書いただけの組は戻さない。記録の指紋は今の原本の指紋に進める（進めないと、比べる版が
+    # 進んだときに全部戻る。record のときだけファイルに残る）。次からの変更は戻る
+    for i in items:
+        if i.get("status") == DONE and i.get("origin") and i.get("file"):
+            o, at = str(i["origin"]), stage_of(str(i["file"]))
+            now, full = recs.get(o, {}), _fingerprint(recs.get(o, {}), at)
+            if i.get("fingerprint") != full and i.get("fingerprint") == _fingerprint(_without_added(old_recs.get(o, {}), now, since, o), at):
+                i["fingerprint"] = full
     # 記録の確認済の行は、起点に出たかに依らず、段を回すたびに今の原本から作り直した指紋と比べる（変更を取り下げて元に
     # 戻すと比べる元と今が同じになり起点が 0 件になる。行を消す・ID を付け替えるも同じ。見直し 7eb0726f の F）
     # 確認済でない行（要確認・後の段で確かめる）も毎回拾う。起点に出ない・起点からたどれない組が、どの出力にも出ずに
@@ -416,10 +605,9 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     # 記録の指紋は今の原本の指紋に進める（比べる元が言い換えの後へ進んだときに、改めて戻らないように）
     # 言い換えだけ・注記だけかは起点ごとでなく組ごとに、組の下流の段より前の段の行の全部で決める（起点ごとに決めると、
     # 要件の行が言い換えだけで設計の行が中身を変えたとき、受け入れ・単体テスト仕様の組が黙って通った。見直し 753a96ef）
-    old_recs, renames = records(old_snap), rename_pairs(root)
     for pid, i in list(moved.items()):
         o, f = str(i["origin"]), str(i["file"])
-        if (i.get("status") == DONE and _soft(old_recs.get(o, {}), recs.get(o, {}), stage_of(f), renames)
+        if (i.get("status") == DONE and _soft(old_recs.get(o, {}), recs.get(o, {}), stage_of(f), since, o)
                 and _fingerprint(old_recs.get(o, {}), stage_of(f)) == i.get("fingerprint")):
             del moved[pid]
             if record:
@@ -468,7 +656,7 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
                 items.append(row)
                 by_id[g["id"]] = row
     if record:
-        _write_ledger(root, items)
+        _write_ledger(root, items, _added_rows(root, old_recs, recs, stage, since))
     # 決定の行の変更は下流の組に出ない（下流は決定を根拠の欄でしか指さず、根拠はたどらない）。affects の先を案内する
     decided = {}
     for o in content:
@@ -476,7 +664,7 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
             if stage_of(rel) == DECISION and isinstance(row, dict):
                 decided[o["id"]] = sorted(set(ID_RE.findall(json.dumps(row.get("affects") or [], ensure_ascii=False))))
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "stage": stage, "origins": orig,
-            "pairs": pairs, "confirmed": confirmed, "deferred": deferred, "decision_affects": decided}
+            "pairs": pairs, "confirmed": confirmed, "deferred": deferred, "decision_affects": decided} | since.note([o["kind"] for o in orig])
 
 
 def run_base(root: pathlib.Path, ref_from: str | None) -> tuple[str, str]:
@@ -498,28 +686,29 @@ def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = 
         raise ValueError(f"--result は {'・'.join(RESULTS)} のどちらか（受けた値: {result}）")
     if not by.strip():
         raise ValueError("--by に確かめた人の呼び名を書く")
-    items = list(_ledger(root).get("items") or [])
-    row = next((i for i in items if isinstance(i, dict) and i.get("id") == pair_id), None)
+    items = _items(root)
+    row = next((i for i in items if i["id"] == pair_id), None)
     if row is None:
         raise LookupError(f"記録に組 {pair_id} が無い（先に --stage … --record で足す）")
     row.update({"status": DONE, "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})
     row.pop("due", None)
-    _write_ledger(root, items)
+    _write_ledger(root, items, _kept(root))
     return row
 
 
 def stage_markdown(res: dict) -> str:
     frm = res["from"] + (f"。{res['from_note']}" if res.get("from_note") else "")
-    kinds = {k: sum(1 for o in res["origins"] if o["kind"] == k) for k in ("中身", "注記だけ", "言い換えだけ")}
+    kinds = {k: sum(1 for o in res["origins"] if o["kind"] == k) for k in ("中身", "注記だけ", "言い換えだけ", ADDED)}
     lines = [f"## 影響の確かめ（{res['stage']}。{frm} → {res['to']}）", "",
              f"要確認の組: {len(res['pairs'])} 件（確認済 {len(res['confirmed'])} 件）・下流の文書: {len({p['file'] for p in res['pairs']})} 件",
              f"後の段で確かめる組: {len(res.get('deferred') or [])} 件（確かめる段の行を経てだけ届く組。その段を --stage で確かめるまで関門を止める）",
-             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）",]
+             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件・{ADDED} {kinds[ADDED]} 件（中身の変更だけを要確認にする）",]
     for dc, ids in (res.get("decision_affects") or {}).items():   # 決定ごとに 1 行。affects の先は件数と先頭 3 件（全部は --json）
         top = ids[:DECISION_TOP]
         more = f" ほか {len(ids) - len(top)} 件" if len(ids) > len(top) else ""
         lines.append(f"決定 {dc} の変更は下流の組に出ない。affects の先 {len(ids)} 件（{'・'.join(top) or 'affects が空'}{more}）を手で起点に足す"
                      f"（下流は `python tools/impact.py --ids {','.join(top) or '<ID>'}` で出す。全部は --json の decision_affects）")
+    lines += [res["tag_note"]] if "tag_note" in res else []
     lines.append("")
     if res["pairs"]:
         lines += ["### 要確認の組", "", "| 組の ID | 起点 | 下流の文書 | 段 | 内訳（行） |", "|---|---|---|---|---|"]
@@ -538,7 +727,8 @@ def stage_markdown(res: dict) -> str:
 
 def to_markdown(res: dict) -> str:
     frm = res["from"] + (f"。{res['from_note']}" if res.get("from_note") else "")
-    lines = [f"## 影響範囲（{frm} → {res['to']}）", "", f"変わった ID: {len(res['changed'])} 件・影響する下流: {len(res['downstream'])} 件", ""]
+    lines = [f"## 影響範囲（{frm} → {res['to']}）", "", f"変わった ID: {len(res['changed'])} 件・影響する下流: {len(res['downstream'])} 件",
+             *([res["tag_note"]] if "tag_note" in res else []), ""]
     if res["changed"]:
         lines += ["### 変わった ID", "", "| 段 | 変化 | ID | ファイル |", "|---|---|---|---|"]
         lines += [f"| {stage_of(c['files'][0]) if c['files'] else '—'} | {c['change']} | {c['id']} | {'<br>'.join(c['files'])} |" for c in res["changed"]]

@@ -228,6 +228,33 @@ def test_許しは規則とコミットと理由が合うものだけに効く(r
     assert "DL3" not in codes(res) and "DL3" in codes(res, "allowed")
 
 
+@pytest.mark.parametrize("written", ["0102342", "1234567", "1e12345", "12_3456", "'0102342'"])
+def test_許しのコミットの番号は_数の形でも書いた字のまま読む(tmp_path, written):
+    """番号の頭 7 字が数字だけだと YAML は数に読み、頭の 0 が消えて許しが効かなかった。"""
+    p = tmp_path / LC.RUNS / "20261227-0100-build.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text(f"loop_allow:\n  - {{rule: DL3, commit: {written}, reason: 名前だけ直した}}\n", encoding="utf-8")
+    sha = written.strip("'")
+    assert [a["commit"] for a in LC.allowances(tmp_path)] == [sha]
+    assert LC._allowed(LC.allowances(tmp_path), "DL3", sha + "abcdef")
+
+
+def test_main_が進んだ後の枝でも_PR_のコミットだけを数え_浅い履歴なら数えずに止める(repo, tmp_path_factory):
+    """比べる元を --depth=1 で取ると、main の前の履歴が切れ、過去のコミットの全部を PR の物と数えていた。"""
+    commit(repo, "docs: PR の変更", {"docs/a.md": "a\n"})
+    git(repo, "switch", "-q", "main")
+    commit(repo, "docs: 先に main に入った変更", {"docs/b.md": "b\n"})
+    git(repo, "switch", "-q", "build/2026-12-25-access")
+    assert LC.check(repo, "main")["commits"] == 1
+    ci = tmp_path_factory.mktemp("ci") / "clone"
+    git(repo, "clone", "-q", "--branch", "build/2026-12-25-access", f"file://{repo}", str(ci))
+    git(ci, "fetch", "-q", "--no-tags", "origin", "main")
+    assert LC.check(ci, "FETCH_HEAD")["commits"] == 1
+    git(ci, "fetch", "-q", "--no-tags", "--depth=1", "origin", "main")
+    with pytest.raises(LC.GitError, match="浅い"):
+        LC.check(ci, "FETCH_HEAD")
+
+
 def test_実装もテストも変えない範囲は何も言わない(repo):
     commit(repo, "docs: 設計の直し", {"docs/02-design/x.yaml": "a: 1\n"})
     res = LC.check(repo, "main")
@@ -257,6 +284,7 @@ def test_CLI_は誤りで_1_を返し_比べる枝が無いと_2(repo):
 def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "tools/loop_check.py --base" in ci
+    assert "--depth" not in "".join(x.split("#")[0] for x in ci.splitlines() if "git fetch" in x)   # 浅く取ると、PR のコミットを数えられない
     skill = (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
     for word in ("二重の輪", "loop_check.py", "test: 赤", "feat: 緑", "refactor:", "red_check.py", "--trailer"):
         assert word in skill, word
@@ -264,3 +292,93 @@ def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
     assert steps == sorted(steps)
     for agent, word in (("test-writer", "外の輪"), ("implementer", "1 件ずつ")):
         assert word in (ROOT / f".claude/agents/{agent}.md").read_text(encoding="utf-8"), agent
+
+
+# ---------------------------------------------------------------- DL7: 仕様もテストも変えずに実装だけを変えた PR（知らせるだけ）
+SCOPE = {"project.yaml": "project: {name: 試し, anchor_businesses: [受注]}\n"}
+REFACTOR = "def login(who):\n    stopped = True\n    return not stopped\n"
+
+
+@pytest.fixture
+def built(repo):
+    """テストと実装が main に入った後の枝（範囲の設定つき）。"""
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    commit(repo, "docs: 範囲の設定", SCOPE)
+    git(repo, "switch", "-q", "main")
+    git(repo, "merge", "-q", "--ff-only", "build/2026-12-25-access")
+    git(repo, "switch", "-q", "-c", "build/2027-01-05-access")
+    return repo
+
+
+def test_実装だけを変えて理由が無い_PR_は_DL7_で知らせ_止めない(built):
+    green(built, "refactor: 拒む条件を名前にする", REFACTOR)
+    res = LC.check(built, "main")
+    assert codes(res, "notice") == ["DL7"] and codes(res) == [] and res["ok"]
+    md = LC.to_markdown(res)
+    assert "DL7" in md and "仕様を変えない理由" in md and "通った" in md
+
+
+def test_理由の行があれば_DL7_は出ない(built):
+    commit(built, "refactor: 拒む条件を名前にする", {"src/app/access.py": REFACTOR}, "仕様を変えない理由: 動きは同じで、名前だけを直した")
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+def test_理由が空の行は理由に数えない(built):
+    commit(built, "refactor: 拒む条件を名前にする", {"src/app/access.py": REFACTOR}, "仕様を変えない理由:\n\n続きの文")
+    assert codes(LC.check(built, "main"), "notice") == ["DL7"]
+
+
+def test_DL7_は実装のコミットごとに見る(built):
+    """1 つのコミットに理由があっても、ほかのコミットの理由にはならない。"""
+    shas = []
+    for i in range(3):
+        green(built, f"refactor: 拒む条件を直す {i}", REFACTOR + f"# {i}\n")
+        shas.append(git(built, "rev-parse", "HEAD").strip()[:7])
+    commit(built, "refactor: 名前だけを直す", {"src/app/access.py": REFACTOR}, "仕様を変えない理由: 名前だけを直した")
+    res = LC.check(built, "main")
+    assert [i["where"] for i in res["items"] if i["code"] == "DL7"] == shas
+    assert codes(res, "notice") == ["DL7"] * 3 and codes(res) == [] and res["ok"]
+
+
+@pytest.mark.parametrize("title", ["feat: 緑 UT-702", "feat: 緑 シナリオ「止めた利用者はログインできない」"])
+def test_凍結した_UT_かシナリオを題に書いた実装は_それが理由になる(built, title):
+    green(built, title, REFACTOR)
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+@pytest.mark.parametrize("rel", ["docs/01-requirements/03-system/functional-requirements.yaml", "docs/02-design/01-functions/functions.yaml",
+                                 "specs/unit/main/access.yaml", "tests/unit/access/test_access_more.py"])
+def test_仕様かテストも変えた_PR_では_DL7_は出ない(built, rel):
+    commit(built, "test: 赤 UT-703" if rel.startswith("tests/") else "docs: 仕様を直す", {rel: "# 直した\n"}, RED)
+    green(built, "refactor: 拒む条件を名前にする", REFACTOR)
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+@pytest.mark.parametrize("text", ["project: {name: 試し}\n", "project: {name: 試し, anchor_businesses: []}\n"])
+def test_範囲の設定の無い案件では_DL7_は出ない(built, text):
+    commit(built, "docs: 範囲の設定を外す", {"project.yaml": text})
+    green(built, "refactor: 拒む条件を名前にする", REFACTOR)
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+def test_実装を変えない_PR_では_DL7_は出ない(built):
+    commit(built, "docs: 控え", {"docs/00-project/memo.md": "控え\n"})
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+# ── 画面の単体の試験（src/web の *.test.*）は src/ の下にあるが、実装ではなくテスト ──
+
+WEB = "src/web/shared/money.test.ts"
+
+
+def test_画面の単体の試験だけのコミットは_実装に数えない(repo):
+    commit(repo, "test: 赤 画面の単体 桁区切り", {WEB: "test('x', () => {});\n"})
+    assert LC.check(repo, "main")["items"] == []
+
+
+def test_画面の単体の試験と実装を同じコミットに混ぜると_DL3(repo):
+    commit(repo, "feat: 緑 シナリオ「x」", {WEB: "test('x', () => {});\n", "src/web/shared/money.ts": "export {};\n"})
+    assert "DL3" in {i["code"] for i in LC.check(repo, "main")["items"]}

@@ -42,7 +42,7 @@ def test_説明の文の_ID_を名前に_参照だけの_ID_は消す(tmp_path):
 
 def test_括弧の中の_ID_を消した跡に空白や区切りを残さない(tmp_path):
     n = people.load_names(_root(tmp_path))
-    assert n.prose("扱い（どれかは INQ-003）") == "扱い（どれかは）"
+    assert n.prose("扱い（どれかは INQ-003）") == "扱い（どれかは問合せ一覧のとおり）"   # 番号が述部なら、文を切らずに置き場所を書く
     assert n.prose("扱い（INQ-003・ ）") == "扱い"
 
 

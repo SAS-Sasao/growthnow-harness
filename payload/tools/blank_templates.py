@@ -38,6 +38,7 @@ import doc_map
 import doc_style as ST
 import id_shapes
 import render as R
+import tailor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEST = "templates/blank"      # payload の中。空の原本（YAML）と説明だけを置く
@@ -61,7 +62,7 @@ HEADINGS = (("機能仕様とバックエンドの処理", "function-specs"), ("
             ("業務フローの `flow`", "business-requirements"), ("業務の区分", "business-requirements"),
             ("移行の設計", "migration-design"))
 PATTERNS = (("entities/", "entities"), ("screens/*", "screen-detail"), ("rules/*", "rules"), ("specs/unit", "units"))
-SKIP_HEADINGS = ("meta（", "問合せの候補", "目録の文書の項目")
+SKIP_HEADINGS = ("meta（", "問合せの候補", "目録の文書の項目", "変更の中身（")   # 変更の中身の雛形は change_log.py draft --cr が、前の文を写して作る
 SKIP_KEYS = {"subsystems", "subsystems_common"}   # 空の定義でサブシステム別の版に割れないように
 
 
@@ -173,6 +174,7 @@ TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|intege
 FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
+FILE_NUMBERS = {"plan-reviews.yaml": {"version", "delay_business_days", "progress_ratio", "progress_notice", "notice_weeks"}}   # その原本だけで例の数を残す項目（0 だと働きが変わる）
 def label(key: str, file: str = "") -> str:
     if re.match(id_shapes.of("SC"), file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
         file = "screen-detail.yaml"
@@ -209,7 +211,7 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, (int, float)):
-        return value if key in KEEP_NUMBERS else 0
+        return value if key in KEEP_NUMBERS or key in FILE_NUMBERS.get(file, ()) else 0
     if not isinstance(value, str):   # 日付
         return value
     t = value.strip()
@@ -264,7 +266,8 @@ def point_refs(value, ids: dict[str, str]):
 
 # 種類ごとに別の表・別の枚になる項目は、種類ごとに 1 行の例を置く（(原本, 並び, 項目, 足す値)）
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
-                 ("nonfunctional-requirements", "items", "category", ("移行性",)))
+                 ("nonfunctional-requirements", "items", "category", ("移行性",)),
+                 ("operations", "tasks", "area", ("保守",)))
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:
@@ -368,7 +371,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
     out: dict[str, str] = {}
     made, ids = {}, {}
     for rel, key in source_paths(catalog).items():
-        s = shp.get(key)
+        s = shp.get(key) or shp.get(("design" if key[0] == "req" else "req", key[1]))   # 置き場と、形を書いた Skill が違う原本（テスト結果・運用保守）
         if s:
             made[rel] = (blank(s["data"], "", s["comments"], fixed, pathlib.PurePosixPath(rel).name), s["comments"])
             defined_ids(made[rel][0], ids)
@@ -381,7 +384,9 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
         if rel.endswith(("/legacy-spec.yaml", "/traceability.yaml")):   # function は設計では関数、現行の引き継ぎの原本では機能
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
-        if rel.startswith(("docs/01", "docs/02-design/06-tests")):
+        if rel.endswith("/test-results.yaml"):   # 段の名前は、全体テスト計画の段（levels の name）と同じ字にする
+            data = json.loads(json.dumps(data, ensure_ascii=False, default=str).replace("ここに段を書く", "ここに名前を書く"))
+        if rel.startswith(("docs/01", "docs/02-design/06-tests", "docs/03")):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)
         out[rel] = dump(data, comments)
     out[f"specs/design/{BIZ}/openapi.yaml"] = OPENAPI
@@ -448,6 +453,10 @@ def project_dir(root: pathlib.Path, catalog: dict, tmp: pathlib.Path, sources: d
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     for f in ("documents.yaml", "lists.yaml"):
         shutil.copy(root / "docs" / f, tmp / "docs" / f)
+    # 案件が決めるまで待つ成果物も、ほかの成果物と同じく作る案として空の見本を置く（tools/tailor.py の waiting）
+    tbl = tailor.table(root)
+    (tmp / tailor.DEFAULTS).parent.mkdir(parents=True, exist_ok=True)
+    (tmp / tailor.DEFAULTS).write_text(yaml.safe_dump({**tbl, "rules": [r for r in tbl.get("rules") or [] if not r.get("wait")]}, allow_unicode=True, sort_keys=False), encoding="utf-8")
     # 成果物定義書の案件の定義は、空の見本の値が汎用版の既定の定義を差し替えてしまうので流し込まない（空の原本としては配る）
     skip = {"docs/00-project/environments.yaml", "docs/00-project/revisions.yaml", "docs/00-project/deliverable-definitions.yaml"}
     for rel, body in sources.items():
@@ -546,8 +555,18 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
 
 # ---------------------------------------------------------------- 一覧の頁
 FORMATS = {".html": "HTML", ".pptx": "PowerPoint", ".xlsx": "Excel", ".docx": "Word"}
-INTRO = ("文書ごとの空の見本である。値の所は「ここに○○を書く」、表は見出しと 1 行の書き方の例、図は「ここに図」の枠にしてある。"
-         "tools/blank_templates.py が目録・原本の形・render の仕組みから作る（手で直さない）。")
+INTRO = """この頁で分かること: 案件で作る文書の一覧と、文書ごとの空の見本。
+
+- 形式の名前（HTML・Excel など）を押すと、見本が開く。Office のファイルは手元に落ちる
+- 見本では、値の所に「ここに○○を書く」とある。表は書き方の例が 1 行、図は「ここに図」の枠である
+- 並びは工程の順である。移行・インフラの文書は、作る工程（設計・テストなど）の表にもある。「使う場面」に、文書の中身がある
+
+| 項目 | 内容 |
+|---|---|
+| 対象 | 文書の目録にある、廃止していない文書の全部 |
+| 読む人 | 文書を作る担当者・何を作るかを決める PM |
+"""
+MADE = "この頁は `tools/blank_templates.py` が、文書の目録と原本の形から作る（手で直さない）。"
 
 
 def generic(root: pathlib.Path) -> bool:
@@ -562,38 +581,51 @@ def places(root: pathlib.Path) -> dict[str, pathlib.Path]:
     return {"blank": root / LOCAL, "sources": root / LOCAL / SOURCES}
 
 
+def stages_of(result: dict) -> dict[str, list]:
+    """工程の名前 → 文書の行。並びは成果物のフォルダと同じ（番号の順）。成果物一覧は直下に置くが、工程は共通。"""
+    found: dict[str, list] = {}
+    for row in result["documents"]:
+        found.setdefault((DP.stage_dir(row[0]) or DP.STAGES["X"]).split("/")[0], []).append(row)
+    return {k.split("-", 1)[1]: found[k] for k in sorted(found)}
+
+
 def listing(result: dict, link) -> str:
-    """一覧の表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
-    out = ["| 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |", "|---|---|---|---|---|"]
-    for d, files, ok in result["documents"]:
-        shown = []
-        for suf, name in FORMATS.items():
-            hit = [f for f in files if f.endswith(suf)]
-            if hit:
-                shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
-        use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
-        note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
-        stage = (DP.stage_dir(d) or DP.STAGES["X"]).split("-", 1)[1]   # 成果物一覧は直下に置くが工程は共通
-        out.append(f'| {d["id"]} | {d["name"]} | {stage} | {"・".join(shown) or "—"} | {use}{note} |')
-    return "\n".join(out)
+    """工程ごとの表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
+    out = []
+    for stage, rows in stages_of(result).items():
+        out += [f"## {stage}", "", "| 文書 ID | 名前 | 見本（形式） | 使う場面 |", "|---|---|---|---|"]
+        for d, files, ok in rows:
+            shown = []
+            for suf, name in FORMATS.items():
+                hit = [f for f in files if f.endswith(suf)]
+                if hit:
+                    shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
+            use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
+            note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
+            note += "（補足資料。顧客が様式を指定した案件だけ）" if d.get("supplement") else ""
+            out.append(f'| {d["id"]} | {d["name"]} | {"・".join(shown) or "—"} | {use}{note} |')
+        out.append("")
+    return "\n".join(out).rstrip()
 
 
 def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
     """一覧の頁。汎用版: docs/templates.md（build_docs が HTML にする）と payload/templates/blank/README.md。案件: tmp/blank/README.md と .gitignore。"""
     from urllib.parse import quote
-    head = f"# 雛形集\n\n{INTRO}\n\n"
+    head = f"# 雛形集\n\n{INTRO}\n"
     if not generic(root):
         return {root / LOCAL / "README.md":
-                head + f"- 原本の YAML の空の形: [{SOURCES}/]({quote(SOURCES)}/)（項目の説明は注記）\n\n"
+                head + f"原本の YAML の空の形は [{SOURCES}/]({quote(SOURCES)}/) にある（項目の説明は注記）。{MADE}\n\n"
                 + listing(result, lambda f: quote(f)) + "\n",
                 # .gitignore を足す前に作った案件でも、出力が Git に入らないようにする
                 root / LOCAL / ".gitignore": "*\n"}
     source = "https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/" + DEST + "/" + quote(SOURCES)
     return {
         root.parent / "docs/templates.md":
-            head + f"リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は [{SOURCES}/]({source}) に"
-            "ある（項目の説明は注記）。案件のリポジトリでは `uv run python tools/blank_templates.py` を回すと、"
-            f"同じ雛形が `{LOCAL}/` にできる。\n\n" + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
+            head.rstrip("\n") + "\n| 関連 | 置き場所と列は[成果物の形](./deliverable-specs.md)、作る手順は[要件定義](./guide-req.md)・[設計](./guide-design.md)チームの頁。作る文書を決める手順は[テーラリング](./guide-pj.md#s-テーラリング-作る文書-顧客提示-Pages) |\n\n"
+            "工程から探す: " + "・".join(f"[{n}](#s-{n})" for n in stages_of(result)) + "\n\n"
+            f"案件のリポジトリで `uv run python tools/blank_templates.py` を回すと、同じ見本が `{LOCAL}/` にできる。"
+            f"原本の YAML の空の形は [{SOURCES}/]({source}) にある（項目の説明は注記）。{MADE}\n\n"
+            + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
         root / DEST / "README.md":
             f"# 雛形集（空の原本）\n\n`{SOURCES}/` は、原本の YAML の空の形である（案件のリポジトリと同じパス。項目の説明は注記。手で直さない）。\n\n"
             "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）は、ここには置かない。\n"

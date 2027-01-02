@@ -39,6 +39,44 @@ def test_土台は前の構成の全部のファイルを作り_移す先は_1_�
     assert len(set(C.MOVES.values())) == len(C.MOVES) and not set(C.MOVES) & set(C.MOVES.values())
 
 
+def test_土台の台帳は同じ中身を_1_回だけ作り_案件ごとに別のファイルで置く(tmp_path, monkeypatch):
+    """台帳を作るのに 1 冊で約 1 秒かかる。案件ごとに作り直すと、このファイルだけで CI の 1 組の時間を決めてしまう。"""
+    import review_sheet
+    made = []
+
+    def build(p, d, people, lists, today, internal):
+        made.append((d["id"], internal))
+        p.write_text(f"{d} {people} {lists} {today} {internal}", encoding="utf-8")
+    monkeypatch.setattr(C, "_LEDGERS", {})
+    monkeypatch.setattr(review_sheet, "build", build)
+
+    def ledgers(root):
+        return {p: p.read_text(encoding="utf-8") for d in ("_review", "_レビュー") for p in root.rglob(f"{d}/**/*.xlsx") if "集計" not in p.name}
+    one, two = C.legacy_case(tmp_path / "1"), flat_case(tmp_path / "2")
+    assert len(ledgers(two)) > len(ledgers(one)) == 2 * (len(C.TEMPLATES) + len(C.RECEIVED))
+    assert len(made) == len(set(made)) < len(ledgers(one))
+    for p, body in {**ledgers(one), **ledgers(two)}.items():   # どの台帳も、そのファイルの ID と、社内の台帳かに合う中身
+        did = re.search(r"DOC-(?!P15)[A-Z]\d+", p.name).group(0)
+        assert body == f"{ {'id': did, 'name': did} } [] None {C.TODAY} {review_sheet.is_internal(p)}", p
+    first = min(ledgers(one))
+    first.write_text("書き換えた", encoding="utf-8")   # 1 つの案件で書き換えても、ほかの案件に響かない
+    three = C.legacy_case(tmp_path / "3")
+    assert (three / first.relative_to(one)).read_text(encoding="utf-8") != "書き換えた"
+
+
+def test_土台の使い回した台帳は_道具で作り直した物と同じ(tmp_path, monkeypatch):
+    """作る道具が、覚える鍵に無い物（置き場所など）にも依るようになったら、使い回しをやめるか鍵に足す。"""
+    import review_sheet
+    monkeypatch.setattr(C, "_LEDGERS", {})
+    for d in ("はじめ", "別の場所", "作り直し"):
+        (tmp_path / d).mkdir()
+    C._ledger(tmp_path / "はじめ/DOC-R01_レビュー指摘表.xlsx", "DOC-R01")
+    kept, fresh = tmp_path / "別の場所/DOC-R01_レビュー指摘表.xlsx", tmp_path / "作り直し/DOC-R01_レビュー指摘表.xlsx"
+    C._ledger(kept, "DOC-R01")
+    review_sheet.build(fresh, {"id": "DOC-R01", "name": "DOC-R01"}, [], None, C.TODAY, internal=review_sheet.is_internal(fresh))
+    assert len(C._LEDGERS) == 1 and kept.read_bytes() == fresh.read_bytes()
+
+
 def test_全部を新しい置き場所に移し_中身は変えない(tmp_path):
     root = C.legacy_case(tmp_path)
     out = root / "deliverables"

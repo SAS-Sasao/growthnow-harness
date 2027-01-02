@@ -10,6 +10,8 @@
 import doc_map
 import re
 
+import pytest
+
 import func_design as FD
 import render
 import spec_check
@@ -152,7 +154,8 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     spec = [str(c.value) for n in names if n.startswith("1-") for row in wb[n].iter_rows() for c in row if c.value]
     for label, _ in ((n, k) for k, n in FD.SPEC_ITEMS):
         assert label in spec
-    assert "F1. 注文を受ける\nF2. 医療機関と数量を入れる\nF3. 与信の残りと比べる\nF4. 確定か保留にする" in spec   # 処理の流れは ID つきの文
+    for k, step in enumerate(("注文を受ける", "医療機関と数量を入れる", "与信の残りと比べる", "確定か保留にする"), 1):   # 処理の流れは 1 手順 1 行。ID は番号の列
+        assert spec[spec.index(f"F{k}") + 1] == step
     # 言葉を主に、図と表で補う（オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図の箱・表の行は文と同じ ID
     ws = wb["1-2.図 1 処理の流れ"]
     # 図 1 処理の流れ。日本語の字体が無い環境（CI）では画像を作らない決め（0.4.1 の fix041）なので 0 枚
@@ -285,7 +288,8 @@ def test_処理の流れを行で書けば_手順ごとの担当と画面とデ�
     render.render(root, out, office_fit="off")
     wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
     vals = [str(c.value) for ws in wb.worksheets if ws.title.startswith("1-") for row in ws.iter_rows() for c in row if c.value]
-    assert "F1. 注文を受ける\nF2. 受注を登録する\nF3. 確定か保留にする" in vals
+    for k, step in enumerate(("注文を受ける", "受注を登録する", "確定か保留にする"), 1):   # 1 手順 1 行。ID は番号の列
+        assert vals[vals.index(f"F{k}") + 1] == step
     assert any(v.startswith("表 1") for v in vals)
     f2 = next(v for v in vals if v.startswith("受注を登録する\n"))
     assert "画面・機能: 受注登録（画面一覧 No.3）・受注登録（機能一覧 No.1）" in f2 and "扱うデータ: 受注" in f2
@@ -320,3 +324,49 @@ def test_処理の流れの図の大きさは字体に依らず_字体が無く�
     assert with_font == without                                   # セルの中身と位置が字体の有無で変わらない
     assert any(str(v).startswith("図 1") for _, _, v in without)
     assert "処理の流れの図を作れなかった" in capsys.readouterr().err
+
+
+def test_機能仕様の引用符なしの相手と内容は_そのまま読めて知らせない(tmp_path):
+    files = _files()
+    assert "relations: [出荷: 確定した受注を出荷指示に載せる]" in files["docs/02-design/01-functions/function-specs.yaml"]
+    assert _d(make(tmp_path, files), codes=("D18", "D18.仕様")) == []
+
+
+def test_機能仕様のシートに出せない形は_D18_で知らせる(tmp_path):
+    files = _files()
+    p = "docs/02-design/01-functions/function-specs.yaml"
+    files[p] = files[p].replace("relations: [出荷: 確定した受注を出荷指示に載せる]",
+                                "relations: [出荷: [[確定した受注, 出荷指示]], {what: 請求の元にする, to: 請求}]") \
+                       .replace("rules: [与信の残りを超えたら保留（与信確認）]", "rules: [[与信の残りを超えたら保留]]")
+    got = _d(make(tmp_path, files), codes=("D18",))
+    errs = [m for lv, _, m in got if lv == "error"]
+    assert any("受注" in m and "他の機能との関わり" in m for m in errs), got
+    assert any("受注" in m and "業務ルール" in m for m in errs), got
+    assert any(lv == "warn" and "他の機能との関わり" in m and "to" in m for lv, _, m in got), got
+
+
+@pytest.mark.parametrize("item", [{"text": None, "相手": "出荷"}, {"text": "", "相手": "出荷"}, {"name": [], "what": None, "相手": "出荷"}],
+                         ids=["text が空の値", "text が空の文字", "name が空の並び"])
+def test_文のキーが空なら_ほかのキーの中身を出す(item):
+    """`- text:` だけ書いて中身を別のキーに書いた行が、シートにも検査にも出ずに消えていた（backlog 600）。"""
+    import func_design as FD
+    rows = dict(FD.spec_rows({"relations": [item]}))
+    assert rows["他の機能との関わり"] == [("pair", "相手", "出荷")], rows
+    assert FD.unshown([item], "relations") == ([], [])
+
+
+@pytest.mark.parametrize("v", [[{"出荷": ["A", "B"]}], {"出荷": ["A", "B"]}, [{"data": ["A", "B"]}], {"text": "受注", "相手": "出荷"}],
+                         ids=["組の値が並び", "組を直に書く", "流れのキーと同じ名前の組", "直の辞書に text と組"])
+def test_シートに全部出る書き方は_出せないと言わない(v):
+    import func_design as FD
+    [rows] = [r for name, r in FD.spec_rows({"relations": v}) if name == "他の機能との関わり"]
+    said = str(rows)
+    assert all(w in said for w in ("出荷",) if "出荷" in str(v)) and all(w in said for w in ("A", "B") if "'A'" in str(v)), rows
+    assert FD.unshown(v, "relations") == ([], []), FD.unshown(v, "relations")
+
+
+@pytest.mark.parametrize("v", [[{"出荷": [["A"], "B"]}], [{"出荷": [{"a": 1}]}], [{"data": {"a": 1}}], {"出荷": {"内容": "載せる"}}],
+                         ids=["並びの中の並び", "並びの中の辞書", "値が辞書", "直の辞書の値が辞書"])
+def test_組の値が入れ子なら_出せないと言う(v):
+    import func_design as FD
+    assert FD.unshown(v, "relations")[0], v

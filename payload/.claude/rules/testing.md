@@ -9,6 +9,8 @@ paths:
 - 層: 単体（`tests/unit/`）・ステップ定義（`tests/steps/`。pytest-bdd）・E2E（`tests/e2e/`。環境ができてから）・外部結合（`tests/external/`。`@外部結合` のシナリオ）
 - テストの段（2026-12-25）: 内部結合はアプリの中で完結する結合で、外の相手は模擬（`EXTERNAL_IF_MODE=stub`）にし、`tests/steps`・`tests/e2e` で変更ごとに回す。外部結合は相手の検証環境とつなぐ日に `EXTERNAL_IF_MODE=partner uv run pytest tests/external` で回す（ほかは conftest が理由つきで飛ばす。契約のテスト U4 の範囲の外）。総合は業務フローを通しで確かめ、自動にするものは `tests/e2e` に置く。段は Gherkin のタグ（`@外部結合`・`@総合`）で選べる（`-m 外部結合`）
 - 単体テストは単体テスト仕様（`specs/unit/`）の 1 パターンを 1 テストに起こし、名前に UT 番号を入れる（`test_UT_001_...`）
+- 画面の単体の試験は `src/web/` のプログラムの隣に `*.test.*`・`*.spec.*` で置く。契約のテストと同じく確定の一覧に入り、`implementer` は書けない。PR の CI（`web`）が `tools/web_tests.py` で回し、全部のファイルが走って通ったと道具の記録にあるかまで見る。`scripts` の `test`・`test:*` は `&&` でつなぎ（`;`・`&`・`|`・`||` は前の失敗を隠すので落ちる）、試験を絞る指定（`-t`・`--changed` など）を残さない。名前か置き場所の違う試験（`*_test.*`・`tests/` の下など）は落とす
+- 画面の試験の集め方は `vitest.config.*`（か `jest.config.*`）に書き、`env-engineer` だけが書く（`vite.config.*` に試験の設定があると CI で落ちる）。試験の前に読む台本（`setupFiles`）は `__tests__/` の下に置く。限り: 飛ばす印（`skip`・`todo`）は落とさず、数を CI の要約に出す。組み立ての部品（plugin）が試験の中身を書き換える形と、単体テスト仕様の UT 番号との対応は見ないので、PR の確認で見る
 - 仕様の外の細部のテストは `tests/unit/internal/` に置く（対応の検査で数えない）
 - DB を使うテストは、接続先を環境変数 `PGHOST`・`PGPORT`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` で読み、値を直書きしない。手元は `compose.yaml` の DB、案件の CI（workflow `ci`）は PostgreSQL 17 のサービス（表は `db/schema.sql`。初期のデータはテストの側で入れる）
 - 画面を通す結合（`@e2e` のシナリオと `tests/e2e/`）は PR の CI では回らない（理由つきで飛ぶ）。手元で回し、結果を PR に書く。`tests/e2e/` は毎晩の `nightly` が main で全部を回し、落ちたら Issue になる。何度回しても同じ結果になるように書く

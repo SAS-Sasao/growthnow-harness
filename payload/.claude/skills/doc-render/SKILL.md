@@ -12,6 +12,8 @@ uv run python tools/render.py --check   # deliverables/ が原本の YAML と合
 
 `--office-fit` の既定は `off`（本物の Office を起動しない）。`--office-fit auto` を付けると、Windows の PowerPoint がある PC（WSL を含む）では PowerPoint が起動して表の高さを測る。`auto` で作るのは、人がそう指定したときだけ。
 
+成果物は 4 本まで並べて作る。本数はメモリーの空き（WSL では Windows の空きも）とコアの数で決まり、終わりに「作った本数」と出る。空きが足りないとき・`--office-fit auto` のとき・Windows と macOS では 1 本になる。PC が重いときは `RENDER_JOBS=1` を付けると並べない。「1 本でやり直す」と出たら、書かれた文書の途中で処理が落ちている（多くはメモリー不足）。やり直しまで済んで終わりの値が 0 なら、できた物はそのまま使える。
+
 | 何で決まるか | 中身 |
 |---|---|
 | `docs/documents.yaml` | 文書の一覧・形式（html・docx・xlsx）・章立て・原本の置き場所。公的な様式に流し込む文書（`form`）もここ |
@@ -64,4 +66,5 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - 非機能要求グレードの活用シートには、NF の `grade: {id, level}` がある行だけが入る。無い NF は「グレードに対応していない NF」のシートに出る
 - 様式のファイル（`templates/public/`・`docs/templates/`）を手で直さない。公的な様式は汎用版が配る。発注元の様式は受け取ったものをそのまま置く
 - Word の目次は、Word で開いたときに作り直す欄にしてある。スライドの目次は章扉から作る
+- **スライドの上部の文は、枚ごとに要点を原本に書く**（`docs/00-project/slide-points/{文書 ID}.yaml`。書き方は `.claude/skills/customer-docs/references/slide-points.md`）。書く所は `uv run python tools/slide_points.py make --doc DOC-R01` で作り、`check` で確かめる。文の無い枚は空で出て、作ったときに「上部の文の無い枚 N」と出る。原本の行が変わった文は出さず、`--check` でエラーにする
 - **作ったら visual-check の Skill で見かけを確かめる**（Excel・Word・PowerPoint・HTML を実際に描いて PNG で見る。崩れは原本か `layout:` で直す）

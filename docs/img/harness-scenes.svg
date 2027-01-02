@@ -1,108 +1,140 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 542" width="880" height="542" role="img" aria-label="使う場面">
-<title>使う場面</title><desc>使う場面ごとに、入口のコマンド、チーム、できることを 1 行で示した図。破線は未実装の案。</desc>
-<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5c7a"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d4f"/></marker><marker id="ah-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a85d00"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b4fa0"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3402a"/></marker><marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/></marker></defs>
-<rect x="0" y="0" width="880" height="542" fill="#ffffff"/>
-<rect x="0.75" y="0.75" width="878.5" height="540" rx="8" fill="none" stroke="#d5dae1" stroke-width="1.5"/>
-<text x="14.0" y="32.0" font-size="19" fill="#1d2430" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>使う場面（入口のコマンド → チーム → できること）</text>
-<text x="18.0" y="64.0" font-size="13" fill="#b3402a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>場面</text>
-<text x="238.0" y="64.0" font-size="13" fill="#1f5c7a" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口のコマンド</text>
-<text x="473.0" y="64.0" font-size="13" fill="#2e7d4f" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム</text>
-<text x="643.0" y="64.0" font-size="13" fill="#5b6573" text-anchor="start" font-weight="700" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>できること</text>
-<rect x="14.0" y="74.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
-<text x="21.0" y="104.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>新規案件を始める</text>
-<rect x="234.0" y="74.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
-<text x="241.0" y="95.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/new-project</text>
-<text x="241.0" y="113.7" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>→ /pj</text>
-<rect x="469.0" y="74.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
-<text x="476.0" y="95.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>はじめに</text>
-<text x="476.0" y="113.7" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義</text>
-<rect x="639.0" y="74.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
-<text x="646.0" y="95.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案件のリポジトリを作り、要件定義</text>
-<text x="646.0" y="113.7" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>を回す</text>
-<line x1="215.0" y1="100.0" x2="233.0" y2="100.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="100.0" x2="468.0" y2="100.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="100.0" x2="638.0" y2="100.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="136.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="21.0" y="157.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>RFP を受け取って提案する</text>
-<text x="21.0" y="175.7" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（案）</text>
-<rect x="234.0" y="136.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="241.0" y="166.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口は未決</text>
-<rect x="469.0" y="136.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="476.0" y="166.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>PJ 管理（案）</text>
-<rect x="639.0" y="136.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="646.0" y="157.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>RFP から提案書、WBS と見積の初</text>
-<text x="646.0" y="175.7" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>版（案）</text>
-<line x1="215.0" y1="162.0" x2="233.0" y2="162.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="162.0" x2="468.0" y2="162.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="162.0" x2="638.0" y2="162.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="198.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
-<text x="21.0" y="228.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件を壁打ちで詰める</text>
-<rect x="234.0" y="198.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
-<text x="241.0" y="219.5" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/pj（壁打ち）</text>
-<text x="241.0" y="237.7" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/doc-talk</text>
-<rect x="469.0" y="198.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
-<text x="476.0" y="228.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義</text>
-<rect x="639.0" y="198.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
-<text x="646.0" y="228.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>成果物を見て話し、原本を直す</text>
-<line x1="215.0" y1="224.0" x2="233.0" y2="224.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="224.0" x2="468.0" y2="224.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="224.0" x2="638.0" y2="224.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="260.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
-<text x="21.0" y="281.4" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>客先が直した文書や</text>
-<text x="21.0" y="299.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>議事録を取り込む</text>
-<rect x="234.0" y="260.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
-<text x="241.0" y="290.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/doc-import</text>
-<rect x="469.0" y="260.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
-<text x="476.0" y="290.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義</text>
-<rect x="639.0" y="260.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
-<text x="646.0" y="290.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>手直しを原本に戻して作り直す</text>
-<line x1="215.0" y1="286.0" x2="233.0" y2="286.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="286.0" x2="468.0" y2="286.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="286.0" x2="638.0" y2="286.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="322.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5"/>
-<text x="21.0" y="352.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件や設計を改訂する</text>
-<rect x="234.0" y="322.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5"/>
-<text x="241.0" y="352.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>/pj --mode 改訂</text>
-<rect x="469.0" y="322.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5"/>
-<text x="476.0" y="352.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>要件定義 → 設計</text>
-<rect x="639.0" y="322.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5"/>
-<text x="646.0" y="352.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>影響の範囲だけ直す</text>
-<line x1="215.0" y1="348.0" x2="233.0" y2="348.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="348.0" x2="468.0" y2="348.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="348.0" x2="638.0" y2="348.0" stroke="#5b6573" stroke-width="1.8" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="384.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="21.0" y="414.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>マイグレーション案件（案）</text>
-<rect x="234.0" y="384.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="241.0" y="414.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口は未決</text>
-<rect x="469.0" y="384.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="476.0" y="405.4" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>マイグレーション</text>
-<text x="476.0" y="423.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（案）</text>
-<rect x="639.0" y="384.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="646.0" y="414.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>現行資産の解析・移行の照合（案）</text>
-<line x1="215.0" y1="410.0" x2="233.0" y2="410.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="410.0" x2="468.0" y2="410.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="410.0" x2="638.0" y2="410.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="446.0" width="200.0" height="52.0" rx="6" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="21.0" y="467.4" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>新規参画者が仕様をつかむ</text>
-<text x="21.0" y="485.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（案）</text>
-<rect x="234.0" y="446.0" width="215.0" height="52.0" rx="6" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="241.0" y="476.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口は未決</text>
-<rect x="469.0" y="446.0" width="150.0" height="52.0" rx="6" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="476.0" y="476.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>設計（案）</text>
-<rect x="639.0" y="446.0" width="227.0" height="52.0" rx="6" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="646.0" y="467.4" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>案件の全体をつかむ入口の HTML</text>
-<text x="646.0" y="485.6" font-size="13" fill="#1d2430" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>（案）</text>
-<line x1="215.0" y1="472.0" x2="233.0" y2="472.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<line x1="450.0" y1="472.0" x2="468.0" y2="472.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<line x1="620.0" y1="472.0" x2="638.0" y2="472.0" stroke="#5b6573" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ah-grey)"/>
-<rect x="14.0" y="512.0" width="22.0" height="14.0" rx="3" fill="#fbe7e2" stroke="#b3402a" stroke-width="1.4"/>
-<text x="42.0" y="523.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>場面</text>
-<rect x="84.0" y="512.0" width="22.0" height="14.0" rx="3" fill="#e4f0f6" stroke="#1f5c7a" stroke-width="1.4"/>
-<text x="112.0" y="523.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>入口</text>
-<rect x="154.0" y="512.0" width="22.0" height="14.0" rx="3" fill="#e3f2e9" stroke="#2e7d4f" stroke-width="1.4"/>
-<text x="182.0" y="523.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>チーム</text>
-<rect x="236.0" y="512.0" width="22.0" height="14.0" rx="3" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.4"/>
-<text x="264.0" y="523.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>できること</text>
-<rect x="342.0" y="512.0" width="22.0" height="14.0" rx="3" fill="#f1f3f6" stroke="#5b6573" stroke-width="1.4" stroke-dasharray="6 4"/>
-<text x="370.0" y="523.0" font-size="12" fill="#5b6573" text-anchor="start" font-weight="400" font-family='"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif'>破線 = 案（未実装）</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1054 540" width="1054" height="540" role="img" aria-label="使う場面（どの入口から入るか）">
+<title>使う場面（どの入口から入るか）</title><desc>人が今したいことから入口を選ぶ。汎用版のリポジトリでは /new-project と /sync-projects、案件のリポジトリでは /pj・「進めて」・/doc-talk・/doc-import を使う。どの入口から入っても、検査を通り、PR で人が承認する。</desc>
+<style>svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5a6675;--bd:#aeb8c4;--h:#1a7a56;--hb:#e8f5ef}
+@media (prefers-color-scheme:dark){svg{--bg:#14181e;--band:#1d242d;--box:#28313c;--t:#e8ecf1;--m:#b0bac6;--ln:#a3afbd;--bd:#566372;--h:#5cc79a;--hb:#1d3a30}}
+text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
+.m{fill:var(--m)}.b{font-weight:700}.l{fill:none;stroke:var(--ln);stroke-width:1.8;stroke-linejoin:round}.d{stroke-dasharray:6 4}
+.box{fill:var(--box);stroke:var(--bd);stroke-width:1.4}.hum{fill:var(--hb);stroke:var(--h);stroke-width:2}.band{fill:var(--band)}.p{fill:none;stroke:var(--h);stroke-width:2;stroke-linecap:round}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ln)"/></marker></defs>
+<rect width="1054" height="540" style="fill:var(--bg)"/>
+<rect class="band" x="0" y="0" width="1054" height="112" rx="8"/>
+<rect class="band" x="0" y="126" width="1054" height="380" rx="8"/>
+<text x="14" y="24" font-size="14" text-anchor="start" class="b">汎用版のリポジトリで打つ</text>
+<text x="14" y="151" font-size="14" text-anchor="start" class="b">案件のリポジトリで打つ</text>
+<g class="bx" data-n="案件をこれから作る"><rect class="box" x="14" y="38" width="190" height="60" rx="6"/>
+<g class="p" transform="translate(23,57.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="126.5" y="64.18" font-size="13" text-anchor="middle" class="b">案件をこれから作る</text>
+<text x="126.5" y="82.18" font-size="12" text-anchor="middle" class="m">新規・既存の置き換え</text>
+</g>
+<g class="bx" data-n="/new-project"><rect class="box" x="244" y="38" width="230" height="60" rx="6"/>
+<g><title>Claude</title><rect x="253" y="57.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="256.08" y="60.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="376.5" y="64.9" font-size="15" text-anchor="middle" class="b">/new-project</text>
+<text x="376.5" y="82.9" font-size="12" text-anchor="middle" class="m">案件のリポジトリができる</text>
+</g>
+<g class="bx" data-n="汎用版を直した"><rect class="box" x="524" y="38" width="170" height="60" rx="6"/>
+<g class="p" transform="translate(533,57.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="626.5" y="64.18" font-size="13" text-anchor="middle" class="b">汎用版を直した</text>
+<text x="626.5" y="82.18" font-size="12" text-anchor="middle" class="m">今ある案件へ配る</text>
+</g>
+<g class="bx" data-n="/sync-projects"><rect class="box" x="734" y="38" width="230" height="60" rx="6"/>
+<g><title>Claude</title><rect x="743" y="57.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="746.08" y="60.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="866.5" y="64.9" font-size="15" text-anchor="middle" class="b">/sync-projects</text>
+<text x="866.5" y="82.9" font-size="12" text-anchor="middle" class="m">案件を選ぶと PR が届く</text>
+</g>
+<path class="l" d="M204,68 L243,68" marker-end="url(#ar)"/>
+<path class="l" d="M694,68 L733,68" marker-end="url(#ar)"/>
+<path class="l" d="M359,98 L359,169" marker-end="url(#ar)"/>
+<text x="370" y="151" font-size="12" text-anchor="start" class="m">できたら案件を開く</text>
+<rect class="fr" x="8" y="164" width="202" height="316" rx="8" fill="none" stroke="var(--bd)"/>
+<g class="bx" data-n="チームを動かす"><rect class="box" x="14" y="170" width="190" height="118" rx="6"/>
+<g class="p" transform="translate(23,218.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="126.5" y="216.68" font-size="13" text-anchor="middle" class="b">チームを動かす</text>
+<text x="126.5" y="234.68" font-size="12" text-anchor="middle" class="m">始める・改訂する</text>
+<text x="126.5" y="251.68" font-size="12" text-anchor="middle" class="m">続きから・先に見せる</text>
+</g>
+<path class="l" d="M204,229 L243,229" marker-end="url(#ar)"/>
+<g class="bx" data-n="次の作業を任せる"><rect class="box" x="14" y="300" width="190" height="50" rx="6"/>
+<g class="p" transform="translate(23,314.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="126.5" y="329.68" font-size="13" text-anchor="middle" class="b">次の作業を任せる</text>
+</g>
+<path class="l" d="M204,325 L243,325" marker-end="url(#ar)"/>
+<g class="bx" data-n="文書を話して直す"><rect class="box" x="14" y="362" width="190" height="50" rx="6"/>
+<g class="p" transform="translate(23,376.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="126.5" y="391.68" font-size="13" text-anchor="middle" class="b">文書を話して直す</text>
+</g>
+<path class="l" d="M204,387 L243,387" marker-end="url(#ar)"/>
+<g class="bx" data-n="届いた物を入れる"><rect class="box" x="14" y="424" width="190" height="50" rx="6"/>
+<g class="p" transform="translate(23,438.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="126.5" y="453.68" font-size="13" text-anchor="middle" class="b">届いた物を入れる</text>
+</g>
+<path class="l" d="M204,449 L243,449" marker-end="url(#ar)"/>
+<g class="bx" data-n="/pj"><rect class="box" x="244" y="170" width="376" height="118" rx="6"/>
+<g><title>Claude</title><rect x="253" y="179" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="256.08" y="182.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="284" y="196" font-size="15" text-anchor="start" class="b">/pj</text>
+<text x="316" y="196" font-size="12" text-anchor="start" class="m">入口と、どこまで進めるかを選ぶ</text>
+<text x="256" y="224" font-size="13" text-anchor="start" class="b">初回</text>
+<text x="302" y="224" font-size="12" text-anchor="start" class="m">RFP から始める</text>
+<text x="436" y="224" font-size="13" text-anchor="start" class="b">改訂</text>
+<text x="482" y="224" font-size="12" text-anchor="start" class="m">変わった所を直す</text>
+<text x="256" y="248" font-size="13" text-anchor="start" class="b">PoC</text>
+<text x="302" y="248" font-size="12" text-anchor="start" class="m">画面を先に見せる</text>
+<text x="436" y="248" font-size="13" text-anchor="start" class="b">続き</text>
+<text x="482" y="248" font-size="12" text-anchor="start" class="m">止まった所から</text>
+<text x="256" y="272" font-size="13" text-anchor="start" class="b">壁打ち</text>
+<text x="302" y="272" font-size="12" text-anchor="start" class="m">文書を話して直す</text>
+</g>
+<g class="bx" data-n="「進めて」"><rect class="box" x="244" y="300" width="376" height="50" rx="6"/>
+<g><title>Claude</title><rect x="253" y="314.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="256.08" y="317.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="449.5" y="321.9" font-size="15" text-anchor="middle" class="b">「進めて」</text>
+<text x="449.5" y="339.9" font-size="12" text-anchor="middle" class="m">案件リードが状態を読んで、次の作業を選ぶ</text>
+</g>
+<g class="bx" data-n="/doc-talk"><rect class="box" x="244" y="362" width="376" height="50" rx="6"/>
+<g><title>Claude</title><rect x="253" y="376.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="256.08" y="379.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="449.5" y="383.9" font-size="15" text-anchor="middle" class="b">/doc-talk</text>
+<text x="449.5" y="401.9" font-size="12" text-anchor="middle" class="m">成果物を見ながら、1 件ずつ話して直す</text>
+</g>
+<g class="bx" data-n="/doc-import"><rect class="box" x="244" y="424" width="376" height="50" rx="6"/>
+<g><title>Claude</title><rect x="253" y="438.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="256.08" y="441.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="449.5" y="445.9" font-size="15" text-anchor="middle" class="b">/doc-import</text>
+<text x="449.5" y="463.9" font-size="12" text-anchor="middle" class="m">直した文書・議事録・問合せの回答・WBS</text>
+</g>
+<path class="l" d="M620,229 L650,229"/>
+<path class="l" d="M620,325 L650,325"/>
+<path class="l" d="M620,387 L650,387"/>
+<path class="l" d="M620,449 L650,449"/>
+<path class="l" d="M650,229 L650,449"/>
+<path class="l" d="M650,229 L689,229" marker-end="url(#ar)"/>
+<g class="bx" data-n="作る・直す"><rect class="box" x="690" y="194" width="160" height="70" rx="6"/>
+<g><title>Claude</title><rect x="699" y="218.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="702.08" y="221.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="787.5" y="217.04" font-size="14" text-anchor="middle" class="b">作る・直す</text>
+<text x="787.5" y="235.04" font-size="12" text-anchor="middle" class="m">チームか道具が</text>
+<text x="787.5" y="252.04" font-size="12" text-anchor="middle" class="m">原本から作る</text>
+</g>
+<g class="bx" data-n="検査を通す"><rect class="box" x="884" y="194" width="160" height="70" rx="6"/>
+<g><title>GitHub Actions</title><rect x="893" y="205.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="896.08" y="208.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#2088FF"><path d="M10.984 13.836a.5.5 0 0 1-.353-.146l-.745-.743a.5.5 0 1 1 .706-.708l.392.391 1.181-1.18a.5.5 0 0 1 .708.707l-1.535 1.533a.504.504 0 0 1-.354.146zm9.353-.147l1.534-1.532a.5.5 0 0 0-.707-.707l-1.181 1.18-.392-.391a.5.5 0 1 0-.706.708l.746.743a.497.497 0 0 0 .706-.001zM4.527 7.452l2.557-1.585A1 1 0 0 0 7.09 4.17L4.533 2.56A1 1 0 0 0 3 3.406v3.196a1.001 1.001 0 0 0 1.527.85zm2.03-2.436L4 6.602V3.406l2.557 1.61zM24 12.5c0 1.93-1.57 3.5-3.5 3.5a3.503 3.503 0 0 1-3.46-3h-2.08a3.503 3.503 0 0 1-3.46 3 3.502 3.502 0 0 1-3.46-3h-.558c-.972 0-1.85-.399-2.482-1.042V17c0 1.654 1.346 3 3 3h.04c.244-1.693 1.7-3 3.46-3 1.93 0 3.5 1.57 3.5 3.5S13.43 24 11.5 24a3.502 3.502 0 0 1-3.46-3H8c-2.206 0-4-1.794-4-4V9.899A5.008 5.008 0 0 1 0 5c0-2.757 2.243-5 5-5s5 2.243 5 5a5.005 5.005 0 0 1-4.952 4.998A2.482 2.482 0 0 0 7.482 12h.558c.244-1.693 1.7-3 3.46-3a3.502 3.502 0 0 1 3.46 3h2.08a3.503 3.503 0 0 1 3.46-3c1.93 0 3.5 1.57 3.5 3.5zm-15 8c0 1.378 1.122 2.5 2.5 2.5s2.5-1.122 2.5-2.5-1.122-2.5-2.5-2.5S9 19.122 9 20.5zM5 9c2.206 0 4-1.794 4-4S7.206 1 5 1 1 2.794 1 5s1.794 4 4 4zm9 3.5c0-1.378-1.122-2.5-2.5-2.5S9 11.122 9 12.5s1.122 2.5 2.5 2.5 2.5-1.122 2.5-2.5zm9 0c0-1.378-1.122-2.5-2.5-2.5S18 11.122 18 12.5s1.122 2.5 2.5 2.5 2.5-1.122 2.5-2.5zm-13 8a.5.5 0 1 0 1 0 .5.5 0 0 0-1 0zm2 0a.5.5 0 1 0 1 0 .5.5 0 0 0-1 0zm12 0c0 1.93-1.57 3.5-3.5 3.5a3.503 3.503 0 0 1-3.46-3.002c-.007.001-.013.005-.021.005l-.506.017h-.017a.5.5 0 0 1-.016-.999l.506-.017c.018-.002.035.006.052.007A3.503 3.503 0 0 1 20.5 17c1.93 0 3.5 1.57 3.5 3.5zm-1 0c0-1.378-1.122-2.5-2.5-2.5S18 19.122 18 20.5s1.122 2.5 2.5 2.5 2.5-1.122 2.5-2.5z"/></svg></g>
+<g><title>Claude</title><rect x="893" y="231.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="896.08" y="234.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#D97757"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></g>
+<text x="981.5" y="217.04" font-size="14" text-anchor="middle" class="b">検査を通す</text>
+<text x="981.5" y="235.04" font-size="12" text-anchor="middle" class="m">チームで作った物は</text>
+<text x="981.5" y="252.04" font-size="12" text-anchor="middle" class="m">別の AI も採点</text>
+</g>
+<g class="bx" data-n="PR を出す"><rect class="box" x="884" y="326" width="160" height="70" rx="6"/>
+<g><title>GitHub</title><rect x="893" y="350.0" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="896.08" y="353.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#181717"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></g>
+<text x="981.5" y="349.04" font-size="14" text-anchor="middle" class="b">PR を出す</text>
+<text x="981.5" y="367.04" font-size="12" text-anchor="middle" class="m">差分と、確かめた</text>
+<text x="981.5" y="384.04" font-size="12" text-anchor="middle" class="m">ことを書く</text>
+</g>
+<g class="bx" data-n="人が承認する"><rect class="hum" x="690" y="326" width="160" height="70" rx="6"/>
+<g class="p" transform="translate(699,350.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="787.5" y="349.04" font-size="14" text-anchor="middle" class="b">人が承認する</text>
+<text x="787.5" y="367.04" font-size="12" text-anchor="middle" class="m">読んで決め、</text>
+<text x="787.5" y="384.04" font-size="12" text-anchor="middle" class="m">マージする</text>
+</g>
+<path class="l" d="M849,98 L849,136 Q849,146 839,146 L780,146 Q770,146 770,156 L770,193" marker-end="url(#ar)"/>
+<path class="l" d="M850,229 L883,229" marker-end="url(#ar)"/>
+<path class="l" d="M964,264 L964,325" marker-end="url(#ar)"/>
+<path class="l" d="M884,361 L851,361" marker-end="url(#ar)"/>
+<path class="l d" d="M904,194 L904,185 Q904,176 894,176 L820,176 Q810,176 810,184 L810,192" marker-end="url(#ar)"/>
+<text x="914" y="180" font-size="12" text-anchor="start" class="m">不合格なら直す</text>
+<path class="l d" d="M770,326 L770,266" marker-end="url(#ar)"/>
+<text x="780" y="300" font-size="12" text-anchor="start" class="m">差し戻し</text>
+<path class="l" d="M770,396 L770,484 Q770,494 760,494 L119,494 Q109,494 109,487.5 L109,481" marker-end="url(#ar)"/>
+<text x="660" y="489" font-size="12" text-anchor="start" class="m">次にしたいことへ</text>
+<text x="790" y="430" font-size="14" text-anchor="start" class="b">どの入口から入っても、</text>
+<text x="790" y="451" font-size="14" text-anchor="start" class="b">検査と人の承認を通る</text>
+<rect class="hum" x="14" y="518" width="26" height="14" rx="3"/>
+<text x="47" y="529" font-size="12" text-anchor="start" class="m">人が決める所</text>
+<path class="l" d="M144,525 L178,525" marker-end="url(#ar)"/>
+<text x="186" y="529" font-size="12" text-anchor="start" class="m">進む</text>
+<path class="l d" d="M230,525 L264,525" marker-end="url(#ar)"/>
+<text x="272" y="529" font-size="12" text-anchor="start" class="m">直して戻る</text>
 </svg>

@@ -44,6 +44,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import source_yaml as yaml  # noqa: E402
+import wbs_uid  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PH_RE = re.compile(rf"^{id_shapes.of('PH', capture=True)}$")   # 大日程のフェーズの ID
@@ -277,6 +278,7 @@ class Result:
     deliverables: list | None = None  # 付け替えた plan.yaml の deliverables（成果物 → フェーズの番号）
     split_level_names: dict = dataclasses.field(default_factory=dict)   # 分けた全体テスト計画の段の前の名前 → 分けた先
     record: list = dataclasses.field(default_factory=list)              # 束ねた行に人が書いていた値と、その行き先
+    parted: list = dataclasses.field(default_factory=list)              # 分けた大日程のフェーズ [(前の行, [分けた先の行])]
 
     def as_plan(self, plan: dict) -> dict:
         out = dict(plan)
@@ -501,7 +503,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     _fit_dates(items, moved, new_rows, plan, dissolved, notes)
     # 大日程（master_schedule）: 束ねたフェーズは分け、ゲートは分けた先の最後
     ms = plan.get("master_schedule") if isinstance(plan.get("master_schedule"), dict) else None
-    new_ms = None
+    new_ms, parted = None, []
     if ms is not None:
         phs = [p for p in ms.get("phases") or [] if isinstance(p, dict)]
         ids = [int(m[1]) for p in phs for m in [PH_RE.match(s(p.get("id")))] if m]
@@ -512,7 +514,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
             parts = [t for t in match(s(p.get("name")), phases) if t in l1_of]
             if len(parts) > 1:
                 for j, t in enumerate(parts):
-                    q = {k: v for k, v in p.items() if k != "gate"}
+                    q = {k: v for k, v in p.items() if k not in ("gate", "uid")}   # 分けた段は、どれも新しいフェーズ（印は _mark_parted が振る）
                     if j:
                         q["id"] = f"PH-{nxt}"
                         nxt += 1
@@ -524,6 +526,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                     if j == len(parts) - 1 and "gate" in p:
                         q["gate"] = p["gate"]
                     lst.append(q)
+                parted.append((p, lst[-len(parts):]))
             else:
                 q = dict(p)
                 if "wbs" in q:
@@ -586,7 +589,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     plan_changed = bool(renumber or keys or pk_changed)
     changed = plan_changed or bool(levels_changed)
     return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src,
-                  pk if pk_changed else None, bool(levels_changed), plan_changed, new_dl, split_levels, record)
+                  pk if pk_changed else None, bool(levels_changed), plan_changed, new_dl, split_levels, record, parted)
 
 
 # 番号（WBS の行の番号）を持つ所の台帳（rev104 指摘 3）。(ファイル, キーの道, 扱い)。
@@ -1428,7 +1431,10 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
     if stop:
         print("wbs_plan phases: 承認したフェーズの台帳を変えることになるので書かない", file=sys.stderr)
         return 1
-    return _write_all(root, plan, tp, est, res, types, led_changes, phases, res.notes + type_notes + stale)
+    done = _write_all(root, plan, tp, est, res, types, led_changes, phases, res.notes + type_notes + stale, _mark_parted(root, res))
+    if not done:
+        wbs_uid.keep(root)
+    return done
 
 
 FILES = (PLAN, TEST_PLAN, ESTIMATE, LEDGER)   # 切り直しが書くファイル
@@ -1449,7 +1455,27 @@ def _record(root: pathlib.Path, res: Result, notices: list[str]) -> tuple[str, b
     return rel, (head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=1000)).encode("utf-8")
 
 
-def _write_all(root, plan, tp, est, res, types, led_changes, phases, notices=()) -> int:
+def _mark_parted(root: pathlib.Path, res: Result) -> dict[str, bytes]:
+    """計画の見直しを始めた案件なら、分けたフェーズに新しい印を振る。承認した計画があれば、無くなったフェーズの行き先を見直しの記録に書く: {記録のパス: 新しい中身}（書く物が無ければ空）。"""
+    if not res.parted or not wbs_uid.started(root):
+        return {}
+    import plan_review as PV
+    made, rows = iter(wbs_uid.draw(root, "p", sum(len(new) for _, new in res.parted))), []
+    for old, new in res.parted:
+        for q in new:
+            q["uid"] = next(made)
+        if s(old.get("uid")) not in ("", wbs_uid.NEW_PHASE) and wbs_uid.settled(root):
+            rows.append({"version": PV.baseline(root)["version"], "uid": s(old["uid"]), "name": s(old.get("name")), "to": [q["uid"] for q in new], "why": ""})
+            print(f"  無くなったフェーズの行き先を {PV.FILE} の {PV.PHASES_TO} に書く: {s(old.get('name'))} → {'・'.join(s(q['name']) for q in new)}（違えば直す）")
+    if not rows:
+        return {}
+    text = (root / PV.FILE).read_text(encoding="utf-8")
+    gone = {r["uid"] for r in rows}
+    kept = [r for r in PV._rows(PV._load(root / PV.FILE), PV.PHASES_TO) if s(r.get("uid")) not in gone or PV._said(r, "to") and r.get("version") != rows[0]["version"]]   # 空のまま待っていた行は置き換える
+    return {PV.FILE: PV.put_rows(text, PV.PHASES_TO, [*kept, *rows]).encode("utf-8")}
+
+
+def _write_all(root, plan, tp, est, res, types, led_changes, phases, notices=(), extra=None) -> int:
     """全部のファイルの新しい中身を先に作り（写しの場所で書く）、読み直して確かめてから、まとめて置き換える（rev104 指摘 2）。
     どこかで失敗したら、置き換え済みのファイルも元に戻して 1 で終わる（半端なまま残さない。もう 1 回回せば正しく終わる）。"""
     import tempfile
@@ -1480,6 +1506,9 @@ def _write_all(root, plan, tp, est, res, types, led_changes, phases, notices=())
                 new[rec] = data
                 if (root / rec).exists():
                     orig.setdefault(rec, (root / rec).read_bytes())
+            for rel, data in (extra or {}).items():
+                yaml.safe_load(data.decode("utf-8"))
+                new[rel], orig[rel] = data, (root / rel).read_bytes()
         except Exception as e:   # noqa: BLE001  どこで落ちても、案件のファイルはまだ触っていない
             print(f"wbs_plan phases: 書かない（{e}）。ファイルは前のまま", file=sys.stderr)
             return 1

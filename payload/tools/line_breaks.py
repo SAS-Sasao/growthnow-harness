@@ -18,10 +18,12 @@
 """
 from __future__ import annotations
 
+import collections
 import functools
 import re
 import sys
 import unicodedata
+import pdf_guard
 
 # 1 行の字数の上限（全角で数える。半角は 0.5）。読みやすさの目安:
 # 本文（冒頭の文・箇条書き）は 1 行 45 字まで（日本語の横書きで読みやすいとされる 1 行 20〜40 字台の上の端。
@@ -64,6 +66,9 @@ def boundaries(text: str) -> frozenset[int]:
         out.add(i)
     for k, ch in enumerate(text):
         nxt = text[k + 1] if k + 1 < len(text) else ""
+        if ch in ":：.．,，" and k and text[k - 1].isdigit() and nxt.isdigit():   # 時刻（09:00）と数（1,000）の途中
+            out.discard(k + 1)
+            continue
         if ch in AFTER_OK or (ch == " " and nxt[:1].isascii() and nxt[:1].isalpha() and k and text[k - 1].isascii() and text[k - 1].isalpha()):
             out.add(k + 1)
     return frozenset(out)
@@ -289,6 +294,119 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
     return out
 
 
+URL_TOKEN = re.compile(r"https?://[!-(*-~]+")   # 半角の字だけ（空白を置かずに続く日本語は URL に入れない）。")" の手前で終わる
+_URL_CUT = re.compile(r"https?://[^/]*/?|[^/]*/|[^/]+$")   # URL を折ってよいのは「/」の後だけ
+_BEFORE_URL = re.compile(r"[（(「『【〔［\[]+$")   # URL の直前の開き括弧も、URL の行に付ける（行の終わりに開き括弧を残さない）
+_AFTER_URL = re.compile(r"[ 　]*[。、）)」』】〕］\]]*[ 　]*")   # URL の直後の空白・句読点・閉じ括弧は、URL の行に付ける
+
+
+def wrap_keeping_urls(text: str, per: float, wfn=None, key: str | None = None, cut: bool = True) -> list[str]:
+    """wrap と同じ決めで行にする。URL は 1 行に入れば割らず、入らないときだけ「/」の後で折る（「https:」の後で割ると、写しても開けない）。
+    cut=False なら、入らなくても割らずに自分の行に置く。wfn・key は wrap と同じ（字の幅の関数。既定は全角で数える zen）。
+    行をつなぐと元の文に戻る。"""
+    if not URL_TOKEN.search(text):
+        return wrap(text, per, wfn, key)
+    size = wfn or zen
+    lines: list[str] = []
+
+    def add(pieces: list[str]) -> None:
+        for k, x in enumerate(pieces):   # 前の行に続けられるのは先頭の 1 つだけ（後ろは自分の行の切り方を変えない）
+            if not k and lines and not lines[-1].rstrip().endswith("。") and size(lines[-1] + x.rstrip()) <= per:
+                lines[-1] += x
+            else:
+                lines.append(x)
+
+    at = 0
+    for m in [*URL_TOKEN.finditer(text), None]:
+        seg = text[at:m.start() if m else len(text)]
+        head = got.group() if m and (got := _BEFORE_URL.search(seg)) else ""
+        seg = seg[:len(seg) - len(head)]
+        if seg:
+            add(wrap(seg, per, wfn, key))
+        if m:
+            tail = _AFTER_URL.match(text, m.end()).group()
+            toks = _URL_CUT.findall(m.group()) if cut and size(m.group()) > per else [m.group()]   # URL だけで入れば割らない（検査と同じ決め）
+            toks[-1] += tail   # 後ろの括弧・句読点は URL の行に付けるので、幅を比べる前に足しておく
+            parts = [head]
+            for tok in toks:
+                if parts[-1] != head and size((parts[-1] + tok).rstrip()) > per:
+                    parts.append("")
+                parts[-1] += tok
+            add(parts)
+            at = m.end() + len(tail)
+    return lines
+
+
+def _forced(text: str, at: int, per: float) -> bool:
+    """text の at の折り目が、折るしかない所か: 折れない塊（語・短い括弧・URL）が 1 行 per（全角の字数）に入らない。"""
+    for m in URL_TOKEN.finditer(text):
+        if m.start() < at < m.end():
+            return text[at - 1] == "/" and zen(m.group()) > per
+    i = 0
+    for grp in units(text):
+        word = "".join(grp)
+        if i < at < i + len(word):
+            return zen(word.rstrip()) > per
+        i += len(word)
+    return False
+
+
+def cell_breaks(text, per: float | None = None, names: frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+    """表の升などの、改行を入れた文を見る: (語の途中の改行, 「。」の後で改行していない所)。見方はスライドの P6・P10 と同じ。
+    per（その升の 1 行の全角の字数）を渡すと、1 行に入らない語を折った所は知らせない（書いた人には直せない）。
+    names（空白を除いた名前の集まり）を渡すと、名前を 1 行に 1 つずつ並べた升として、名前の切れ目を文の終わりとみなす。"""
+    lines = [x.strip() for x in str(text).split("\n")]
+    ends, n = set(), 0
+    for ln in lines:
+        n += len(re.sub(r"\s", "", ln))
+        ends.add(n)
+    missing, n = [], 0
+    bare, depth, extra = re.sub(r"\s", "", "".join(lines)), 0, 0
+    for ch in bare:   # 括弧の途中から始まる升（分けた続きの行）は、開き括弧を補って括弧の中とみなす
+        if ch in OPEN_BR:
+            depth += 1
+        elif ch in CLOSE_BR:
+            depth, extra = (depth - 1, extra) if depth else (0, extra + 1)
+    parts = sentence_parts("（" * extra + bare, BREAK_ALWAYS)   # 括弧は行をまたぐので、升の全体で数える
+    parts[0] = parts[0][extra:]
+    for a, b in zip(parts, parts[1:]):
+        n += len(a)
+        if n not in ends:
+            missing.append(f"「{a[-8:]}▲{b[:8]}」")
+    segments, cur = [], []
+    tight = lambda x: re.sub(r"\s", "", x)  # noqa: E731
+    for ln in lines:   # 折り返しは「。」で終わる行までが 1 つの文。箇条の印（・ ※）で始まる文は、次の印の行の前まで（文の途中の「・」は分けない）
+        if cur and (cur[0].startswith(("・", "※ ")) and ln.startswith(("・", "※ ")) or tight("".join(cur)) in names or tight(ln) in names):
+            segments.append(cur)
+            cur = []
+        cur.append(ln)
+        if ln.rstrip(CLOSE_BR).endswith("。"):
+            segments.append(cur)
+            cur = []
+    # URL の端の折り目は知らせない（URL は 1 つの塊。後ろの閉じ括弧・句読点は URL の行に付く）。下でつなぐと空白が落ちて
+    # URL と後ろの語の切れ目が分からなくなるので、位置は元の文で数える（空白を除いた字の数）
+    whole = str(text).replace("\n", "")
+    edges = {len(re.sub(r"\s", "", whole[:x])) for m in URL_TOKEN.finditer(whole)
+             for x in (m.start(), m.end() + len(_AFTER_URL.match(whole, m.end()).group()))}
+    mid, base = [], 0
+    for seg in segments + [cur]:
+        joined, at = "".join(seg), 0
+        cap = max((zen(x) for x in seg), default=0)
+        for a, b in zip(seg, seg[1:]):
+            at += len(a)
+            base += len(re.sub(r"\s", "", a))
+            if base in edges:
+                continue
+            if not a or not b or (re.search(r"[A-Za-z]$", a) and re.match(r"[A-Za-z]", b)):   # 英語の語の間の空白で折るのはよい
+                continue
+            if per and _forced(joined, at, per):
+                continue
+            if why := break_kind(joined, at, cap):
+                mid.append(f"{why}で改行: 「{a[-8:]}⏎{b[:8]}」")
+        base += len(re.sub(r"\s", "", seg[-1])) if seg else 0
+    return mid, missing
+
+
 # ---------------------------------------------------------------- 文節で折る（render_slides が改行の位置を決めるのに使う）
 @functools.lru_cache(maxsize=20000)
 def raw_units(text: str) -> tuple[str, ...]:
@@ -304,7 +422,7 @@ def raw_units(text: str) -> tuple[str, ...]:
             out.append(ph)
     split: list[str] = []
     for u in out:
-        split += [x for x in re.split(r"(?<=[A-Za-z] )(?=[A-Za-z])|(?<=[、。，．,・：:；;])(?=\s*[^、。，．,・：:；;）)」』】ー])", u) if x]
+        split += [x for x in re.split(r"(?<=[A-Za-z] )(?=[A-Za-z])|(?<=[、。，．,・：:；;])(?<!\d[，．,：:](?=\d))(?=\s*[^、。，．,・：:；;）)」』】ー])", u) if x]
     return tuple(split)
 
 
@@ -333,6 +451,13 @@ def units(text: str) -> tuple[tuple[str, ...], ...]:
     return tuple(tuple(x) for x in merged)
 
 
+FIGURE_RE = re.compile(r"(?<!\d)(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+)(?!\d)")   # 途中で折らない日付・時刻・金額
+_FIGURE_UNIT = re.compile(r"[（(「『【〔［\[]*" + FIGURE_RE.pattern + r"(?P<yen> ?円|（千円[^（）]*）)?[）)」』】〕］\]、。，．・]*")   # 前後の括弧・句読点・「円」「（千円）」も付けて動かす
+
+
+_WHOLE_BRACKET = re.compile(rf"[（(「『【〔［\[][^（(「『【〔［\[）)」』】〕］\]]{{1,{BRACKET_MAX}}}[）)」』】〕］\][{re.escape(''.join(LINE_START_NG))}]*")
+
+
 def _split_long(piece: str, per: float, wfn) -> list[str]:
     """1 行に入らない塊を、字の種類の変わり目（助詞の前・数と単位の間は除く）で分ける。それでも入らない部分は、
     字の数をそろえて分ける（「スマートフォ / ン」でなく「スマート / フォン」。次の行の頭に「ー」「）」を置かない）。
@@ -345,6 +470,16 @@ def _split_long(piece: str, per: float, wfn) -> list[str]:
                 and not re.search(r"\d\s*$", t[:m]) and t[m - 1] not in "（(「『【〔［[")
 
     out, cur = [], ""
+    one = _FIGURE_UNIT.search(piece)
+    if one:   # 日付・時刻・金額の前後で分け、途中では分けない（「2027-1 / 2-25」「100, / 389」にしない）
+        end = one.start("yen") if one.group("yen") and wfn(one.group(0).strip()) > per else one.end()   # 入らなければ「円」の前で折る
+        return [
+            *(_split_long(piece[:one.start()], per, wfn) if one.start() else []), piece[one.start():end],
+            *(_split_long(piece[end:], per, wfn) if end < len(piece) else [])]
+    for br in _WHOLE_BRACKET.finditer(piece):   # 1 行に入る短い括弧は前後で分け、中の語を割らない（「回収（リコー／ル）が」にしない）
+        if br.group() != piece and wfn(br.group()) <= per:
+            return [*(_split_long(piece[:br.start()], per, wfn) if br.start() else []), br.group(),
+                    *(_split_long(piece[br.end():], per, wfn) if br.end() < len(piece) else [])]
     for ch in piece:   # 字の種類の変わり目で詰める
         if cur and wfn(cur + ch) > per:
             j = max((m for m in range(1, len(cur)) if ok_cut(cur, m)), default=0)
@@ -421,6 +556,11 @@ def _wrap(text: str, per: float, wkey: str) -> tuple[str, ...]:
 _WFN: dict = {"zen": zen}
 
 
+def forget() -> None:
+    """折った結果の覚えを捨てる。幅の関数が外の表（ID の呼び名など）を読むので、表が変わったら呼ぶ（tools/diagrams.py の set_people）。"""
+    _wrap.cache_clear()
+
+
 def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | None = None) -> list[str]:
     """text（1 段落）を行にする。「。」「、」の後で改行し（sentence_parts）、その 1 つ分が 1 行 per（wfn の単位）に
     入らないときだけ文節の区切りで折る（行の長さはならす）。
@@ -440,6 +580,74 @@ def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | 
     for part in sentence_parts(str(text), br):
         out += _pack(part, round(float(per), 3), key)
     return out
+
+
+SPLIT_KINDS = ("カタカナ語の途中", "漢字の熟語の途中", "文節の途中", "助詞の前", "数と単位の間")   # break_kind のうち、日本語の語を割る物
+HEAD_PUNCT = "、。，．）)」』】〕］"   # 行の頭に置かない句読点と閉じ括弧
+LATIN_TOKEN = re.compile(r"[0-9A-Za-z０-９Ａ-Ｚａ-ｚ]+(?:[-_./%,:+&][0-9A-Za-z０-９Ａ-Ｚａ-ｚ]+)*%?")   # 英数の語・ID・数（中では折らない）
+
+
+def _folds(text: str, lines: list[str]):
+    """text を lines に折った所（次の行が text の何字目から始まるか）と、次の行。"""
+    at = 0
+    for line, after in zip(lines, lines[1:]):
+        for ch in line:   # 折った所の空白は行から落ちるので、字を拾って位置を出す
+            if not ch.isspace():
+                at = text.find(ch, at) + 1
+        yield at, after
+
+
+def _cut_at(text: str, spans: list[tuple[int, int]], at: int) -> list[tuple[int, int]]:
+    """at の字の前で折ると割れる英数の語・ID・数。「_」の後は物理名を折る所なので数えない（ER 図の名前）。"""
+    return [] if text[at - 1:at] == "_" else [(a, b) for a, b in spans if a < at < b]
+
+
+def _token_cuts(text: str, lines: list[str]) -> collections.Counter:
+    """lines の折り目が中に入る英数の語・ID・数（text の中の位置）。"""
+    spans = [m.span() for m in LATIN_TOKEN.finditer(text)]
+    return collections.Counter(s for at, _ in _folds(text, lines) for s in _cut_at(text, spans, at))
+
+
+def _bad_folds(text: str, lines: list[str], line_cap: float) -> float:
+    """text を lines に折った所のうち、語の途中（日本語と英数）と、句読点が行の頭に来る所の数。閉じ括弧の後の助詞が行の頭に
+    来る所は、語を割るよりは良いので半分に数える。line_cap は 1 行に入る全角の字数。"""
+    n, tokens = 0.0, [m.span() for m in LATIN_TOKEN.finditer(text)]
+    for at, after in _folds(text, lines):
+        if after[:1] and after[0] in HEAD_PUNCT:
+            n += 1
+        elif _cut_at(text, tokens, at):
+            n += 1
+        elif 0 < at < len(text) and not text[at - 1].isspace() and not text[at].isspace():
+            a, c = _kind(text[at - 1]), _kind(text[at])
+            if not {a, c} & {"kanji", "kata", "hira"}:
+                continue
+            kind = break_kind(text, at, line_cap)
+            if kind == "助詞の前" and text[at - 1] in CLOSE_BR:
+                n += 0.5
+            elif kind in SPLIT_KINDS or (kind == "括弧の中" and a == c and a in ("kanji", "kata") and at not in boundaries(text)):
+                n += 1
+    return n
+
+
+def mend(text: str, lines: list[str], per: float, wfn=None, key: str | None = None) -> list[str]:
+    """字の幅だけで折った結果 lines に、語の途中の折れ（か行の頭の句読点）があれば、wrap（文節の区切り）で折り直す。
+    無ければ lines をそのまま返す（図の折り方を、直す所の外では変えない）。折り直しで減らないとき・割れていなかった英数の
+    語・ID・数を割るとき・幅を超える行が出るとき・budoux が無いときも lines のまま。per・wfn・key は wrap と同じ。"""
+    if len(lines) < 2:
+        return lines
+    size = wfn or zen
+    cap = per / size("あ")
+    try:
+        bad = _bad_folds(text, lines, cap)
+        if not bad:
+            return lines
+        new = [x.strip() for x in wrap(text, per, wfn, key, breaks="")]
+        new = [x for x in new if x]
+        if any(size(x) > per for x in new) or _bad_folds(text, new, cap) >= bad or _token_cuts(text, new) - _token_cuts(text, lines):
+            return lines
+    except ImportError:
+        return lines
+    return new
 
 
 def _pack(part: str, per: float, key: str) -> list[str]:
@@ -586,6 +794,7 @@ def ending_issues(slide) -> list[tuple[str, str]]:
     return out
 
 
+@pdf_guard.guard()
 def check_deck(pptx_path, pdf_path) -> tuple[list[dict], dict]:
     """[{slide, shape, code, msg}] と数（図形・合わなかった図形）。"""
     import pymupdf as fitz

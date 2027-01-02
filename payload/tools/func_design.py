@@ -28,6 +28,7 @@ spec_check の検査（このモジュールの checks が返す。警告の重�
 """
 from __future__ import annotations
 
+import functools
 import pathlib
 import re
 
@@ -64,11 +65,39 @@ def empty(v) -> bool:
     return v is None or (isinstance(v, (str, list, dict)) and not v)
 
 
-def text_lines(v, numbered: bool = False) -> str:
-    """文か並びを、人が読む行の文字にする（並びは 1 行 1 つ。numbered なら番号つき）。"""
+SHOWN_KEYS = ("text", "name", "what")   # 辞書で書いた 1 件のうち、そのキーの値だけを文として出すもの
+FLOW_KEYS = ("id", "step", "text", "name", "who", "screen", "fn", "data")   # 処理の流れを行で書くときのキー
+
+
+def _shown(x: dict, keys) -> str | None:
+    """辞書の 1 件のうち、文として出すキー: 中身のある最初のキー（`- text:` のように空なら、ほかのキーの中身を出す）。"""
+    return next((k for k in keys if not empty(x.get(k)) and s(x[k])), None)
+
+
+def _nested(v) -> bool:
+    """シートの 1 行に文として出せない値（辞書か、中に並び・辞書を持つ並び）。"""
+    return isinstance(v, dict) or (isinstance(v, list) and any(isinstance(y, (list, dict)) for y in v))
+
+
+def _pair(k, v, sep: str) -> str:
+    """辞書の 1 組を 1 行の文にする。キーに矢印があれば、区切りは「: 」のままにする（矢印を重ねない）。"""
+    k = s(k)
+    v = "、".join(s(x) for x in v) if isinstance(v, list) else s(v)
+    return f"{k}{': ' if '→' in k else sep}{v}" if v else k
+
+
+def text_lines(v, numbered: bool = False, sep: str = ": ") -> str:
+    """文か並びを、人が読む行の文字にする（並びは 1 行 1 つ。numbered なら番号つき）。
+    引用符なしの「相手: 内容」は YAML では 1 組の辞書になる。text・name・what の無い辞書は、組を「キー + sep + 値」の文にする（中身を落とさない）。"""
     if isinstance(v, dict):
-        return "\n".join(f"{k}: {s(x)}" for k, x in v.items())
-    xs = [s(x if not isinstance(x, dict) else (x.get("text") or x.get("name") or x.get("what"))) for x in as_list(v)]
+        return "\n".join(_pair(k, x, sep) for k, x in v.items())
+    xs = []
+    for x in as_list(v):
+        if isinstance(x, dict):
+            k = _shown(x, SHOWN_KEYS)
+            xs.append(s(x[k]) if k else text_lines({a: b for a, b in x.items() if a not in SHOWN_KEYS}, sep=sep))
+        else:
+            xs.append(s(x))
     xs = [x for x in xs if x]
     if numbered and len(xs) > 1:
         return "\n".join(f"{k}. {x}" for k, x in enumerate(xs, 1))
@@ -311,6 +340,14 @@ def checks(m, release: str | None = None, protection_path=None, screens_path=Non
         if s(x.get("business")) and s(x.get("business")) not in names:
             out.append(("error", "D18", spath, f"機能仕様の業務「{s(x.get('business'))}」が業務ごとの基本設計書の業務に無い"
                                               f"（業務: {'・'.join(g['name'] for g in groups)}）"))
+        biz = s(x.get("business")) or s(x.get("id"))
+        for key, name in SPEC_ITEMS:
+            bad, hidden = unshown(x.get(key), key)
+            if bad:
+                out.append(("error", "D18", spath, f"業務「{biz}」の機能仕様の{name}に、シートに出せない形がある（{'／'.join(bad)[:80]}）。"
+                                                   "1 件は文か「相手: 内容」の 1 組で書く（入れ子にしない）"))
+            if hidden:
+                out.append(("warn", "D18.仕様", spath, f"業務「{biz}」の機能仕様の{name}の {'・'.join(hidden)} はシートに出ない（文の中に書く）"))
     for g in groups:
         if not (g["functions"] or g["screens"] or g["batches"]):
             continue
@@ -375,15 +412,62 @@ def flow_steps(sp: dict) -> list[dict]:
     out = []
     for k, x in enumerate(as_list(sp.get("flow")), 1):
         if isinstance(x, dict):
-            out.append({**x, "id": s(x.get("id")) or f"F{k}", "step": s(x.get("step") or x.get("text") or x.get("name"))})
+            step = x.get("step") or x.get("text") or x.get("name") or text_lines({a: b for a, b in x.items() if a not in FLOW_KEYS})
+            out.append({**x, "id": s(x.get("id")) or f"F{k}", "step": s(step)})
         elif s(x):
             out.append({"id": f"F{k}", "step": s(x)})
     return out
 
 
-def flow_lines(sp: dict) -> str:
-    """機能仕様の「処理の流れ」の文（ID つき。図 1 の箱・表 1 の行と同じ ID）。"""
-    return "\n".join(f"{x['id']}. {x['step']}" for x in flow_steps(sp))
+def _texts(v, sep: str = ": ") -> list[str]:
+    """文か並びを、1 件ずつの文字にする（読み方は text_lines と同じ）。組が 2 つ以上ある辞書は、1 組を 1 件にする。"""
+    if isinstance(v, dict):
+        return text_lines(v, sep=sep).split("\n")
+    out = []
+    for x in as_list(v):
+        t = text_lines([x], sep=sep)
+        if t:
+            out += t.split("\n") if isinstance(x, dict) and not _shown(x, SHOWN_KEYS) else [t]
+    return out
+
+
+def unshown(v, key: str) -> tuple[list[str], list[str]]:
+    """機能仕様の 1 項目のうち、シートに書いたとおりに出ない所: (出せない形の値, 出ないキー)。"""
+    bad, hidden = [], []
+    pairs = isinstance(v, dict) and key != "flow"   # 直に書いた辞書は、全部の組を 1 行ずつ出す（text_lines と同じ）
+    for x in as_list(v):
+        if isinstance(x, list):
+            bad.append(str(x))
+            continue
+        if not isinstance(x, dict):
+            continue
+        keys = ("step", "text", "name") if key == "flow" else SHOWN_KEYS
+        shown = None if pairs else _shown(x, keys)
+        if shown is None:
+            bad += [f"{a}: {b}" for a, b in x.items() if _nested(b) and not (key == "flow" and a in FLOW_KEYS)]
+            continue
+        if isinstance(x[shown], (list, dict)):
+            bad.append(f"{shown}: {x[shown]}")
+        hidden += [str(k) for k in x if k not in (FLOW_KEYS if key == "flow" else (*SHOWN_KEYS, "id"))]
+    return bad, list(dict.fromkeys(hidden))
+
+
+def spec_rows(sp: dict) -> list[tuple[str, list[tuple]]]:
+    """機能仕様のシートの行: [(項目の名前, [行, …])]。1 件を 1 行にする（行の形は design_books.Book.items）。
+    処理の流れは ID、業務ルールは 1 からの番号を付け、他の機能との関わりは「相手: 内容」、例外は「起きること → すること」で 2 つの列に分ける。"""
+    out = []
+    for key, name in SPEC_ITEMS:
+        if key == "flow":
+            rows = [("no", x["id"], x["step"]) for x in flow_steps(sp)]
+        elif key == "rules":
+            rows = [("no", str(i), t) for i, t in enumerate(_texts(sp.get(key)), 1)]
+        elif key in ("relations", "exceptions"):
+            sep = ": " if key == "relations" else " → "
+            rows = [("pair", *t.split(sep, 1)) if sep in t else ("full", t) for t in _texts(sp.get(key), sep)]
+        else:
+            rows = [("full", p) for t in _texts(sp.get(key)) for p in t.split("\n") if p.strip()]
+        out.append((name, rows))
+    return out
 
 
 def wants(sp: dict, kind: str, default: bool) -> bool:
@@ -405,6 +489,8 @@ def _flow_wrap(t: str, size: float, width: float) -> list[str]:
     try:
         import line_breaks
         units = line_breaks.phrases(t) or [t]
+    except MemoryError:
+        raise
     except Exception:   # budoux が無いときは字で折る
         units = list(t)
     lines, cur = [], ""
@@ -417,7 +503,12 @@ def _flow_wrap(t: str, size: float, width: float) -> list[str]:
             lines.append(u[:k])
             u = u[k:]
         cur += u
-    return lines + ([cur] if cur else [])
+    lines = lines + ([cur] if cur else [])
+    try:
+        import line_breaks as LB
+        return LB.mend(t, lines, width, functools.partial(_text_w, size=size), f"flow:{size}")
+    except ImportError:
+        return lines
 
 
 def _flow_layout(steps: list[dict], title: str) -> tuple[list[tuple], int, int] | None:

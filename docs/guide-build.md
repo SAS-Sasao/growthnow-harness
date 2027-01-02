@@ -1,172 +1,291 @@
 # 実装チームと PoC
 
-実装チームは、凍結した仕様をもとに、環境の用意と feature ごとの実装のループを回す。この頁は、手順と、要件定義の途中で画面の動きを見せる PoC の手順をまとめる。
+<p class="lead">凍結した仕様書から、機能のまとまり（feature）ごとにアプリを作るチームである。テストを先に書き、実装し、レビューして、証拠を付けた PR を出す。</p>
 
-| 項目 | 内容 |
-|---|---|
-| 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
-| 読む人 | PM・実装の担当 |
-| 関連 | [設計チーム](./guide-design.md)・[インフラ](./guide-infra.md)・[ハーネスの設計](./harness-design.md) |
+- **凍結してから始まる**: 凍結した仕様書に入っていない feature は、始まらない。先に一部だけ見せる PoC は別である。
+- **テストは緩めない**: テストを確定してから実装する。緩めてよいかは、人だけが決める。
+- **ふだんは手元まで**: 何も選ばなければ、手元で動かして終わる。動く環境へ出すには、先に[インフラのチーム](./guide-infra.md)が環境を作る。
 
-## このチームでできること
+## 場面から探す
 
-- 凍結した仕様（タグ `spec/vN`）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（`build-loop`）
-- 環境（Dockerfile・`compose.yaml`・`.devcontainer/`）と、アプリの依存の定義・lock を用意する（`env-engineer`。実装の担当は依存を書けず、足したいときは `env-engineer` に頼む）
-- `project.yaml` の `run.deploy` が `local`（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。`poc`・`aws` に変えるのは人で、main にマージする。守りは作業中の値と main の値の両方を読む）
-- デプロイのモード（`local` 既定・`poc`・`aws`）を選んで、受入のエビデンスを出す
-- 要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）
-
-## PM が見る要点
-
-| 見る点 | 内容 |
-|---|---|
-| いつ回すか | 仕様書の凍結（`spec/vN`）の後、feature ごと。PoC は要件定義の途中でも回せる |
-| 次へ進む条件 | ループの PR がそろう（テストが通る・レビュー 3 観点が 0.85 以上・エビデンス）。人が PR を承認する |
-| PM が判断する所 | デプロイのモード（`local`・`poc`・`aws`）・`loop:blocked` の対処・テストや検査の緩和（人だけ）・`production` の承認・PoC のコードを本体に使うか |
-
-## 担当者の早見表
-
-| やりたいこと | コマンド・操作 | この頁の節 |
+| 今の場面 | 打つ物 | 終わると |
 |---|---|---|
-| 特定の機能を実装・テストする | Issue にラベル `loop:run` | [実装](#s-実装) |
-| 手元でループを回す | `/build-loop {Issue 番号}` | [実装](#s-実装) |
-| 開発の環境を用意する | `/env-setup` | [入口のコマンド](#s-入口のコマンド) |
-| デプロイの用意を確かめる | `deploy_gate.py check --target aws`（手元） | [実装](#s-実装) |
-| デプロイする | Actions の `deploy` | [実装](#s-実装) |
-| 一部の機能だけ先に作る | `/pj` の入口で「PoC」か `/poc` | [PoC](#s-PoC) |
+| [仕様書を凍結した](./runbook.md#s-特定の機能を実装して-テストする)（実行手順書） | Issue にラベル `loop:run` | テスト済みの実装と証拠が、PR に出る |
+| [開発の環境だけを先に作る](#s-開発の環境を先に作る) | `/env-setup` | テストを回せる環境ができる |
+| [実装が止まった](#s-実装が止まった) | `/build-loop {Issue 番号} --mode 続き` | 止まった所から続きが進む |
+| [動く環境へ出すと決めた](#s-動く環境へ出すと決めた) | `uv run python tools/deploy_gate.py check --target poc` | 実装を始める前に、環境が足りているかが分かる |
+| [要件定義の途中で、画面を見せたい](#s-PoC) | `/poc` | 一部の機能だけが動く試作ができる |
 
-## 手順
+<span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>`/` で始まる物は Claude Code に、`uv run` で始まる物はターミナルに打つ。どちらも案件のリポジトリで打つ。
 
-### 実装
+## チームの構成図
 
-<p class="scene" markdown="1">場面: 仕様書を凍結した（タグ `spec/vN`）。</p>
+テストを先に書いて確定し、実装し、3 つの観点のレビューを通すまで回す。仕様の誤りやテストの緩和が要るときは、止まって人に聞く。最後に人が受け入れる。
 
-<div class="steps" markdown="1">
+<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームが、テスト・実装・レビュー・エビデンスの順に回し、人が受け入れる流れの図" style="width:100%;height:auto"></a></p>
 
-1. Issue をひな形「実装のループ」で作る。デプロイのモードを選ぶ。
-2. ラベル `loop:run` を付ける（手元で回すときは `/pj`〈範囲: 実装まで〉か `/build-loop {Issue 番号}`）。
-3. PR のテスト・レビュー・エビデンスを確かめ、承認する。
-4. `poc`・`aws` のときは、Actions の `deploy` を起動する。
+図をクリックすると原寸で開く。
 
-</div>
+## 人が決めること
 
-モードは、Issue のひな形の「デプロイ先」か `/build-loop --deploy` で選ぶ。指定が無ければ `project.yaml` の `run.deploy`（既定 `local`）。
+<span id="s-PM-が見る要点"></span>
 
-| モード | どこまで | 用意が要るもの |
+| 決めること | いつ | 気をつけること |
 |---|---|---|
-| `local`（既定） | ローカルで実施まで（テストとエビデンス） | 無し |
-| `poc` | Vercel + Neon の簡易デプロイまで | インフラのリポジトリの `/infra-team --env poc` で PoC の環境を作り、環境の記録が「反映済」 |
-| `aws` | AWS へのデプロイ | インフラのリポジトリの `/infra-team --env aws` で AWS の環境を作り、環境の記録が「反映済」。`project.yaml` の `infra_repo` |
+| どこまで出すか（`local`・`poc`・`aws`） | Issue を作るとき | 既定は `local`。Issue の「デプロイ先」か、`/build-loop --deploy poc` で選ぶ。`poc` と `aws` は、環境の用意が要る |
+| 止まったときの直し方 | ラベル `loop:blocked` が付いたとき | 仕様の誤りは設計に戻す。実装の側で直さない |
+| テストや検査を緩めるか | 担当が求めたとき | 人だけが決める |
+| 受け入れるか | 実装の PR | 証拠を見て、承認する |
+| 本番へ出すか | デプロイのとき | 先に、承認する人を設定する。設定が無いと、AWS への反映は止まり、PoC は待たずに反映される（[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)） |
+| PoC のコードを本体に使うか | PoC を見せた後 | そのまま混ぜない |
 
-<div class="auto" markdown="1">
+## 段と担当
 
-環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を `tools/red_check.py` で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。ループは二重の輪で回す（受け入れのシナリオのステップ定義を先に書いて赤を見る → 単体テストの赤 → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。手順は Skill `build-loop` の 2.5 節）。順・赤の記録・テストと実装を混ぜないこと・シナリオの結び付けは、案件の CI が PR で `tools/loop_check.py` で見る。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
+<span id="s-実装"></span>
 
-</div>
+| 段 | 担当 | すること |
+|---|---|---|
+| 環境の用意 | `env-engineer` | 確定した技術から、Dockerfile・`compose.yaml`・依存の定義と lock を書く |
+| 1 テスト | `test-writer` | シナリオのステップ定義と単体テストを書き、落ちることを確かめる。リードが確定する |
+| 2 実装 | `implementer` | テストを 1 件ずつ通し、形を整える |
+| 3 レビュー | `review-spec`・`review-security`・`review-quality` | 仕様・セキュリティ・保守性の 3 つの観点で採点する |
+| 4 エビデンス | `evidence-reporter` | 要件・シナリオ・テストの対応と結果を、PR にまとめる |
+| 5 見た目 | リード | 画面の崩れを確かめる |
+| 6 デプロイ | Actions の `deploy` | `poc`・`aws` のときだけ。人が起動する |
+| PoC | `poc-builder` | 一部の機能だけを `poc/` に作る |
 
-<div class="check" markdown="1">
+依存を足せるのは `env-engineer` だけである。`aws` へ出す台本（`deploy/aws.sh`）は、`release-engineer` が書く。
 
-- `loop:blocked` の理由と対処
-- テストや検査の緩和（人だけが決める）
-- `production` の承認
+書いてよい場所と止められる操作は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。
 
-</div>
+## 検査
+
+| 何を確かめるか | 道具・担当 | 通る条件 |
+|---|---|---|
+| 確定の前に、テストが正しく落ちるか | `red_check.py` | テストの誤り・未確認・前から通るテストが 0 件 |
+| テストを飛ばしていないか | `spec_check.py --build`（U4・U6） | 飛ばし・除外・一覧に無いテストが 0 件 |
+| 順番を守ったか | `loop_check.py`（PR の CI） | 赤の記録があり、テストと実装が別の commit にある |
+| 確定したテストを変えていないか | PR の CI | 一覧に載ったファイルが、前と同じ |
+| できばえ | レビューの担当 3 人 | それぞれ 0.85 以上 |
+| 外へ出してよいか | `deploy_gate.py` | 環境の記録が「反映済」で、値がそろっている |
 
 <details class="note" markdown="1">
-<summary>補足: <code>poc</code>・<code>aws</code> が止まる条件（デプロイのフェーズゲート）</summary>
+<summary>補足: テストの確定と、直し方</summary>
 
-`poc`・`aws` は、環境の記録（`docs/00-project/environments.yaml`。**インフラのチームが反映と疎通の後に PR で書く**）を見るフェーズゲート（`tools/deploy_gate.py`）が、Skill の頭（ループに入る前）と Actions（`build-loop` の最初の step・`deploy` の `gate` の job と各 job の頭）の両方で止める（`gate` の job は secret を読まず、secret は environment を使う job の頭で見る）。外に出す job は environment（`poc`・`production`）を使い、人の承認を待つ（設定の手順は `.claude/HARNESS.md`「脅威の見方」、確かめは `tools/publish_keys.py`）。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで `/infra-team --env aws`」が出る。AI の判断で `local` に落として進めることはしない。
+リードが、feature ごとの一覧を `docs/00-project/test-locks/` に残す。`tests/` の下のデータと補助のファイルも載る。載ったファイルは、担当が書き換えられない。
 
-`aws` の job は `deploy/aws.sh`（`release-engineer` が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。
+| 直したい理由 | 直し方 |
+|---|---|
+| 仕様が改訂され、新しい版で凍結した | リードが一覧を外し、テストを直して、確定し直す |
+| 期待値が誤っていた | 人が一覧を消して、テストを直す。PR の CI は落ちるので、人が差分を確かめてマージする |
 
-Actions のフェーズゲート（`--ci`）は道具も見る: `poc` は Node.js 22 以上と npx（Vercel CLI は `vercel@69.5.1` に固定して npx で呼ぶ。トークンは環境変数 `VERCEL_TOKEN` で渡し、`--token` は使わない）、`aws` は AWS CLI v2（runner の image に入っている前提。無ければ止まる）。Vercel CLI の版はインフラのリポジトリの `tool_check.py` と同じにし、汎用版のテストが突き合わせる。
+見る対象は、`tests/unit/`（`internal` を除く）と `tests/steps/` である。
 
 </details>
 
-<details class="note" markdown="1">
-<summary>補足: ターミナルから打つコマンド</summary>
+## 手順
+
+実装を始めてから受け入れるまでの手順は、[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)にある。
+
+### 開発の環境を先に作る
+
+<p class="scene" markdown="1">場面: 仕様書を凍結した。実装の前に、手元で動かせる環境がほしい。ふだんは、実装の始めに自動で用意される。</p>
+
+**1. 環境を作らせる**
+
+```claude 案件のリポジトリ
+/env-setup
+```
+
+起きること: 確定した技術から、Docker・依存の定義・テストの用意ができる。技術が確定していなければ、止まる。ドラフトの PR が出る。
+
+**2. ドラフトの PR を読み、マージする**
+
+よければ「Ready for review」を押し、マージする。
+
+| 困ったとき | すること |
+|---|---|
+| 確定した技術が無いと言われて止まった | 設計を[実行手順書](./runbook.md#s-設計を承認して-仕様書を凍結する)の順で凍結してから打つ |
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+### 実装が止まった
+
+<p class="scene" markdown="1">場面: Issue にラベル `loop:blocked` が付いた。上限の時間で終わった。</p>
+
+**1. Issue のコメントで、理由を読む**
+
+| 止まる理由 | すること |
+|---|---|
+| 仕様が誤っている・凍結した仕様に無い動きか技術が要る | 設計を直し、次の版で凍結する（[改訂](./guide-design.md#s-2-回目以降-改訂)） |
+| テストか検査を緩めないと進まない | 緩めてよいかを、人が決める |
+| 担当が「テストが間違っている」と言った | 仕様と見比べる。テストが誤っていれば、人が直す |
+| 5 周しても通らない | レビューの指摘を読み、直す所を決める |
+| 動く環境が無い | [準備](#s-動く環境へ出すと決めた)を済ませる |
+| Issue の欄が足りない | 欄を埋める |
+| feature が、凍結した版に入っていない | その feature を凍結する（[実行手順書](./runbook.md#s-設計を承認して-仕様書を凍結する)） |
+| 上限の時間で終わった（ラベルは付かない） | そのまま続きを頼む |
+
+**2. 直したら、ラベル `loop:blocked` を外す**
+
+残っていると、案件リードの表示が「止まっている」のままになる。
+
+**3. 続きを頼む**
+
+```claude 案件のリポジトリ
+/build-loop {Issue 番号} --mode 続き
+```
+
+新しい版で凍結し直したときは、`続き` を `改訂` に替える。Actions で回すなら、Issue の入口の欄を同じ値に直し、ラベル `loop:run` を付け直す。
+
+**4. PR を読み、承認してマージする**
+
+見る所は[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)にある。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+### 動く環境へ出すと決めた
+
+<p class="scene" markdown="1">場面: アプリを `poc` か `aws` へ出したい。Issue を作る前に済ませる。</p>
+
+| 出す先 | どこまで | 要る用意 |
+|---|---|---|
+| `local`（既定） | 手元でテストと証拠まで | 無し |
+| `poc` | Vercel と Neon | インフラのリポジトリで `/infra-team --env poc` を回し、環境の記録が「反映済」 |
+| `aws` | AWS | 同じく `/infra-team --env aws`。`project.yaml` に `infra_repo` も書く |
+
+**1. 環境の記録に、足りない物が無いかを見る**
 
 ```bash 案件のリポジトリ
-uv run python tools/gh_rest.py issue-create --title "実装: {feature の名前}" --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}
-uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run    # Actions のループが動き出す
-uv run python tools/deploy_gate.py check --target aws      # 用意ができているか（止まれば終了コード 1）
-gh workflow run deploy -f target=poc                        # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）
-uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通とエビデンス
+uv run python tools/deploy_gate.py check --target poc
+```
+
+このコマンドが見るのは、環境の記録だけである。承認する人と鍵の設定は、次の手で確かめる。
+
+**2. 残りの準備を、実行手順書の順に済ませる**
+
+順は[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、PoC は承認を待たずに反映される。AWS への反映は止まる。
+
+**3. Issue を作って、実装を始める**
+
+`local` で受け入れた後に出すと決めたときは、Issue は要らない。1 と 2 の後に、[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)の「デプロイを起動する」へ進む。
+
+| 困ったとき | すること |
+|---|---|
+| 環境の記録が無い・「反映済」でない | [インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)で環境を作り、記録の PR をマージする |
+| 外へ出すコマンドが止められた | 出す先が `local` のままである。push・PR・CI は、`local` でも動く |
+| Actions の変数が空だと出た | [GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)を登録する |
+| `deploy/aws.sh` が無いと出た | `release-engineer` に書かせる。中身は、案件の技術で決まる |
+| 反映が「承認する人が設定されていない」で止まった | environment `production` に承認する人を設定し、起動し直す |
+
+<details class="note" markdown="1">
+<summary>補足: 確かめが動く所と、見る道具</summary>
+
+- 同じ確かめが、実装を始める前と、Actions の始めの両方で動く
+- AI が自分の判断で `local` に替えて進めることはしない
+- `poc` では、Node.js 22 以上と npx を見る。Vercel CLI は決まった版（69.5.1）を使う。トークンは環境変数 `VERCEL_TOKEN` で渡す
+- `aws` では、AWS CLI v2 を見る
+
+出した後の疎通は、手元でも確かめられる。応答の番号（既定 200）と、本文の手がかりの両方を見る。手がかりは、出したコミット（凍結の版は、前の版の本文にも同じ値で出るので数えない）。本文のコミットが違えば「落ちた」になる。本文にコミットが出ないとき、異常でも 200 を返す作りのときは、正しく動いているときだけ出る語を、環境の記録の `health_text` に書く。別の URL へ転送されたら不合格になる。「確かめていない」は合格ではない。
+
+```bash 案件のリポジトリ
+uv run python tools/deploy_gate.py smoke --target poc --md
 ```
 
 </details>
 
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 ### PoC
 
-<p class="scene" markdown="1">場面: 要件定義の途中で画面の動きを見せたい。</p>
+<p class="scene" markdown="1">場面: 要件定義の途中で、画面の動きを発注元に見せたい。仕様書の凍結は要らない。</p>
 
-<div class="steps" markdown="1">
+**1. 作る機能を選んで頼む**
 
-1. `/pj` の入口で「PoC」を選ぶ（か `/poc`）。
-2. 出た画面を顧客に見せ、反応を要望と決定として要件に戻す。
-3. `poc/` のコードを本体へ持ち上げるかを決める。
+```claude 案件のリポジトリ
+/poc FN-001,FN-004
+```
 
-</div>
+番号を付けなければ、機能の一覧から選べる。
 
-<div class="auto" markdown="1">
+起きること: 見せる操作を 3〜5 本に絞り、`poc/` に作る。画面には「試作」と出る。データは架空の物だけを使う。
 
-`poc-builder` が、凍結していない仕様で一部の機能だけを `poc/` に作り、Vercel + Neon に出す（workflow `poc-deploy`）。画面は Skill `frontend-design` に従って作る（決まりきった見た目を避ける）。
+**2. 手元で動かして見る**
 
-</div>
+起動の仕方と、見せる操作は `poc/README.md` にある。
+
+**3. ドラフトの PR を読み、マージする**
+
+よければ「Ready for review」を押し、マージする。`poc/` は、本体のコードとは別のフォルダのまま残る。手元で見せるだけなら、6 へ進む。
+
+**4. Vercel と Neon へ出すなら、準備をする**
+
+- Vercel と Neon に、PoC のプロジェクトを作る。その番号を、変数 `VERCEL_PROJECT_ID`・`NEON_PROJECT_ID` に登録する
+- 残りは[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)の「動く環境へ出すなら」の表の、承認する人の設定から後と同じである。インフラのチームの環境の記録は要らない
+
+**5. `main` から反映を起動し、GitHub の Actions の画面で承認する**
+
+```bash 案件のリポジトリ
+gh workflow run poc-deploy -f branch_name=poc-20270115
+```
+
+`branch_name` は Neon の枝の名前である。`poc-` で始め、英小文字・数字・`-` だけで書く。違うと止まる。
+
+**6. 発注元に見せ、反応を要件に戻す**
+
+反応は、要望と決定の候補として記録される。
 
 <div class="check" markdown="1">
 
-- `poc/` のコードを本体へ持ち上げるかは人が決める。そのまま本体には混ぜない
+- `poc/` のコードを、本体に使うか。凍結した仕様を通っていないので、そのまま混ぜない
+- 本物のデータが入っていないか
 
 </div>
 
-## チームの構成図
+| 困ったとき | すること |
+|---|---|
+| 「ブランチ名は poc- で始める」と出た | `branch_name` を `poc-` で始め、英小文字・数字・`-` だけにする |
+| 承認を待たずに反映された | environment `poc` に承認する人の設定が無い。[設定する](./guide-start.md#s-GitHub-の-secret-と変数) |
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 9・Skill 6・hooks 7・道具 5。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
-
-<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームと PoC の構成の図" style="width:100%;height:auto"></a></p>
-
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
-
-## 入口のコマンド
-
-| コマンド | いつ | 備考 |
-|---|---|---|
-| Issue のラベル `loop:run` | 凍結の後 | Actions がループを回す |
-| `/pj`（範囲: 実装まで）・`/build-loop {Issue 番号}` | 手元で回すとき | |
-| `/env-setup` | 環境の用意 | ふだんは `/pj` から |
-| `/pj`（入口: PoC）・`/poc` | PoC | 凍結していない仕様で一部の機能だけ |
-
-## 段と担当
-
-- 環境の用意: `env-engineer`（Dockerfile・`compose.yaml`）。確定した技術スタックだけを読む（[ハーネスの設計 7](./harness-design.md)）
-- feature ごとのループ: テストを書く → 確定する → 実装する → レビュー。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる
-- テストの確定: 統括が `tools/test_lock.py lock` で feature ごとの一覧（`docs/00-project/test-locks/`）に残し、Git に入れる。確定の時点で `tests/` の下にあったデータ・補助のモジュールも載る。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で `specs/` が変わった）のときは統括が `unlock` してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す
-- 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）は、飛ばし・除外・収集の失敗があると `spec_check.py --build`（U4）が落ちる。一覧がある案件では、一覧に無い契約のテスト（U6）も落ちる。PR の CI は、main にあった一覧が消えるか、載っていたファイルの指紋が変わると落ちる（仕様の改訂で確定し直した分と、同期が直した分は通る）。人が期待値を直した PR も落ちるので、人が差分を確かめてマージする
-- デプロイ: `release-engineer` が `deploy/aws.sh` を書く（モード `aws`）
-- PoC: `poc-builder`
-
-ループの中の担当の一覧は、この手順書に無い（Skill `/build-loop` の定義が正。確かめていない）。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ## 作る成果物
 
-- 実装のコードとテスト（置き場はこの手順書に書いていない。確かめていない）・受入のエビデンス（PR の本文の要件・シナリオ・テストの対応表。テストの成績書は `out/evidence/成績書/{テストの段}/` に出し、Git に入れない）・デプロイのエビデンス（workflow `deploy` の成果物 `deploy-evidence-…`）
-- PoC のコード（`poc/`。凍結した仕様を通らない。そのまま本体には混ぜない）
+| 作る物 | 置く所 |
+|---|---|
+| 実装のコード | `src/` |
+| 単体テスト | `tests/unit/{feature}/` |
+| 内部結合のシナリオのステップ定義 | `tests/steps/{feature}/` |
+| 外部結合のテスト | `tests/external/{feature}/` |
+| 画面を通すテスト | `tests/e2e/` |
+| 確定したテストの一覧 | `docs/00-project/test-locks/` |
+| 受入の証拠（エビデンス） | PR の本文。テストの成績書は `out/evidence/成績書/`（Git に入れない） |
+| デプロイの証拠 | Actions の成果物 `deploy-evidence-…`（URL・アプリの版・インフラの版・応答） |
+| PoC | `poc/` |
 
 ## 見本
 
-実装のループと PoC は、試しの案件で回していない。見本の成果物は無い（確かめていない）。環境の用意の元になる設計の見本は[設計チームの頁](./guide-design.md)、環境の設計の見本は[インフラの頁](./guide-infra.md)を見る。
+試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）で、手元で回した実装の PR と記録である。
+
+| 作った物 | PR | 実行の記録 |
+|---|---|---|
+| 画面の共通部品 | [#25](https://github.com/SAS-Sasao/growthnow-trial-app/pull/25) | [記録](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261224-2320-build.yaml) |
+| ログイン・利用者と権限 | [#27](https://github.com/SAS-Sasao/growthnow-trial-app/pull/27) | [記録](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261225-0053-build.yaml) |
+| マスタの保守 | [#28](https://github.com/SAS-Sasao/growthnow-trial-app/pull/28) | [記録](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261225-0446-build.yaml) |
+
+PoC とデプロイの見本は無い。
 
 ## 確かめていないこと
 
-- Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない
-- 実装チームのデプロイ（workflow `deploy`・`build-loop` のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、`deploy/aws.sh` の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）
-- 試しの案件で実装のループを回した見本が無い
+- Actions で回す実装（`build-loop`）と、PoC の反映（`poc-deploy`）。どちらも一度も動かしていない
+- Actions の `deploy` と、Vercel・AWS への実際の反映
+- `deploy/aws.sh` の中身
+- インフラの今の状態。デプロイの確かめは環境の記録だけを見て、環境そのものは見ない
 
 <details class="history" markdown="1">
-<summary>経緯（いつ決めたか）</summary>
+<summary>経緯</summary>
 
-- この頁は、旧 実行手順書から分割した（2026-12-21）
-- デプロイのモード（`local`・`poc`・`aws`）: 2026-12-20
+- 2026-12-21 に、実行手順書から分けた
+- デプロイ先の 3 つ（`local`・`poc`・`aws`）は 2026-12-20 に決めた
 
 </details>

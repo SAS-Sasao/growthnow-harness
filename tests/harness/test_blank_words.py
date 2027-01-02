@@ -24,8 +24,11 @@ def test_PJ計画書の原本の例に社内の語が無い():
         ("### PJ の目標と運営", "## 全体テスト計画と移行計画")))
     for block in re.findall(r"```yaml\n(.*?)```", section, re.S):
         for line in block.splitlines():
+            if line.startswith("meta:"):   # 原本の管理の行。文書に出ない
+                continue
             value = re.sub(r"(^|\s+)#.*$", "", line)          # comments are not rendered
             value = re.sub(r"gate: (req|spec)/v\d+", "", value)   # data key, rendered as the gate name
+            value = re.sub(r"(?<![\w.])[A-Za-z_]+:(?=\s|$)", "", value)      # 欄の名前は客先向けの文書に出ない
             words = customer_words.find(value) + (["タグ"] if "タグ" in value else [])
             if words:
                 hits.append((words, value.strip()))

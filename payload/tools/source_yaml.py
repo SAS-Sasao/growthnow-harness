@@ -14,10 +14,14 @@ YAML 1.2 では `no`・`yes`・`on`・`off` は文字なので、ここではキ
 """
 from __future__ import annotations
 
+import collections
+import pickle
 import re
+import sys
+import threading
 
 import yaml as _yaml
-from yaml import (CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
+from yaml import (BaseLoader, CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
                   SequenceNode, SequenceStartEvent, YAMLError, compose, load, parse, safe_dump)
 
 _BOOL, _STR = "tag:yaml.org,2002:bool", "tag:yaml.org,2002:str"
@@ -47,8 +51,55 @@ else:   # libyaml の無い環境
     CSafeLoader = SafeLoader
 
 
+KEEP_BYTES = 128 * 2 ** 20   # 覚えておく量（原本の文字と読んだ結果の、メモリーのバイト数の合計）。試しの案件は原本 300 本あまりで 26 MB ほど
+
+
+class Kept:
+    """原本の中身 → 読んだ結果（pickle）。量が KEEP_BYTES を超えたら、しばらく使っていない物から忘れる。
+    見つけてから使った印を付けるまでに別のスレッドが忘れさせると壊れるので、出し入れは 1 つずつ通す（組み立てと写しは外でする）。"""
+
+    def __init__(self):
+        self.items: collections.OrderedDict[str, bytes] = collections.OrderedDict()
+        self.size = 0
+        self._lock = threading.Lock()
+
+    def get(self, text: str) -> bytes | None:
+        with self._lock:
+            made = self.items.get(text)
+            if made is not None:
+                self.items.move_to_end(text)
+            return made
+
+    def put(self, text: str, made: bytes) -> None:
+        with self._lock:
+            self._forget(text)
+            self.items[text] = made
+            self.size += sys.getsizeof(text) + sys.getsizeof(made)
+            while self.size > KEEP_BYTES:   # 1 本で上限を超える物は、それ自身も残らない
+                self._forget(next(iter(self.items)))
+
+    def _forget(self, text: str) -> None:
+        made = self.items.pop(text, None)
+        if made is not None:
+            self.size -= sys.getsizeof(text) + sys.getsizeof(made)
+
+
+_KEPT = Kept()
+
+
 def safe_load(stream):
-    return load(stream, Loader=SafeLoader)
+    """同じ中身は 1 回の実行で 1 回だけ組み立てる（検査は同じ原本を何度も読み、時間の 6 割が読み直しだった）。
+    - 鍵はパスや時刻でなく中身そのもの。書き換えたファイルに、前の結果が返ることはない
+    - 覚えるのは pickle の形で、返すのは毎回新しい物。呼び手が書き換えても、ほかの呼び手には見えない
+    - 誤りは覚えない。読めない原本は、毎回同じ文の誤りになる"""
+    if not isinstance(stream, str):
+        return load(stream, Loader=SafeLoader)
+    made = _KEPT.get(stream)
+    if made is not None:
+        return pickle.loads(made)   # noqa: S301（この関数が作った物だけを読む）
+    data = load(stream, Loader=SafeLoader)
+    _KEPT.put(stream, pickle.dumps(data, pickle.HIGHEST_PROTOCOL))
+    return data
 
 
 # ---------------------------------------------------------------- 書き換わったキーを見つける

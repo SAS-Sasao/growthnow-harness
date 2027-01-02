@@ -24,11 +24,12 @@ import re
 import unicodedata
 
 import doc_style as ST
+import line_breaks as LB
 
 LIST_SHEET = "リスト"
 LINE = 1.3          # 行の高さ ÷ 文字の大きさ
 PAD_PT = 4          # 行の上下の余白（pt）
-HEAD_PAD_PT = 8     # 見出しの行と題の行の上下の余白（pt）。見出しは上下に太い罫があり、本体と同じ余白では字が罫線に触れて見える
+HEAD_PAD_PT = 8     # 見出しの行と題の行の上下の余白（pt）。本体と同じ余白では、見出しの太字が線に触れて見える
 UNIT_PT = 5.25      # Excel の列幅 1（標準の文字 1 つ分 = 7px）を pt にした値
 MAX_ROW_PT = 409    # Excel の行の高さの上限
 
@@ -40,34 +41,49 @@ def dwidth(s: str) -> float:
 
 NO_LINE_START = set("、。，．,.）)」』】〕・ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ")
 NO_LINE_END = set("（(「『【〔")
-URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
+URL_TOKEN = LB.URL_TOKEN
+# 1 件 1 行のシート（design_books.Book.items）: 行の形ごとの (左の列, 右の列, 1 行の全角の字数。None は折らない) と、題の下の文の幅の上限
+ITEM_PARTS = {"full": ((2, 4, LB.BODY_MAX),), "no": ((2, 2, None), (3, 4, LB.BODY_MAX)), "pair": ((2, 3, 16), (4, 4, 37))}
+ITEM_LEAD = 96   # 列幅の単位（全角で 48 字）
+# 「機能要件」のシート（anchor_sheet）の列の幅（項目・番号・原則・根拠・確かめるシナリオ）。1 行の字数は anchor_per
+ANCHOR_WIDTHS = (20, 11, 54, 32, 42)
+# 横の紙に縮めて刷る、項目と番号つきの表のシート（anchor_sheet）: 種類（style.yaml の table.excel_lines）→ 列の幅
+SHEET_WIDTHS = {"anchor": ANCHOR_WIDTHS, "review": (18, 11, 34, 26, 26, 44)}   # review は計画の見直しの差（plan_review）
+
+
+def anchor_per(c1: int, c2: int, kind: str = "anchor") -> float:
+    """「機能要件」と同じ作りのシートの c1〜c2 列に入れる 1 行の全角の字数。横の紙に縮めて刷るので、列の幅いっぱいまで使う。"""
+    return sum(SHEET_WIDTHS[kind][c1 - 1:c2]) / 2 * 1.15
+
+
+def item_parts(kind: str) -> dict[tuple[int, int], float | None]:
+    """1 件 1 行のシートの種類（items と SHEET_WIDTHS の種類）ごとの {(左の列, 右の列): 1 行の全角の字数}。書く側と検査（visual_check）が同じ値を使う。"""
+    if kind in SHEET_WIDTHS:
+        n = len(SHEET_WIDTHS[kind])
+        return {(a, b): anchor_per(a, b, kind) for a, b in ((2, n), (3, n), *((c, c) for c in range(2, n + 1)))}
+    return {(x, y): n for parts in ITEM_PARTS.values() for x, y, n in parts}
+
+
+# 変更の中身のシート（change_sheet）: 項目・番号と 3 列。前と後の文を並べるので、機能要件より右の 2 列が広い（合計は同じ）
+SHEET_WIDTHS["change"] = (20, 11, 30, 48, 50)
 
 
 def hard_wrap(text: str, width_chars: float) -> str:
-    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。URL は割らない。
+    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。改行の決まりはスライドと同じ（line_breaks.wrap）:
+    「。」の後は必ず改行し、「、」は 1 行に入らないときだけ、語の途中では折らない。URL は割らず、前後の文とつなぐと入らないときは自分の行に置く
+    （URL だけで width_chars を超える行は残る）。文字は変えない（段落の末尾の空白だけ落とす）。
 
     LibreOffice は、セルの字体が無い環境（CI の Ubuntu）で、測った幅と描いた幅がずれて折り返しが紙の外へ出ることがある。
     描き手の折り返しに頼らず、行を先に切っておく。"""
     out = []
     for para in str(text).split("\n"):
-        toks, i = [], 0
-        for m in URL_TOKEN.finditer(para):
-            toks += list(para[i:m.start()]) + [m.group(0)]
-            i = m.end()
-        toks += list(para[i:])
-        line, w = "", 0.0
-        for t in toks:
-            tw = dwidth(t)
-            # 句読点・閉じ括弧は行頭に置かない（余裕の内で前の行に付ける）。空白では切らない（次の字で切り、行末の空白は落とす）
-            if line and w + tw > width_chars and t not in NO_LINE_START and t != " ":
-                carry = ""
-                while line and line[-1] in NO_LINE_END:   # 開き括弧は行末に置かない（次の行へ送る）
-                    carry, line = line[-1] + carry, line[:-1]
-                out.append(line.rstrip())
-                line, w = carry, dwidth(carry)
-            line += t
-            w += tw
-        out.append(line.rstrip())
+        cuts, at = [0], 0
+        for line in LB.wrap_keeping_urls(para, width_chars, dwidth, "dwidth", cut=False)[:-1]:
+            at += len(line)
+            end = at + len(para[at:]) - len(para[at:].lstrip(" "))   # 切る所の空白は、前の行の末尾に残す（文字を変えない）
+            if cuts[-1] < end < len(para):
+                cuts.append(end)
+        out += [para[a:b] for a, b in zip(cuts, cuts[1:] + [len(para.rstrip())])]
     return "\n".join(out)
 
 
@@ -78,6 +94,111 @@ def lines_needed(text: str, width_chars: float, font_scale: float = 1.0) -> int:
     for line in str(text).split("\n"):
         n += max(1, math.ceil(dwidth(line) * font_scale / (width_chars * 0.95)))
     return n
+
+
+# 自前の字体（BIZ UDPゴシック。太字との広い側）の半角 0x20〜0x7E の幅（1/2048 em。字体のファイルの hmtx から取った。2026-12-26）。
+# 全角のかなは 0.84〜1.0 em だが 1.0 と数える（5% ほど多めの見積もりになり、本物の Excel で切れない側に倒す）
+ASCII_EM = [
+    683, 758, 1065, 1925, 1638, 2048, 1864, 655, 1034, 1044, 1024, 1720, 676, 983, 676, 1024, 1556, 1290, 1556, 1556, 1556, 1556, 1556, 1556,
+    1556, 1556, 696, 696, 1720, 1720, 1720, 1638, 2007, 1597, 1577, 1659, 1741, 1434, 1372, 1761, 1720, 901, 1147, 1556, 1249, 2048, 1720,
+    1802, 1556, 1843, 1556, 1495, 1434, 1761, 1556, 2048, 1679, 1516, 1536, 1126, 1638, 1126, 1024, 625, 1024, 1352, 1495, 1311, 1495, 1413,
+    1044, 1372, 1475, 655, 819, 1352, 737, 1966, 1475, 1434, 1495, 1495, 1004, 1208, 1004, 1475, 1229, 1843, 1270, 1311, 1188, 1106, 901, 1106, 1024]
+HALF_EM = set("（）「」『』【】〔〕・")   # 全角の字の番号でも 0.5 em の字
+DIGIT_EM = 0.76       # 数字の幅。列幅 1 は、既定の字体の数字 1 つ分（画素に丸める）
+CELL_PAD_PX = 5       # 列幅のうち字に使えない画素（左右の合計）
+WRAP_SAFETY = 0.95    # 横 1 頁に縮めて刷ると字が幅を 5〜10% 多く食う（date_width の実測）ので、使える幅を小さく見る
+INDENT_PT = 10.0      # 字下げ 1 つ分（既定の字体の空白 3 つ分）
+WORD = re.compile(r"[!-~]+")
+
+
+def em_width(ch: str) -> float:
+    if " " <= ch <= "~":
+        return ASCII_EM[ord(ch) - 32] / 2048
+    if ch in HALF_EM:
+        return 0.5
+    if ch in "、。":
+        return 0.6
+    return 1.0 if unicodedata.east_asian_width(ch) in "WFA" else 0.8
+
+
+def own_book(ws) -> bool:
+    """ブックの既定の字体が自前の字体か（doc_style.excel_workbook で作ったブック）。様式のブックは別の字体で、列幅の 1 の大きさも違う。"""
+    fonts = getattr(ws.parent, "_fonts", None)
+    return bool(fonts) and fonts[0].name == ST.font()
+
+
+def text_lines(text: str, width_pt: float, size_pt: float) -> int:
+    """自前の字体で、幅 width_pt に折り返したときの行数。英数字の並びは途中で割らず、句読点は行頭に置かない（Excel の折り返しと同じ）。"""
+    n = 0
+    for para in str(text).split("\n"):
+        toks, i = [], 0
+        for m in WORD.finditer(para):
+            toks += [*para[i:m.start()], m.group(0)]
+            i = m.end()
+        toks += list(para[i:])
+        lines, used, prev = 1, 0.0, 0.0
+        for tok in toks:
+            w = sum(em_width(ch) for ch in tok) * size_pt
+            if tok != " " and used and used + w > width_pt:
+                lines += 1
+                used = prev if tok in NO_LINE_START else 0.0   # 句読点は前の字と一緒に次の行へ
+            used += w
+            if used > width_pt and used == w:   # 1 行より長い英数字は、字の所で割れる
+                lines += math.ceil(used / width_pt) - 1
+                used %= width_pt
+            prev = w
+        n += lines
+    return n
+
+
+NUMBER_HEADS = ("No.", "No", "番号")
+SHRUNK = 1.22       # 表の幅が、用紙の刷れる幅のこの倍を超えると「大きく縮めて刷る」と見る。本物の Excel で、2 桁の番号は横向きの A4 の
+#                     全幅 168 では 1 行、172 では折れ始めた（2027-01-01 に実測）
+_NUMBER = re.compile(r"[0-9]+")
+
+
+def number_widths(ws, cols: list[tuple[str, float]], rows: list[list], paper: str | None = None) -> list[float]:
+    """列の幅の並び。番号の列（見出しが No.・No・番号 で、値が数）の番号が 1 行に入る幅にし、増えた分はいちばん広いほかの列から引く
+    （印刷の幅の合計は変えない）。広げるのは 3 桁以上の番号がある表と、2 桁の番号があって大きく縮めて刷る表だけ（ほかは元の幅のまま）。
+    cols: (見出し, 幅) の並び。rows: 升の値の並び。paper: 用紙を決めて刷る表は "A3" か "A4"（無ければ print_setup と同じに決める）。
+    右寄せの升には字下げが 1 つ付くことがある（tools/design_books.py）ので、その分も見込む。横 1 頁に縮めて刷る表では字が幅を多く食うので、
+    1 桁分の余りを見る（本物の Excel で、4 桁は余りを見ない幅 7 では 2 行に、3 桁は幅 5 では 1 字ずつに折れた）。"""
+    widths = [w for _, w in cols]
+    others = [k for k, (h, _) in enumerate(cols) if h not in NUMBER_HEADS]
+    for j, (head, w) in enumerate(cols):
+        if head not in NUMBER_HEADS or not others:
+            continue
+        digits = max((len(str(r[j])) for r in rows if j < len(r) and _NUMBER.fullmatch(str(r[j]))), default=0)
+        used, a4 = sum(widths) * UNIT_PT, printable_width_pt(ws, True, a3=False)
+        a3 = paper == "A3" or (paper is None and used > a4 * 1.6)
+        if digits < 2 or digits == 2 and used <= printable_width_pt(ws, True, a3=a3) * SHRUNK:
+            continue
+        need = w
+        while text_lines("0" * (digits + 1), text_width_pt(ws, need, 1), ST.pt("table", "excel")) > 1:
+            need += 1
+        widest = max(others, key=lambda k: widths[k])
+        widths[widest] -= need - w
+        widths[j] = need
+    return widths
+
+
+def digit_px(ws) -> int:
+    """列幅 1 の画素数（本の標準の字の数字 1 つ分）。自前の字体のブック用。"""
+    return max(1, round(DIGIT_EM * float(ws.parent._fonts[0].sz or 10) * 96 / 72))
+
+
+def text_width_pt(ws, width_chars: float, indent: float = 0) -> float:
+    """列幅 width_chars（Excel の単位）のうち、折り返しの見積もりで字に使える幅（pt）。自前の字体のブック用。"""
+    digit = digit_px(ws)
+    return max(1.0, ((width_chars * digit - CELL_PAD_PX) * 0.75 - indent * INDENT_PT) * WRAP_SAFETY)
+
+
+def cell_need_pt(ws, cell, avail: float) -> float:
+    """折り返しのセルの文が切れない行の高さ（pt）。avail は列幅（Excel の単位）。作る側と検査（visual_check の E2）が同じ見積もりを使う。"""
+    sz = font_size(cell)
+    if own_book(ws) and cell.font.name == ST.font():
+        return row_height_pt(text_lines(str(cell.value), text_width_pt(ws, avail, cell.alignment.indent or 0), sz), sz)
+    return row_height_pt(lines_needed(cell.value, avail, sz / 11), sz)
 
 
 def row_height_pt(lines: int, size_pt: float = 11) -> float:
@@ -192,6 +313,39 @@ def apply_col_widths(ws, lay: dict, header_rows: tuple[int, int]) -> list[str]:
     return warns
 
 
+def pad_cells(ws, first: int, last: int, cols: list[int], widths, anchors, inner) -> None:
+    """自前の表の左寄せの文字に字下げを 1 つ付け、線と字の間を空ける。Excel の字下げは寄せた側にだけ付くので、
+    右の側は折り返しの余りで空く。数・日付（右寄せ）と中央寄せと狭い列は変えない。列の中でそろえる。"""
+    from openpyxl.styles import Alignment
+    for r in range(first, last + 1):
+        for c in cols:
+            if (r, c) in inner or not ST.excel_pad(avail_width(widths, anchors, r, c)):
+                continue
+            cell = ws.cell(row=r, column=c)
+            al = cell.alignment
+            if al.horizontal in (None, "general", "left") and not al.indent and isinstance(cell.value, str) and ST.in_own_table(cell):
+                cell.alignment = Alignment(horizontal="left", vertical=al.vertical, wrap_text=al.wrap_text, indent=ST.excel_pad())
+
+
+WIDEN_MAX = 120   # 行の高さの上限を超える文のために広げる列の幅の上限
+
+
+def widen_tall(ws, first: int, last: int, cols: list[int], widths, anchors, inner) -> None:
+    """文が Excel の行の高さの上限（409pt）を超えるセルの列を、上限に入る幅まで広げる（超えた分は画面でも紙でも切れて読めない）。"""
+    from openpyxl.utils import get_column_letter
+    for c in cols:
+        for r in range(first, last + 1):
+            cell = ws.cell(row=r, column=c)
+            if (r, c) in inner or (r, c) in anchors or not isinstance(cell.value, str) or cell.font.name != ST.font():
+                continue
+            w = width_of(widths, c)
+            if cell_need_pt(ws, cell, w) < MAX_ROW_PT or cell_need_pt(ws, cell, WIDEN_MAX) >= MAX_ROW_PT:
+                continue   # 足りているか、改行の数だけで超えていて広げても入らない（後のほうは見た目の検査 E2 が言う）
+            while cell_need_pt(ws, cell, w) >= MAX_ROW_PT:
+                w = min(WIDEN_MAX, w + 2)
+            widths[c] = ws.column_dimensions[get_column_letter(c)].width = w
+
+
 def fit_rows(ws, first: int, last: int, cols: list[int] | None = None, lay: dict | None = None,
              grow_only: bool = False) -> None:
     """入れた行を折り返し、行の高さを中身から決める（様式の見本の行の高さを写すと文字が切れるため）。"""
@@ -202,9 +356,14 @@ def fit_rows(ws, first: int, last: int, cols: list[int] | None = None, lay: dict
     widths = col_widths(ws)
     anchors, inner = merges(ws)
     cols = cols or list(range(1, ws.max_column + 1))
+    own = own_book(ws)
+    pad_cells(ws, first, last, cols, widths, anchors, inner)
+    if wrap and own:
+        widen_tall(ws, first, last, cols, widths, anchors, inner)
     for r in range(first, last + 1):
         need = 1
         tall = 11.0
+        high = 0.0
         for c in cols:
             if (r, c) in inner:
                 continue
@@ -223,9 +382,12 @@ def fit_rows(ws, first: int, last: int, cols: list[int] | None = None, lay: dict
             m = anchors.get((r, c))
             if m is not None and m.max_row > m.min_row:
                 continue   # 縦に結合したセルは高さを決めない
+            if own and cell.font.name == ST.font():
+                high = max(high, cell_need_pt(ws, cell, avail_width(widths, anchors, r, c)))
+                continue
             need = max(need, lines_needed(cell.value, avail_width(widths, anchors, r, c), sz / 11))
         if wrap:
-            h = max(row_height_pt(need, tall), row_height_pt(1, tall))
+            h = max(high, row_height_pt(need, tall))
             old = ws.row_dimensions[r].height
             ws.row_dimensions[r].height = max(h, old) if (grow_only and old) else h
 
@@ -245,8 +407,7 @@ def grow_wrapped_rows(ws) -> int:
             if not cell.alignment.wrap_text or widths.get(cell.column) == 0:   # 隠した列のセルは見えないので測らない
                 continue
             m = anchors.get((cell.row, cell.column))
-            sz = font_size(cell)
-            h = row_height_pt(lines_needed(cell.value, avail_width(widths, anchors, cell.row, cell.column), sz / 11), sz)
+            h = cell_need_pt(ws, cell, avail_width(widths, anchors, cell.row, cell.column))
             if m is not None and m.max_row > m.min_row:   # 縦に結合: 足りない分を最後の行に足す
                 rows = range(m.min_row, m.max_row + 1)
                 hs = [ws.row_dimensions[x].height for x in rows]
@@ -264,6 +425,181 @@ def grow_wrapped_rows(ws) -> int:
             ws.row_dimensions[r].height = h
             n += 1
     return n
+
+
+def _is_wbs(ws) -> bool:
+    import wbs_sheet as W
+    return ws.cell(row=W.HEAD, column=W.C["L1"]).value == "L1" and bool(ws.cell(row=W.HEAD, column=W.C["status"]).value)
+
+
+def _is_runbook(ws) -> bool:
+    import runbook_sheet as R
+    return [ws.cell(row=R.HEAD, column=j).value for j in range(1, R.SHOWN + 1)] == [x[1] for x in R.LEFT[:R.SHOWN]]
+
+
+def _wbs_chart(r: int, c: int) -> bool:
+    import wbs_sheet as W
+    return r < W.HEAD or c >= W.G0
+
+
+def _runbook_chart(r: int, c: int) -> bool:
+    import runbook_sheet as R
+    return r < R.HEAD or c >= R.G0
+
+
+# 表の種類ごとの線（doc_style.excel_lines）を見ない所。ここだけに持つ。
+#   sheet: そのシートか（シート, ブックの名前）/ cell: シートの中で見ないセルか（None はシートの全部）/ why: 理由
+OPEN_ROW_PT = 15   # 人が書き込む空の行の、表の右の外の空のセルの字の大きさ。本物の Excel（16.0）で 1 行の高さが 17.4pt になる（2026-12-26 に測った）
+
+
+def open_rows(ws, first: int, last: int, last_col: int) -> None:
+    """人が書き込む行の高さを、1 行でも字が切れず、長い文を書けば伸びるようにする。
+
+    高さを決めない行は、本物の Excel では既定の 12pt になって字の上下が切れる。決めると長い文を書いても伸びない。
+    シートの既定の高さ（sheetFormatPr）は効かなかった。そこで表のすぐ右の空のセルの字だけを大きくし、Excel の自動の高さの下限にする。
+    値・線・塗りの無いセルなので刷られない。"""
+    from openpyxl.styles import Font
+    for r in range(first, last + 1):
+        ws.cell(row=r, column=last_col + 1).font = Font(name=ST.font(), sz=OPEN_ROW_PT)
+
+
+def fit_plain_rows(ws) -> None:
+    """値があるのに高さの指定が無い行を、1 行分の高さにする（折り返さない表・数式の行。文の長い行は fit_rows）。"""
+    for row in ws.iter_rows():
+        r = row[0].row
+        if ws.row_dimensions[r].height is None and any(c.value is not None for c in row):
+            ws.row_dimensions[r].height = row_height_pt(1, 11)
+
+
+def loose_rows(ws, book: str = "") -> list[int]:
+    """表の行のうち、高さの指定も open_rows の仕掛けも無い行。自前の体裁のシートだけを見る。"""
+    from openpyxl.utils import range_boundaries
+    if not own_book(ws):
+        return []
+    rows = {r for b in table_blocks(ws, book) for _, r1, _, r2 in [range_boundaries(b["range"])] for r in range(r1, r2 + 1)
+            if ws.row_dimensions[r].height is None}
+    return [r for r in sorted(rows) if not any(c.value is None and font_size(c) >= OPEN_ROW_PT for c in ws[r])]
+
+
+LINES_OUTSIDE = [
+    {"name": "WBS の線表と色の凡例", "sheet": lambda ws, book: _is_wbs(ws), "cell": _wbs_chart,
+     "why": "日ごとの升に線を引くと予定と実績の帯が読めない。左の表（L1〜遅延）は一覧として見る"},
+    {"name": "移行手順書のタイムチャートの線表と凡例", "sheet": lambda ws, book: _is_runbook(ws), "cell": _runbook_chart,
+     "why": "時刻の縦の線と目印を読む図なので、升に四方の線を引かない。左の手順の列は一覧として見る"},
+    {"name": "全体業務フロー", "sheet": lambda ws, book: ws.title == "全体業務フロー", "cell": None,
+     "why": "業務フローを表の形で描いた図。担当の列の空きが多く、升に線を引くと流れが読めない（種類 flow の薄い横線だけ）"},
+    {"name": "公的な様式のシート", "cell": None, "sheet": lambda ws, book: bool(re.search(r"-(DS|IPA)_", book)) and ws.title in (
+        "WBS", "課題管理簿①", "リスク評価を行う際の書式例", "非機能要求グレード活用シート"),
+     "why": "デジタル庁と IPA が配る様式は、線も含めて原本の体裁のまま使う。足したシートは対象に入る"},
+]
+_SIDES = {"top": ("bottom", -1, 0, "上"), "bottom": ("top", 1, 0, "下"), "left": ("right", 0, -1, "左"), "right": ("left", 0, 1, "右")}
+
+
+def table_blocks(ws, book: str = "") -> list[dict]:
+    """シートの中の表のかたまりごとに {range, cols, kind, heads, gaps}。kind は doc_style.table_kind の種類、
+    gaps は種類ごとの線になっていない所 [(セル, 何が違うか)]。書いた側の指定は読まず、出来たブックだけから見分ける。
+    自前の体裁（見出しの網か題）の無いシートは様式とみなして見ない。見ない所は LINES_OUTSIDE。"""
+    outside = [x["cell"] for x in LINES_OUTSIDE if x["sheet"](ws, book)]
+    if None in outside:
+        return []
+    cells = {(c.row, c.column): c for row in ws.iter_rows() for c in row if not any(f(c.row, c.column) for f in outside)}
+    if not own_book(ws) and not any(ST.has_head_fill(c) or ST.is_excel_title(c) for c in cells.values()):
+        return []
+    box = {(r, c): m for m in ws.merged_cells.ranges for r in range(m.min_row, m.max_row + 1) for c in range(m.min_col, m.max_col + 1)}
+
+    def line(at, edge):
+        """セルの辺の線。隣のセルの側にあってもよい。"""
+        opp, dr, dc, _ = _SIDES[edge]
+        for x, e in ((at, edge), ((at[0] + dr, at[1] + dc), opp)):
+            s = getattr(cells[x].border, e) if x in cells else None
+            if s is not None and s.style:
+                return s
+        return None
+
+    def lined(at) -> bool:
+        b = cells[at].border
+        return ST.has_head_fill(cells[at]) or any((s := getattr(b, e)) is not None and s.style for e in _SIDES)
+    member = {at for at in cells if lined(at)}
+    member |= {(r, c) for at in member if (m := box.get(at)) for r in range(m.min_row, m.max_row + 1) for c in range(m.min_col, m.max_col + 1)} & set(cells)
+    blocks, seen = [], set()
+    for start in sorted(member):
+        if start in seen:
+            continue
+        todo, body = [start], set()
+        while todo:
+            r, c = at = todo.pop()
+            if at in body:
+                continue
+            body.add(at)
+            todo += [x for x in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)) if x in member and x not in body]
+        seen |= body
+        blocks.append(_judge(ws, cells, box, body, line))
+    # 線の無い値: 項目名の右・見出しの下・2 行 2 列以上並ぶ値
+    plain = {at for at, c in cells.items() if c.value not in (None, "") and at not in member}
+    for r, c in sorted(plain):
+        beside = (r, c - 1) in member or ((r - 1, c) in member and ST.has_head_fill(cells[(r - 1, c)]))
+        alone = {(r, c + 1), (r + 1, c), (r + 1, c + 1)} <= plain and not plain & {(r - 1, c), (r, c - 1)}
+        if beside or alone:
+            blocks.append({"range": cells[(r, c)].coordinate, "cols": 0, "kind": "none", "heads": [str(cells[(r, c)].value)[:20]],
+                           "gaps": [(cells[(r, c)].coordinate, "表の値なのに線が無い" if beside else "線の無い表")]})
+    return blocks
+
+
+def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
+    from openpyxl.utils import get_column_letter
+    rows: dict[int, list] = {}
+    for r, c in sorted(body):
+        m = box.get((r, c))
+        if m is None or c == m.min_col:
+            rows.setdefault(r, []).append((r, c))
+    cols = max(len(x) for x in rows.values())
+    first = [cells[(box[at].min_row, box[at].min_col) if at in box else at].value for at in rows[min(rows)]]
+    left = min(c for _, c in body)
+    kind = ST.items_kind(ws) or ST.table_kind(cols, first)
+    want = {p: ST.line_color(kind, p) for p in ("frame", "row", "col")}
+    label = ST.label_line(kind)   # 項目の列と内容の間の線（別の決めを持つ種類だけ）
+    sub = ST.subhead_line(kind)   # 表の中の見出しの行（番号・内容など）の上と左の線（別の決めを持つ種類だけ）
+
+    def subhead(x) -> bool:
+        m = box.get(x)   # 結合した範囲の体裁は、左上のセルで見る
+        return x in body and ST.has_head_fill(cells[(m.min_row, m.min_col) if m else x]) and (m.max_col if m else x[1]) > left
+    gaps = []
+    for at in sorted(body):
+        m, wrong = box.get(at), []
+        for e, (_, dr, dc, name) in _SIDES.items():
+            to = (at[0] + dr, at[1] + dc)
+            if m is not None and m.min_row <= to[0] <= m.max_row and m.min_col <= to[1] <= m.max_col:
+                continue   # 結合した範囲の中
+            part = ("row" if dr else "col") if to in body else "frame"
+            if part == "col" and label and min(at[1], to[1]) == left:
+                part, want["label"] = "label", label[0]
+            s = line(at, e)
+            # 繰り返した項目の章と名前の間は線を引かない。上が別の行（頁の頭の見出し）なら、そこは項目の始まりと同じに線を引く
+            if part == "row" and at[1] == to[1] and ST.is_repeat(cells[max(at, to)]) and cells[min(at, to)].value == cells[max(at, to)].value:
+                if s is not None and s.style != "dashed":
+                    wrong.append(f"{name}に余分な線")
+                continue
+            if sub and part != "frame" and subhead(at if e in ("top", "left") else to):
+                part, want["subhead"] = "subhead", sub
+            if want[part] is None:
+                if s is not None and s.style != "dashed":   # 破線は未決の印（doc_style.excel_undecided）
+                    wrong.append(f"{name}に余分な線")
+            elif s is None:
+                wrong.append(f"{name}の線が無い")
+            elif part == "subhead" and dr and subhead(at) and subhead(to) and ST._rgb(s.color) == want["row"]:
+                continue   # 見出しの行が 2 つ続く間（機能の見出しのすぐ下に中の表の見出し）は、どちらの色でもよい
+            elif s.style == "thin" and ST._rgb(s.color) != want[part]:
+                wrong.append(f"{name}の線の色が違う")
+        if wrong:
+            gaps.append((cells[at].coordinate, "・".join(wrong)))
+    cs = [c for _, c in body]
+    return {"range": f"{get_column_letter(min(cs))}{min(rows)}:{get_column_letter(max(cs))}{max(rows)}", "cols": cols, "kind": kind,
+            "heads": [str(v or "").replace("\n", "")[:20] for v in first], "gaps": gaps}
+
+
+def line_gaps(ws, book: str = "") -> list[tuple[str, str]]:
+    """表の種類ごとの線になっていない所 [(セル, 何が違うか)]。"""
+    return [g for b in table_blocks(ws, book) for g in b["gaps"]]
 
 
 def _header_cells(row, cells: list, anchors: dict) -> list:
@@ -298,6 +634,9 @@ def fit_heads(ws) -> int:
             c.alignment = Alignment(horizontal=al.horizontal, vertical="center", wrap_text=al.wrap_text, indent=al.indent)
         heads = titles or _header_cells(row, cells, anchors)
         need = 0.0
+        if not titles:   # 見出しの字も、下の値の字下げにそろえる
+            pad_cells(ws, row[0].row, row[0].row, [c.column for c in heads if ws.cell(row=c.row + 1, column=c.column).alignment.indent],
+                      widths, anchors, set())
         for c in heads:
             m = anchors.get((c.row, c.column))
             lines = 1
@@ -473,7 +812,7 @@ def add_dropdown(wb, ws, col: int, first: int, last: int, name: str, lists: dict
         wb.defined_names[dn] = DefinedName(dn, attr_text=ref)
     dv = DataValidation(type="list", formula1=dn, allow_blank=True, showErrorMessage=True, errorStyle="stop",
                         errorTitle="選べない値",
-                        error=f"「{lists[name]['label']}」の一覧にある値を選んでください（一覧は docs/lists.yaml）。",
+                        error=f"「{lists[name]['label']}」の一覧にある値を選んでください。",
                         showInputMessage=False)
     L = get_column_letter(col)
     dv.add(f"{L}{first}:{L}{max(last, first)}")

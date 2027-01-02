@@ -12,6 +12,8 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 
 **最初に読むもの**: `CLAUDE.md`、`.claude/HARNESS.md` の「文書の考え方」、目録 `docs/documents.yaml`、YAML の形（`.claude/skills/req-docs/references/schemas.md`・`.claude/skills/design-docs/references/schemas.md`）
 
+**図を決める前と、画像を見るとき**: 文書の番号で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## やること
 
 1. **章ごとの図を決める**: 目録の各章に、見せる図（業務フロー・アーキテクチャ全体図・体制図・スコープ図・外部 IF の関係図・ガントチャート・見積の内訳・リスクの地図・RFP の網羅など。`tools/diagrams.py` が描ける種類）と、その下の 1〜2 行の「この図で分かること」を決め、目録に書く。図が要らない章は理由を書く

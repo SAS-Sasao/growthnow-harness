@@ -5,8 +5,10 @@
 """
 from __future__ import annotations
 
+import ast
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import textwrap
@@ -17,7 +19,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
                       "test_local_only.py", "test_blank_templates.py", "test_wbs_sheet.py", "test_flow_sheet.py", "test_review_sheet.py",
-                      "test_visual_check.py")
+                      "test_visual_check.py", "test_visual_check_triggers.py",
+                      "test_plan_review.py", "test_plan_review_cases.py", "test_plan_review_phase.py", "test_plan_review_sheet.py", "test_phase_report.py")
 # 前に作った案件: docs/** と .gitignore は同期しないので、最初の版の一覧のままで、後から足した原本が無い
 FIRST_LISTS = ROOT / "tests/harness/fixtures/first-release-lists.yaml"
 ADDED_LATER = ("docs/00-project/check-waivers.yaml", "docs/00-project/environments.yaml", "docs/00-project/lead-policy.yaml",
@@ -105,3 +108,128 @@ def test_配る指摘の台帳は空で_書き方の説明が付いている():
     assert yaml.safe_load(text) == {"items": []}
     for key in FILLED["items"][0]:
         assert f"{key}:" in text, key
+
+
+# ---------------------------------------------------------------- 設定を書いた案件（範囲・配り方・知見の源など）で、案件の持つファイルを読むテスト
+# 案件が持つファイル（harness.yaml の template）を、配るテストが自分の根から直に読む書き方。目録（docs/documents.yaml）と雛形・道具は同期されるので数えない
+OWN = (r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|CODEOWNERS|(?<![\w/-])CLAUDE\.md|(?<![\w/-])README\.md|docs(?!/documents\.yaml)|specs|src|db|"
+       r"tests/(?:unit|steps|e2e)")
+READS_OWN = re.compile(rf"""(?:\b(?:ROOT|PAYLOAD|REPO)|parents\[2\]\)?)\s*/\s*f?["'](?:{OWN})|\btext\(["'](?:{OWN})|\(ROOT / d\)|for d in \([^)]*["']docs["']""")
+KNOWN = {"test_雛形の案件の設定は_範囲が空", "test_ひな形の_project_yaml_の既定は_local", "test_ひな形の設定はモードが_local_で_新しい旗は無い",
+         "test_配る_project_yaml_の既定は源なしで_例だけを書く", "test_ひな形の_gitignore_は_tmp_を入れない", "test_数え方に枚と行と節を並べない",
+         "test_段のタグを_pytest_の目印に登録する", "test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く"}
+
+
+def reads_own_files(files) -> dict[str, str]:
+    """案件が持つファイルを読む書き方のある配るテスト {テストの名前: ファイル}。クラスの中のテストは「クラス::テスト」。
+    テストの関数（飾りを含む）と、そこから名前で引くファイル内の定数・補助の関数の先まで読む。
+    拾わない形: 道具に根を渡して中で読ませるもの（spec_check.run(ROOT, …)・cwd=ROOT）と、READS_OWN に無い名前の根（HERE.parent.parent）。"""
+    out = {}
+    for f in files:
+        source = f.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        named = {}   # ファイルの中で名前を引ける定義 {名前: [文]}
+        for x in tree.body:
+            if isinstance(x, (ast.FunctionDef, ast.ClassDef)):
+                named.setdefault(x.name, []).append(x)
+            elif isinstance(x, (ast.Assign, ast.AnnAssign)):
+                for target in x.targets if isinstance(x, ast.Assign) else [x.target]:
+                    for n in ast.walk(target):
+                        if isinstance(n, ast.Name):
+                            named.setdefault(n.id, []).append(x)
+        tests = [(x.name, x) for x in tree.body if isinstance(x, ast.FunctionDef)]
+        tests += [(f"{c.name}::{x.name}", x) for c in tree.body if isinstance(c, ast.ClassDef) for x in c.body if isinstance(x, ast.FunctionDef)]
+        for name, test in tests:
+            if not test.name.startswith("test_"):
+                continue
+            seen, queue, bodies = set(), [test], []
+            while queue:
+                node = queue.pop()
+                bodies += [ast.get_source_segment(source, x) for x in [*getattr(node, "decorator_list", []), node]]
+                for n in ast.walk(node):
+                    ref = n.id if isinstance(n, ast.Name) else n.arg if isinstance(n, ast.arg) else None   # 引数の名前は fixture
+                    if ref in named and ref not in seen:
+                        seen.add(ref)
+                        queue += [x for x in named[ref] if not isinstance(x, ast.ClassDef)]
+            body = "\n".join(bodies)
+            body = re.sub(r"\.joinpath\(\s*", " / ", body)
+            body = re.sub(r"[\"']\s*/\s*[\"']", "/", body)   # "docs" / "documents.yaml" も 1 つのパスとして読む
+            if READS_OWN.search(body):
+                out[name] = f.name
+    return out
+
+
+def own_settings(case: pathlib.Path) -> None:
+    """案件が持つファイルを、使い始めた案件の形に変える（設定を書き、原本に案件の言葉があり、前に配った手引きのまま）。"""
+    p = case / "project.yaml"
+    t = re.sub(r"\{\{\w+\}\}", "x", p.read_text(encoding="utf-8"))
+    for a, b in (("anchor_businesses: []", "anchor_businesses: [受注]"), ("  deploy: local", "  deploy: aws"), ("  sources: []", "  sources: [{name: 蓄え, index: ../own}]"),
+                 ("  glossary: warn", "  glossary: error"), ('project_type: "x"', "project_type: migration")):
+        assert t.count(a) == 1, a
+        t = t.replace(a, b)
+    p.write_text(t, encoding="utf-8")
+    req = case / "docs/01-requirements/03-system/functional-requirements.yaml"
+    req.parent.mkdir(parents=True, exist_ok=True)
+    req.write_text("items: [{id: FN-001, name: 帳票の印刷, kind: 機能, description: 数え方は 枚・行・節 から選ぶ}]\n", encoding="utf-8")
+    (case / "docs/templates/README.md").write_text("# 自社の様式の置き場\n", encoding="utf-8")
+    (case / LISTS).unlink()
+    (case / ".gitignore").write_text(".venv/\n", encoding="utf-8")
+    toml = case / "pyproject.toml"
+    t, n = re.subn(r"(?m)^markers = .*$", 'markers = ["e2e"]', toml.read_text(encoding="utf-8"))
+    assert n == 1
+    toml.write_text(t, encoding="utf-8")
+
+
+READ_FORMS = {
+    "直に": 'def test_a():\n    (ROOT / "project.yaml").read_text()\n',
+    "定数": 'P = ROOT / "project.yaml"\ndef test_a():\n    P.read_text()\n',
+    "定数から作った定数": 'D = ROOT / "docs"\nF = D / "lists.yaml"\ndef test_a():\n    F.read_text()\n',
+    "補助の関数": 'def rd():\n    return (ROOT / "project.yaml").read_text()\ndef test_a():\n    rd()\n',
+    "補助の関数の先の関数": 'def rd():\n    return (ROOT / "specs").glob("*")\ndef mid():\n    return rd()\ndef test_a():\n    mid()\n',
+    "parametrize の飾り": 'import pytest\n@pytest.mark.parametrize("p", sorted((ROOT / "docs").rglob("*.yaml")))\ndef test_a(p):\n    p.read_text()\n',
+    "クラスの中": 'class TestX:\n    def test_a(self):\n        (ROOT / "project.yaml").read_text()\n',
+    "joinpath": 'def test_a():\n    ROOT.joinpath("project.yaml").read_text()\n',
+    "README": 'def test_a():\n    (ROOT / "README.md").read_text()\n',
+    "tests/unit": 'def test_a():\n    (ROOT / "tests" / "unit").rglob("*")\n',
+}
+
+
+@pytest.mark.parametrize("form", list(READ_FORMS))
+def test_案件の持つファイルを読む書き方を_定数や補助の関数の先でも拾う(tmp_path, form):
+    p = tmp_path / "test_x.py"
+    p.write_text("ROOT = __import__('pathlib').Path('.')\n" + READ_FORMS[form], encoding="utf-8")
+    assert [n.split("::")[-1] for n in reads_own_files([p])] == ["test_a"]
+
+
+def test_同期する物だけを読むテストは拾わない(tmp_path):
+    p = tmp_path / "test_x.py"
+    p.write_text("P = ROOT / 'docs/documents.yaml'\ndef rd():\n    return (ROOT / 'templates').glob('*')\n"
+                 "def test_a():\n    P.read_text(); rd(); (ROOT / '.claude/skills').glob('*')\n", encoding="utf-8")
+    assert reads_own_files([p]) == {}
+
+
+def test_案件が設定を書いても_案件の持つファイルを読む配るテストは通る(tmp_path):
+    found = reads_own_files(sorted((ROOT / "payload/tests/tools").glob("test_*.py")))
+    assert KNOWN <= set(found), KNOWN - set(found)   # 探し方が空振りしていない
+    case = ship(tmp_path)
+    own_settings(case)
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    r = subprocess.run(["uv", "run", "pytest", "-q", "-rfEs", "-p", "no:cacheprovider", "-m", "not needs_office", *sorted({f"tests/tools/{f}::{n}" for n, f in found.items()})],
+                       cwd=case, env=env, capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR", "SKIPPED")) or " passed" in x)
+
+
+def test_案件が目録の名前と体裁の字を変えても_計画の見直しの配るテストは通る(tmp_path):
+    """成果物の名前と字の大きさは案件が変えてよい。見本の並びと頁の数の試験は、試験の側の写しで見る。"""
+    case = ship(tmp_path)
+    for rel, a, b in (("docs/documents.yaml", "  name: PJ 計画書\n", "  name: 計画の書\n"), ("docs/documents.yaml", "  name: 画面詳細設計書\n", "  name: 画面の書\n"),
+                      ("templates/style.yaml", "table: { word: 10, excel: 10,", "table: { word: 10, excel: 11,")):
+        p = case / rel
+        t = p.read_text(encoding="utf-8")
+        assert a in t, a
+        p.write_text(t.replace(a, b), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    r = subprocess.run(["uv", "run", "pytest", "-q", "-rfE", "-p", "no:cacheprovider", "tests/tools/test_plan_review.py", "tests/tools/test_plan_review_cases.py",
+                        "tests/tools/test_plan_review_phase.py", "tests/tools/test_plan_review_sheet.py", "tests/tools/test_phase_report.py"],
+                       cwd=case, env=env, capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR")) or " passed" in x)

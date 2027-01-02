@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +136,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +159,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -208,134 +221,162 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html" aria-current="page">案件リード</a><div class="toc">
 <ul>
-<li><a href="#s-このチームでできること">このチームでできること</a></li>
-<li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
-<li><a href="#s-担当者の早見表">担当者の早見表</a></li>
-<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-場面から探す">場面から探す</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
-<li><a href="#s-入口のコマンド">入口のコマンド</a></li>
+<li><a href="#s-人が決めること">人が決めること</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
-<li><a href="#s-作る成果物">作る成果物</a></li>
+<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-守りの限界">守りの限界</a></li>
+<li><a href="#s-道具と記録">道具と記録</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-案件リード-人がいない間も判断して進める統括">案件リード（人がいない間も判断して進める統括）</h1>
-<blockquote>
-<p><strong>汎用版 0.6.0。</strong> 権限の表・守り・開いたときの表示・回し方の道具はテストで確かめた。ヘッドレスの実際の起動は、試しの案件の写しで小さい上限の 1 回だけである（下の「確かめていないこと」）。</p>
-</blockquote>
-<p>この頁は、案件のリポジトリのメインのセッションに置く「案件リード」の使い方である。案件で <code class="nw">claude</code> を開くと今やるべきことが出て、「進めて」で対応する。席を離れるときは任せ、戻ったら受け箱を見て答える。</p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>項目</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>対象</td>
-<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
-</tr>
-<tr>
-<td>読む人</td>
-<td>案件を回す PM・担当者</td>
-</tr>
-<tr>
-<td>関連</td>
-<td><a href="./guide-start.html">はじめに</a>・<a href="./runbook.html">実行手順書</a>・<a href="./guide-ops.html">同期・困ったとき</a></td>
-</tr>
-</tbody>
-</table>
-</div>
-<h2 id="s-このチームでできること">このチームでできること</h2>
+<p class="lead">案件のリポジトリで <code class="nw">claude</code> を開いたときの相手である。案件の状態を読み、次の作業を選び、チームを呼んで進める。</p>
+
 <ul>
-<li>開いたときに、状態（検査・問合せ・PR と CI・前回の中断・受け箱）から「あなたにお願いしたいこと」と「リードが進めること」を 15 行以内で出す（モデルを使わない）</li>
-<li>「進めて」で、次の作業を選んでチームの Skill の手順で回し、結果を確かめて記録する</li>
-<li>人がいない間は、<code class="nw">claude -p</code> を 1 作業ずつ回す。時間・費用・失敗の回数はモデルの外の道具が止める</li>
-<li>人が決めるもの（フェーズゲート・main へのマージ・費用が出るもの・客先へ出すもの等）は受け箱に溜め、ほかの作業を先に進める</li>
+<li><strong>開いて「進めて」</strong>: 開くと、今やることが出る。「進めて」と打てば、順に対応する。</li>
+<li><strong>席を離れるときは任せる</strong>: 人が決めることは受け箱（質問の置き場所）に溜まり、ほかの作業が先に進む。</li>
+<li><strong>人の答えを待つ物は進めない</strong>: 設計の承認・<code class="nw">main</code> へのマージ・費用が出ること・客先へ出すことは、人が答えるまで止まる。</li>
 </ul>
-<h2 id="s-PM-が見る要点">PM が見る要点</h2>
+<h2 id="s-場面から探す">場面から探す</h2>
 <div class="tbl stack">
-<table class="n1">
+<table>
 <thead>
 <tr>
-<th>見る点</th>
-<th>内容</th>
+<th>今の場面</th>
+<th>打つ物</th>
+<th>終わると</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>いつ使うか</td>
-<td><div class="cw">ふだんは開いて「進めて」。夜間・外出中は「任せる」</div></td>
+<td data-label="今の場面"><a href="#s-開いて進める">案件の作業を始める</a></td>
+<td data-label="打つ物">「進めて」</td>
+<td data-label="終わると">次の作業が選ばれ、進む</td>
 </tr>
 <tr>
-<td>PM が判断する所</td>
-<td><div class="cw">受け箱の「聞きたいこと」に答える。記録の PR を読んでマージする。権限を変える（<code class="nw">lead-policy.yaml</code>）</div></td>
+<td data-label="今の場面"><a href="./guide-start.html#s-聞かれること">範囲と上限を決めてから始める</a>（はじめに）</td>
+<td data-label="打つ物"><code class="cc nw">/pj</code></td>
+<td data-label="終わると">選んだ範囲まで進む</td>
 </tr>
 <tr>
-<td>任せる前に確かめる所</td>
-<td><div class="cw">上限（時間・費用）、<code class="nw">lead-policy.yaml</code> の値、別の作業の木で回すこと、main の枝の保護</div></td>
+<td data-label="今の場面"><a href="#s-任せる">夜間や外出中も進めたい</a></td>
+<td data-label="打つ物"><code>uv run python tools/lead_run.py</code></td>
+<td data-label="終わると">上限まで、作業が続く</td>
 </tr>
 <tr>
-<td>費用</td>
-<td><div class="cw">上限は定価の換算（<code class="nw">templates/usage/pricing.yaml</code> の単価）であり、請求額ではない</div></td>
+<td data-label="今の場面"><a href="#s-戻ったら答える">戻って、結果を見る</a></td>
+<td data-label="打つ物"><code class="cc nw">/lead 戻り</code></td>
+<td data-label="終わると">答えた物から、作業が進む</td>
+</tr>
+<tr>
+<td data-label="今の場面"><a href="#s-止める">任せた作業を止めたい</a></td>
+<td data-label="打つ物"><code class="cc nw">/lead 止める</code></td>
+<td data-label="終わると">途中の作業が PR に出て、止まる</td>
+</tr>
+<tr>
+<td data-label="今の場面"><a href="#s-権限を決める">任せる範囲を変えたい</a></td>
+<td data-label="打つ物"><code>uv run python tools/lead_authority.py show</code></td>
+<td data-label="終わると">今の範囲が分かり、変える所が決まる</td>
 </tr>
 </tbody>
 </table>
 </div>
-<h2 id="s-担当者の早見表">担当者の早見表</h2>
+<p><span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span><code class="nw">/</code> で始まる物と「進めて」は Claude Code に、<code class="nw">uv run</code> で始まる物はターミナルに打つ。どちらも案件のリポジトリで打つ。</p>
+<h2 id="s-チームの構成図">チームの構成図</h2>
+<p>状態を読んで次の作業を選び、チームを呼び、結果を確かめて記録する。人の答えが要る物は受け箱に入れ、答えを待つ間にほかの作業を進める。</p>
+<p class="fig"><a href="./img/team-lead.svg"><img src="./img/team-lead.svg" alt="案件リードが、状態を読んで次の作業を選び、チームを呼び、人の答えを受け箱で待つ流れの図" style="width:100%;height:auto"></a></p>
+
+<p>図をクリックすると原寸で開く。</p>
+<h2 id="s-人が決めること">人が決めること</h2>
+<p><span id="s-PM-が見る要点"></span></p>
 <div class="tbl stack">
-<table class="n3">
+<table class="n2">
 <thead>
 <tr>
-<th>やりたいこと</th>
-<th>コマンド・操作</th>
-<th>この頁の節</th>
+<th>決めること</th>
+<th>いつ</th>
+<th>気をつけること</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td data-label="やりたいこと">今やることを知る</td>
-<td data-label="コマンド・操作"><code class="nw">claude</code> を開く</td>
-<td data-label="この頁の節"><a href="#s-開いて進める">開いて進める</a></td>
+<td data-label="決めること">受け箱の「聞きたいこと」への答え</td>
+<td data-label="いつ">戻ったとき</td>
+<td data-label="気をつけること"><div class="cw">答えるまで、その作業は止まる</div></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">そのまま対応させる</td>
-<td data-label="コマンド・操作">「進めて」・番号を言う</td>
-<td data-label="この頁の節"><a href="#s-開いて進める">開いて進める</a></td>
+<td data-label="決めること">「決めたこと」を覆すか</td>
+<td data-label="いつ">戻ったとき</td>
+<td data-label="気をつけること"><div class="cw">案件リードが決めた物が、理由つきで並ぶ</div></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">回し方を Q&amp;A で決めて始める</td>
-<td data-label="コマンド・操作"><code class="cc nw">/pj</code></td>
-<td data-label="この頁の節"><a href="#s-開いて進める">開いて進める</a></td>
+<td data-label="決めること">時間と費用の上限</td>
+<td data-label="いつ">任せる前</td>
+<td data-label="気をつけること"><div class="cw">費用は定価で計算した目安で、請求の額ではない</div></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">席を離れる</td>
-<td data-label="コマンド・操作"><code class="cc nw">/lead 任せる</code></td>
-<td data-label="この頁の節"><a href="#s-任せる">任せる</a></td>
+<td data-label="決めること">任せる範囲</td>
+<td data-label="いつ">任せる前</td>
+<td data-label="気をつけること"><div class="cw"><code>docs/00-project/lead-policy.yaml</code> で変える。案件リードは書けない</div></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">戻って答える</td>
-<td data-label="コマンド・操作"><code class="cc nw">/lead 戻り</code></td>
-<td data-label="この頁の節"><a href="#s-戻ったら答える">戻ったら答える</a></td>
+<td data-label="決めること"><code class="nw">main</code> の枝の保護</td>
+<td data-label="いつ">任せる前</td>
+<td data-label="気をつけること"><div class="cw">最後の守りになる（<a href="#s-守りの限界">守りの限界</a>）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-段と担当">段と担当</h2>
+<p>案件リードは、自分の担当を持たない。次の順でチームを選び、そのチームの手順で担当を呼ぶ。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>呼ぶチーム</th>
+<th>次へ進む前に</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="呼ぶチーム"><a href="./guide-pj.html">PJ 管理</a></td>
+<td data-label="次へ進む前に"><div class="cw">続けて進む</div></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">止める</td>
-<td data-label="コマンド・操作"><code class="cc nw">/lead 止める</code></td>
-<td data-label="この頁の節"><a href="#s-止める">止める</a></td>
+<td data-label="順">2</td>
+<td data-label="呼ぶチーム"><a href="./guide-migration.html">マイグレーション</a>（移行のある案件だけ）</td>
+<td data-label="次へ進む前に"><div class="cw">続けて進む</div></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">権限の表を見る</td>
-<td data-label="コマンド・操作"><code>uv run python tools/lead_authority.py show</code></td>
-<td data-label="この頁の節"><a href="#s-権限を決める">権限を決める</a></td>
+<td data-label="順">3</td>
+<td data-label="呼ぶチーム"><a href="./guide-req.html">要件定義</a></td>
+<td data-label="次へ進む前に"><div class="cw">道具が、要件定義がそろったかを確かめる。足りなければ止まる</div></td>
+</tr>
+<tr>
+<td data-label="順">4</td>
+<td data-label="呼ぶチーム"><a href="./guide-design.html">設計</a></td>
+<td data-label="次へ進む前に"><div class="cw"><strong>人が設計を承認する</strong>（タグ <code class="nw">spec/vN</code>）</div></td>
+</tr>
+<tr>
+<td data-label="順">5</td>
+<td data-label="呼ぶチーム"><a href="./guide-build.html">実装</a></td>
+<td data-label="次へ進む前に"><div class="cw"><strong>人が受け入れる</strong>（PR の承認）</div></td>
+</tr>
+<tr>
+<td data-label="順">6</td>
+<td data-label="呼ぶチーム"><a href="./guide-infra.html">インフラ</a>。インフラのリポジトリで、人が始める</td>
+<td data-label="次へ進む前に"><div class="cw"><strong>人が本番の反映を承認する</strong></div></td>
 </tr>
 </tbody>
 </table>
@@ -343,57 +384,65 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-手順">手順</h2>
 <h3 id="s-開いて進める">開いて進める</h3>
 <p class="scene">場面: 案件の作業を始める。</p>
-<div class="steps">
-<ol>
-<li>案件のリポジトリで <code class="nw">claude --model opus</code> を起動する。</li>
-<li>表示の「あなたにお願いしたいこと」と「リードが進めること」を読む。</li>
-<li>「進めて」と打つ（番号で選んでもよい）。</li>
-</ol>
-</div>
+<p class="step"><span class="no">1</span><strong>案件のリポジトリで開く</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="claude --model opus">claude --model opus</span></code></pre></figure>
+
+<p>起きること: 「あなたにお願いしたいこと」と「リードが進めること」が、15 行以内で出る。</p>
+<p class="step"><span class="no">2</span><strong>進めてよければ、一言打つ</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="進めて">進めて</span></code></pre></figure>
 
-<div class="auto">
-<p class="box-title">AI が自動でやること</p>
-<p>main の最新を取り込み、権限の表を確かめ、表示の順に対応する。順は、人の答えで止まっている作業 → 人の承認待ち → 落ちた CI・止まったループ → 前回の中断の続き → 呼ぶ順の次の段である。</p>
-</div>
+<p>番号で選んでもよい。</p>
+<p>起きること: 次の順で対応する。</p>
+<ol>
+<li>人の答えで止まっている作業</li>
+<li>人の承認を待っている物</li>
+<li>落ちた CI・止まった実装</li>
+<li>前に中断した作業の続き</li>
+<li>次に呼ぶチーム</li>
+</ol>
+<p class="step"><span class="no">3</span><strong>終わりの報告を読み、出た PR をマージする</strong></p>
+<p>設計の PR だけは、承認の検査と記録を先にする（<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>）。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
-<li>終わりの報告の「確かめた証拠」と「確かめていないこと」</li>
-<li>「人を待つ」の操作は、この会話で打って明示したときだけ行われる</li>
+<li>「確かめた証拠」と「確かめていないこと」</li>
+<li>人を待つ操作は、この会話で打って伝えたときだけ行われる</li>
 </ul>
 </div>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-任せる">任せる</h3>
 <p class="scene">場面: 夜間や外出中も進めたい。</p>
-<div class="steps">
-<ol>
-<li>案件のリポジトリを一度対話の <code class="nw">claude</code> で開いて信頼しておく。</li>
-<li>人の作業と別の作業の木を作り、依存を入れる。</li>
-<li>その木で <code class="nw">lead_run.py</code> を回す（打つのは人）。</li>
-</ol>
-</div>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="git worktree add ../{name}-lead -b lead/tree origin/main">git worktree add ../<span class="ph">{name}</span>-lead -b lead/tree origin/main</span><span class="ln cmd" data-text="cd ../{name}-lead &amp;&amp; uv sync">cd ../<span class="ph">{name}</span>-lead &amp;&amp; uv sync</span><span class="ln cmd" data-text="uv run python tools/lead_run.py --run-minutes 480 --cost-usd 30">uv run python tools/lead_run.py --run-minutes 480 --cost-usd 30</span></code></pre></figure>
+<p class="step"><span class="no">1</span><strong>案件のリポジトリを、一度 <code class="nw">claude</code> で開いて信頼しておく</strong></p>
+<p class="step"><span class="no">2</span><strong>人の作業と別のフォルダを作る</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="git worktree add ../{name}-lead -b lead/tree origin/main">git worktree add ../<span class="ph">{name}</span>-lead -b lead/tree origin/main</span><span class="ln cmd" data-text="cd ../{name}-lead">cd ../<span class="ph">{name}</span>-lead</span><span class="ln cmd" data-text="uv sync">uv sync</span></code></pre></figure>
 
-<p>先に打つコマンドを見るだけなら <code class="nw">--dry-run</code> を付ける。</p>
+<p class="step"><span class="no">3</span><strong>打つコマンドを見る</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（別に作ったフォルダ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（別に作ったフォルダ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/lead_run.py --dry-run">uv run python tools/lead_run.py --dry-run</span></code></pre></figure>
+
+<p class="step"><span class="no">4</span><strong>上限を付けて回す</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（別に作ったフォルダ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（別に作ったフォルダ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/lead_run.py --run-minutes 480 --cost-usd 30">uv run python tools/lead_run.py --run-minutes 480 --cost-usd 30</span></code></pre></figure>
+
+<p>起きること: 1 回に 1 つの作業を進め、終わると次を選ぶ。次のどれかで止まる。</p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>止める条件（既定）</th>
-<th>値</th>
+<th>止まる条件</th>
+<th>既定の値</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>起動全体の時間・1 回（tick）の時間</td>
+<td>全体の時間・1 回の時間</td>
 <td>480 分・60 分</td>
 </tr>
 <tr>
-<td>費用（定価の換算）</td>
+<td>費用（定価で計算した目安）</td>
 <td>30 USD</td>
 </tr>
 <tr>
-<td>tick が続けて失敗</td>
+<td>続けて失敗した回数</td>
 <td>3 回</td>
 </tr>
 <tr>
@@ -401,43 +450,96 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>3 件</td>
 </tr>
 <tr>
-<td>hooks や権限に止められた呼び出し</td>
+<td>守りに止められた操作</td>
 <td>5 回</td>
 </tr>
 <tr>
-<td>人の返事待ちだけが続く</td>
-<td>2 tick</td>
+<td>人の返事待ちだけが続いた回数</td>
+<td>2 回</td>
 </tr>
 <tr>
-<td>ほか</td>
+<td>そのほか</td>
 <td>契約の上限の知らせ・人の合図</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>値は <code>docs/00-project/lead-policy.yaml</code> の <code class="nw">limits</code> か、引数で変える。</p>
-<p>同じセッションで続けるときは <code class="cc nw">/lead 任せる</code> と打つ。守りの hooks は効くが、時間と費用の上限は外から強制されない。</p>
+<p>値は <code>docs/00-project/lead-policy.yaml</code> の <code class="nw">limits</code> でも変えられる。</p>
+<details class="note">
+<summary>補足: 開いている画面のまま任せるとき</summary>
+<p><code class="cc nw">/lead 任せる</code> と打つ。守りは効くが、時間と費用の上限では止まらない。長く離れるときは、上の形にする。</p>
+</details>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-戻ったら答える">戻ったら答える</h3>
 <p class="scene">場面: 任せていた作業の結果を見る。</p>
-<div class="steps">
-<ol>
-<li>記録の PR（題「案件リードの記録」）を読む。携帯からは <code class="nw">IB-0001: 答え</code> の形でコメントする。</li>
-<li>手元なら <code class="cc nw">/lead 戻り</code> を打ち、聞かれたことに答える。</li>
-<li>覆す判断があれば選ぶ。</li>
-</ol>
-</div>
+<p class="step"><span class="no">1</span><strong>記録の PR（題「案件リードの記録」）を読む</strong></p>
+<p class="step"><span class="no">2</span><strong>受け箱に答える</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/lead 戻り">/lead 戻り</span></code></pre></figure>
 
-<p>答えとして取り込むのは、対話で人が打ったものと、<code class="nw">lead-policy.yaml</code> の <code class="nw">approvers</code> のアカウントが書いた PR のコメントだけである。人がいない間に増えた答えは、道具が GitHub のコメントを読み直して確かめ、確かめられなければ未読に戻して止まる。</p>
-<h3 id="s-止める">止める</h3>
-<p>別の作業の木に <code class="nw">.claude/state/lead/stop</code> を作るか、記録の PR に <code class="nw">lead:stop</code> のラベルを付ける。対話では <code class="cc nw">/lead 止める</code>。</p>
-<p>同じセッションで任せていたときの印（<code class="nw">.claude/state/lead/active</code>）と、止める合図（<code class="nw">stop</code>）は、案件リードには消せない。人が <code>! rm .claude/state/lead/active</code> のように打つ。</p>
-<h3 id="s-指摘を受けたら">指摘を受けたら</h3>
-<p>人の指摘は、案件リードが <code class="cc nw">/feedback-intake</code> の手順で指摘の台帳に 1 行足す。どの案件にも要る指摘（進め方・生成器・様式・検査・担当の定義）は汎用版への要望に上げ、汎用版の担当が集めて直し、同期で全部の案件の案件リードに届く。進め方の決めは <code>.claude/skills/lead/references/conduct.md</code> に入る。台帳の欄の空き・要望に上げていない行・2 回目なのに対策を上げていない行は <code>tools/feedback_ledger.py check</code> が落とす（案件リードが終わるときの検査も同じものを回す）。</p>
-<p>案件リードが自分で気づいた作業のやり方の問題（時間・待ち・手戻り・費用）も、同じ台帳に <code class="nw">by: self</code> で実測と効果の測り方をつけて残す。汎用版を直す側の統括も同じ進め方を守り、根だけの決め（版・マージ・同期・作業の木・担当の起こし方）を足して使う。</p>
-<h3 id="s-権限を決める">権限を決める</h3>
+<p>起きること: 「聞きたいこと」が順に出る。答えた物から、作業が進む。</p>
+<p class="step"><span class="no">3</span><strong>覆したい判断があれば選ぶ</strong></p>
+<p class="step"><span class="no">4</span><strong>記録の PR をマージする</strong></p>
+<p>読んだ後に、人がマージする。</p>
 <div class="tbl stack">
 <table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>手元に端末が無い</td>
+<td><div class="cw">記録の PR に <code class="nw">IB-0001: 答え</code> の形でコメントする</div></td>
+</tr>
+<tr>
+<td>コメントしたのに、答えとして扱われない</td>
+<td><div class="cw"><code class="nw">lead-policy.yaml</code> の <code class="nw">approvers</code> に、自分のアカウントがあるかを見る。答えになるのは、対話で打った物と、<code class="nw">approvers</code> の人のコメントだけである</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-止める">止める</h3>
+<p class="scene">場面: 任せた作業を、途中で止めたい。</p>
+<p class="step"><span class="no">1</span><strong>任せ方に合う方法で止める</strong></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>任せ方</th>
+<th>止め方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>別のフォルダで回している</td>
+<td><div class="cw">記録の PR にラベル <code class="nw">lead:stop</code> を付ける。手元なら、そのフォルダに <code class="nw">.claude/state/lead/stop</code> を作る</div></td>
+</tr>
+<tr>
+<td>開いている画面で任せた</td>
+<td><div class="cw"><code class="cc nw">/lead 止める</code> と打つ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>起きること: 途中の作業がドラフトの PR に出て、何が残ったかが示される。</p>
+<p class="step"><span class="no">2</span><strong>開いている画面で任せていたら、印を消す</strong></p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="! rm .claude/state/lead/active">! rm .claude/state/lead/active</span></code></pre></figure>
+
+<p>この印と止める合図は、案件リードには消せない。人が打つ。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-権限を決める">権限を決める</h3>
+<p class="scene">場面: 任せる範囲を、広げたいか狭めたい。</p>
+<p class="step"><span class="no">1</span><strong>今の範囲を見る</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/lead_authority.py show">uv run python tools/lead_authority.py show</span></code></pre></figure>
+
+<div class="tbl stack">
+<table class="n1">
 <thead>
 <tr>
 <th>段</th>
@@ -452,200 +554,220 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="例"><div class="cw">次の段を選ぶ・担当に直させる・ドラフトの PR を出す</div></td>
 </tr>
 <tr>
-<td data-label="段">決めて進め記録して知らせる</td>
+<td data-label="段">決めて進め、知らせる</td>
 <td data-label="意味">判断の記録と受け箱に残す</td>
-<td data-label="例"><div class="cw">決まりの既定の案を選ぶ・実装のループを起動する・作業の枝どうしのマージ</div></td>
+<td data-label="例"><div class="cw">決まりの既定の案を選ぶ・実装を始める・作業の枝どうしのマージ</div></td>
 </tr>
 <tr>
 <td data-label="段">人を待つ</td>
-<td data-label="意味">受け箱に聞き、その作業は止める</td>
-<td data-label="例"><div class="cw">設計の凍結・main へのマージ・客先へ出す・費用が出る・検査や権限の表を変える</div></td>
+<td data-label="意味">受け箱で聞き、その作業を止める</td>
+<td data-label="例"><div class="cw">設計の凍結・<code class="nw">main</code> へのマージ・客先へ出す・費用が出る・検査や権限の表を変える</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>表の全体は <code>uv run python tools/lead_authority.py show</code> で出る。案件で変えるのは <code>docs/00-project/lead-policy.yaml</code> だけで、固定の行は下げられない。</p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="# docs/00-project/lead-policy.yaml（PM が直す。案件リードは書けない）"># docs/00-project/lead-policy.yaml（PM が直す。案件リードは書けない）</span><span class="ln" data-text="approvers: [owner-login]">approvers: [owner-login]</span><span class="ln" data-text="ops:">ops:</span><span class="ln" data-text="  W12: {level: notify, reason: CI 合格なら main へマージしてよい}">  W12: {level: notify, reason: CI 合格なら main へマージしてよい}</span><span class="ln" data-text="limits: {cost_usd: 20}">limits: {cost_usd: 20}</span></code></pre></figure>
+<p class="step"><span class="no">2</span><strong><code>docs/00-project/lead-policy.yaml</code> を、人が直す</strong></p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="approvers: [owner-login]">approvers: [owner-login]</span><span class="ln" data-text="ops:">ops:</span><span class="ln" data-text="  W12: {level: notify, reason: CI と承認者の合格があれば main へマージしてよい}">  W12: {level: notify, reason: CI と承認者の合格があれば main へマージしてよい}</span><span class="ln" data-text="limits: {cost_usd: 20}">limits: {cost_usd: 20}</span></code></pre></figure>
 
-<p><code class="nw">W12</code> を <code class="nw">notify</code> にしても、ハーネス・仕様・権限の表・決定の記録に触る PR、ドラフトの PR、レビュー合格の記録が無い PR は人を待つ。</p>
-<p>main へのマージには、さらに承認者の合格が要る。案件リードは自分で書いた記録だけでは main へ入れられない。</p>
+<p>表で「固定」の行は、下げられない。</p>
+<p>直したら、<a href="./guide-pj.html#s-手で直したファイルを-main-に入れる">手で直したファイルを <code class="nw">main</code> に入れる</a>。<code class="nw">main</code> に入るまで、変えた範囲は効かない。</p>
+<details class="note">
+<summary>補足: main へのマージを任せたとき（W12 を notify にしたとき）</summary>
+<p>マージには、承認する人の合格も要る。</p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>承認者の合格の出し方</th>
+<th>合格の出し方</th>
 <th>いつ使う</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>PR を Approve する</td>
-<td><div class="cw">PR を作ったアカウントが承認者と別のとき</div></td>
+<td><div class="cw">PR を作ったアカウントと、承認する人が別のとき</div></td>
 </tr>
 <tr>
 <td>PR に「レビュー合格 <head の先頭 7 桁>」とコメントする</td>
-<td><div class="cw">同じアカウントのとき（GitHub は自分の PR を Approve できない）</div></td>
+<td><div class="cw">同じアカウントのとき。GitHub では自分の PR を Approve できない</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>合格は今の head にだけ効く。push が足されたら出し直す。</p>
-<h3 id="s-守りの限界">守りの限界</h3>
-<p>守りはコマンドの文字列で見るので限界がある。ヘッドレスで回すときも同じで、<code class="nw">tools/</code> の道具を通した書き込みや、<code class="nw">--</code> を付けない <code class="nw">git checkout &lt;ファイル&gt;</code> は見分けられない（<a href="./backlog.html">後でやることの 161・162</a>）。担当が <code class="nw">tests/</code> に書いたものは、案件リードが走らせ得る。</p>
-<p>最後の守りは GitHub の枝の保護である。PR を必須にし、必須の検査（<code class="nw">test</code>・<code class="nw">spec-check</code>）を置き、管理者も例外にせず、force push と削除を禁じる。承認は、PR を作るアカウントと別の承認者がいれば必須にする。同じ 1 つのアカウントで回すときは、自分の PR を承認できないので 0 にする（試しの案件の値は<a href="./owner-decisions.html">判断の頁の 6.2</a>）。</p>
-<h2 id="s-チームの構成図">チームの構成図</h2>
-<p class="fig"><a href="./img/team-lead.svg"><img src="./img/team-lead.svg" alt="案件リードの構成の図" style="width:100%;height:auto"></a></p>
+<p>合格は、その時の head にだけ効く。push が足されたら出し直す。</p>
+<p>次の PR は、任せていても人を待つ。</p>
+<ul>
+<li>ハーネス・仕様・権限の表・決定の記録に触る PR</li>
+<li>ドラフトの PR</li>
+<li>レビュー合格の記録が無い PR</li>
+</ul>
+</details>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
-<p>色の意味はほかの図とそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。図をクリックすると原寸で開く。</p>
-<h2 id="s-入口のコマンド">入口のコマンド</h2>
-<div class="tbl stack">
-<table class="n1 n2">
-<thead>
-<tr>
-<th>コマンド</th>
-<th>いつ</th>
-<th>備考</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td data-label="コマンド">「進めて」・<code class="cc nw">/lead</code></td>
-<td data-label="いつ">ふだん</td>
-<td data-label="備考">Q&amp;A なしで進める</td>
-</tr>
-<tr>
-<td data-label="コマンド"><code class="cc nw">/pj</code>・<code class="cc nw">/lead 始める</code></td>
-<td data-label="いつ">回し方を決めて始める</td>
-<td data-label="備考">Q&amp;A（入口・範囲・環境・上限）</td>
-</tr>
-<tr>
-<td data-label="コマンド"><code class="cc nw">/lead 任せる</code></td>
-<td data-label="いつ">席を離れる</td>
-<td data-label="備考"></td>
-</tr>
-<tr>
-<td data-label="コマンド"><code class="cc nw">/lead tick</code></td>
-<td data-label="いつ">道具が呼ぶ</td>
-<td data-label="備考">1 作業だけ進める。人は打たない</td>
-</tr>
-<tr>
-<td data-label="コマンド"><code class="cc nw">/lead 戻り</code></td>
-<td data-label="いつ">戻った</td>
-<td data-label="備考">受け箱に答える</td>
-</tr>
-<tr>
-<td data-label="コマンド"><code class="cc nw">/lead 止める</code></td>
-<td data-label="いつ">止める</td>
-<td data-label="備考"></td>
-</tr>
-</tbody>
-</table>
-</div>
-<h2 id="s-段と担当">段と担当</h2>
-<p>案件リードは自分の担当（Subagent）を持たない。<code class="nw">lead</code>（opus）が、呼ぶ順の表（<code>.claude/skills/lead/references/order.md</code>）でチームを選び、各チームの Skill の手順で担当を呼ぶ。</p>
+<h3 id="s-指摘を受けたら">指摘を受けたら</h3>
+<p class="scene">場面: 案件リードの進め方や、できた物に直してほしい所がある。</p>
+<p class="step"><span class="no">1</span><strong>そのまま話す</strong></p>
+<p>起きること: 指摘が台帳（<code>docs/00-project/lead/feedback.yaml</code>）に 1 行残り、次から止まる形に直される。</p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>道具・hooks</th>
-<th>すること</th>
+<th>指摘の種類</th>
+<th>行き先</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><div class="cw"><code class="nw">tools/lead_brief.py</code></div></td>
-<td><div class="cw">開いたときの表示・受け箱の Markdown・PR のコメントの取り込み</div></td>
+<td><div class="cw">この案件だけの物</div></td>
+<td><div class="cw">案件の原本や決まりを直す</div></td>
 </tr>
 <tr>
-<td><div class="cw"><code class="nw">tools/lead_authority.py</code></div></td>
-<td><div class="cw">権限の表と案件の値を合わせる・記録が表に合うかを確かめる</div></td>
-</tr>
-<tr>
-<td><div class="cw"><code class="nw">tools/lead_run.py</code></div></td>
-<td><div class="cw"><code class="nw">claude -p</code> を回し、止める条件を見る</div></td>
-</tr>
-<tr>
-<td><div class="cw"><code class="nw">tools/lead_merge.py</code></div></td>
-<td><div class="cw">段・CI・レビュー合格の記録・触ったファイルを確かめてからマージする</div></td>
-</tr>
-<tr>
-<td><div class="cw"><code class="nw">guard_bash</code>・<code class="nw">guard_write</code>・<code class="nw">guard_mcp</code>・<code class="nw">stop_check</code></div></td>
-<td><div class="cw">人がいない間だけ、「人を待つ」の操作と書いてよい場所の外を止める</div></td>
+<td><div class="cw">どの案件にも要る物（進め方・道具・様式・検査・担当の決まり）</div></td>
+<td><div class="cw">汎用版への要望に上げる。直ると、同期で全部の案件に届く</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<h2 id="s-作る成果物">作る成果物</h2>
+<p>台帳の欄が空いている・要望に上げていない・2 回目なのに対策が無い、のどれかがあると、検査（<code class="nw">feedback_ledger.py check</code>）で止まる。案件リードが自分で気づいた問題も、測った値を付けて同じ台帳に残す。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h2 id="s-守りの限界">守りの限界</h2>
+<p>守りは、コマンドの文字列を見る。見分けられない形が残る。担当が <code class="nw">tests/</code> に書いた物は、案件リードが動かすことがある。</p>
+<p>最後の守りは、GitHub の <code class="nw">main</code> の枝の保護である。次のように設定する。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>設定</th>
+<th>値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR</td>
+<td><div class="cw">必須</div></td>
+</tr>
+<tr>
+<td>必須の検査</td>
+<td><div class="cw"><code class="nw">test</code>・<code class="nw">spec-check</code></div></td>
+</tr>
+<tr>
+<td>管理者</td>
+<td><div class="cw">例外にしない</div></td>
+</tr>
+<tr>
+<td>force push・削除</td>
+<td><div class="cw">禁じる</div></td>
+</tr>
+<tr>
+<td>承認の数</td>
+<td><div class="cw">PR を作るアカウントと別の承認者がいれば 1 以上。同じアカウントだけなら 0</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>残っている穴は<a href="./backlog.html">後でやること</a>に、試しの案件の値は<a href="./owner-decisions.html">判断の頁</a>にある。</p>
+<h2 id="s-道具と記録">道具と記録</h2>
+<p><span id="s-作る成果物"></span></p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>置き場所</th>
+<th>置く所</th>
 <th>中身</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><div class="cw"><code>docs/00-project/lead/judgments.yaml</code></div></td>
-<td><div class="cw xl">判断の記録（JD）</div></td>
+<td><div class="cw"><code>docs/00-project/lead/inbox.yaml</code></div></td>
+<td>受け箱。決めたこと・聞きたいこと・止まったこと</td>
 </tr>
 <tr>
-<td><div class="cw"><code>docs/00-project/lead/inbox.yaml</code></div></td>
-<td><div class="cw xl">受け箱（IB。決めたこと・聞きたいこと・止まったこと）</div></td>
+<td><div class="cw"><code>docs/00-project/lead/judgments.yaml</code></div></td>
+<td>判断の記録</td>
 </tr>
 <tr>
 <td><div class="cw"><code>docs/00-project/lead/feedback.yaml</code></div></td>
-<td><div class="cw xl">人の指摘の台帳（FB。原文・目的・仕分け・行き先・止める検査）。どの案件にも要る指摘は <code>docs/00-project/harness-feedback.yaml</code> の要望（HF）に上げ、その番号を行き先に書く</div></td>
+<td>指摘の台帳</td>
 </tr>
 <tr>
 <td><div class="cw"><code>docs/00-project/runs/YYYYMMDD-HHMM-lead.yaml</code></div></td>
-<td><div class="cw xl">起動の記録（tick ごとの結果・費用・止めた理由）</div></td>
+<td>1 回ごとの結果・費用・止まった理由</td>
 </tr>
 <tr>
 <td><div class="cw">枝 <code class="nw">lead/records</code> のドラフトの PR</div></td>
-<td><div class="cw xl">上の 3 つを人が読む所</div></td>
+<td>上の記録を、人が読む所</td>
 </tr>
 </tbody>
 </table>
 </div>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>道具</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">lead_brief.py</code></td>
+<td><div class="cw">開いたときの表示・受け箱の文・PR のコメントの取り込み</div></td>
+</tr>
+<tr>
+<td><code class="nw">lead_authority.py</code></td>
+<td><div class="cw">権限の表と案件の値を合わせ、記録が表に合うかを見る</div></td>
+</tr>
+<tr>
+<td><code class="nw">lead_run.py</code></td>
+<td><div class="cw">作業を 1 つずつ回し、上限で止める</div></td>
+</tr>
+<tr>
+<td><code class="nw">lead_merge.py</code></td>
+<td><div class="cw">権限・CI・レビュー合格・触ったファイルを確かめてからマージする</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>人がいない間は、「人を待つ」操作と、書いてよい場所の外への書き込みを hooks も止める（<a href="./guide-ops.html#s-hooks-の一覧">hooks の一覧</a>）。</p>
 <h2 id="s-見本">見本</h2>
-<p>開いたときの表示（試しの案件の写しで出したもの）。</p>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="案件リード  main・ba951cc  2026-12-22 23:51">案件リード  main・ba951cc  2026-12-22 23:51</span><span class="ln" data-text="段階: 設計（要件の確かめ 通過） ／ 案件の型: standard ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: （無し）">段階: 設計（要件の確かめ 通過） ／ 案件の型: standard ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: （無し）</span><span class="ln" data-text="あなたにお願いしたいこと:">あなたにお願いしたいこと:</span><span class="ln" data-text="  A. 設計の凍結（spec/v1）を承認するかの判断（先に spec_check --release spec で確かめる）">  A. 設計の凍結（spec/v1）を承認するかの判断（先に spec_check --release spec で確かめる）</span><span class="ln" data-text="リードが進めること: なし">リードが進めること: なし</span><span class="ln" data-text="検査: エラー 0・高 10 ／ 問合せ: 195 件（未回答 81 件） / 未決（Q）: 18 件 / 決定（DC）: 92 件 ／ WBS: 今週 0・遅れ 0">検査: エラー 0・高 10 ／ 問合せ: 195 件（未回答 81 件） / 未決（Q）: 18 件 / 決定（DC）: 92 件 ／ WBS: 今週 0・遅れ 0</span><span class="ln" data-text="設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む">設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む</span><span class="ln" data-text="「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）">「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）</span></code></pre></figure>
+<p>試しの案件で、開いたときに出た表示である。</p>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="案件リード  main・9e5760b  2027-01-01 03:56">案件リード  main・9e5760b  2027-01-01 03:56</span><span class="ln" data-text="段階: 実装（要件の確かめ 足りない 1 件） ／ 案件の型: standard（種別: スクラッチ / データ移行: 有） ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: spec/v3">段階: 実装（要件の確かめ 足りない 1 件） ／ 案件の型: standard（種別: スクラッチ / データ移行: 有） ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: spec/v3</span><span class="ln" data-text="あなたにお願いしたいこと: なし">あなたにお願いしたいこと: なし</span><span class="ln" data-text="リードが進めること:">リードが進めること:</span><span class="ln" data-text="  1. PR #43 の CI が落ちている（tools (5), visual-check (xlsx-2)）→ 担当に直させる">  1. PR #43 の CI が落ちている（tools (5), visual-check (xlsx-2)）→ 担当に直させる</span><span class="ln" data-text="  2. PR #33 の CI が落ちている（spec-check, app）→ 担当に直させる">  2. PR #33 の CI が落ちている（spec-check, app）→ 担当に直させる</span><span class="ln" data-text="  3. 実装を進める（/build-loop。凍結した spec/v3）">  3. 実装を進める（/build-loop。凍結した spec/v3）</span><span class="ln" data-text="検査: エラー 0・高 99 ／ 問合せ: 207 件（未回答 11 件） / 未決（Q）: 18 件 / 決定（DC）: 201 件 ／ WBS: 今週 0・遅れ 0">検査: エラー 0・高 99 ／ 問合せ: 207 件（未回答 11 件） / 未決（Q）: 18 件 / 決定（DC）: 201 件 ／ WBS: 今週 0・遅れ 0</span><span class="ln" data-text="設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む">設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む</span><span class="ln" data-text="「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）">「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）</span></code></pre></figure>
 
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
-<p>実際のヘッドレスの起動は、試しの案件の写しで tick 2 回（約 7 分・定価の換算 0.74 USD）の 1 回だけである。2 回とも守りの hooks が <code class="nw">gh pr merge</code> を止め、最後の行（<code class="nw">LEAD_TICK:</code>）が読めた。次は確かめていない。</p>
+<p>人のいない実行は、試しの案件の写しで 1 回だけ動かした。作業 2 つで約 7 分、目安の費用は 0.74 USD だった。2 つとも、守りが <code class="nw">main</code> へのマージを止めた。</p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
 <th>確かめていないこと</th>
-<th>いまの裏づけ</th>
+<th>今の裏づけ</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><div class="cw">記録の PR を開く・PR のコメントを答えに取り込む・<code class="nw">lead:stop</code> のラベル</div></td>
-<td><div class="cw">写しは GitHub に向けていない。テストの偽の <code class="nw">gh</code> だけ</div></td>
+<td><div class="cw">記録の PR を開く・コメントを答えに取り込む・ラベル <code class="nw">lead:stop</code> で止める</div></td>
+<td>偽の <code class="nw">gh</code> を使ったテストだけ</td>
 </tr>
 <tr>
-<td><div class="cw"><code class="nw">lead_merge.py</code> の実際のマージ・承認者の合格の読み取り・答えのコメントの読み直し</div></td>
-<td><div class="cw">テストの偽の <code class="nw">gh</code> だけ</div></td>
+<td><div class="cw">実際のマージ・合格の読み取り・答えの読み直し</div></td>
+<td>偽の <code class="nw">gh</code> を使ったテストだけ</td>
 </tr>
 <tr>
-<td><div class="cw">担当（Subagent）を呼ぶ tick・チームの 1 段を丸ごと回す tick の時間と費用</div></td>
-<td><div class="cw">試しでは担当を呼んでいない</div></td>
+<td><div class="cw">チームの 1 段を丸ごと回したときの時間と費用</div></td>
+<td>試しでは、担当を呼んでいない</td>
 </tr>
 <tr>
-<td><div class="cw">夜間の長い起動・費用や時間の上限で途中の tick を打ち切る動き</div></td>
-<td><div class="cw">テストの偽の起動だけ</div></td>
+<td><div class="cw">夜間の長い実行と、上限での打ち切り</div></td>
+<td>偽の起動を使ったテストだけ</td>
 </tr>
 <tr>
-<td><div class="cw">契約の上限の知らせの実際の形</div></td>
-<td><div class="cw">形を想定したテストだけ</div></td>
+<td><div class="cw">契約の上限の知らせの形</div></td>
+<td>想定した形のテストだけ</td>
 </tr>
 <tr>
 <td><div class="cw">cron などから回す方法</div></td>
-<td><div class="cw">用意していない（<code class="nw">claude</code> が <code class="nw">PATH</code> に無いと起動できない）</div></td>
+<td>用意していない</td>
 </tr>
 </tbody>
 </table>

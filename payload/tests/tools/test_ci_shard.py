@@ -77,14 +77,26 @@ def plan(monkeypatch, capsys, scope_env, changed, head="work") -> dict:
     return out
 
 
-def test_全部を回すときは組に分け_ふだんの_PR_は絞って_1_組(monkeypatch, capsys):
+def test_全部を回すときは決まった数の組に分け_ふだんの_PR_は絞って_量に合う組に分ける(monkeypatch, capsys):
     sync = plan(monkeypatch, capsys, "auto", ["docs/a.yaml"], ci_scope.SYNC_PREFIX + "0.9.0-abc1234")
     assert (sync["scope"], int(sync["count"])) == ("full", S.SHARDS)
     assert plan(monkeypatch, capsys, "auto", ["tools/render.py"])["scope"] == "full"
     assert plan(monkeypatch, capsys, "auto", None)["scope"] == "full"            # 変わったファイルが分からない
     assert plan(monkeypatch, capsys, "", ["docs/a.yaml"])["scope"] == "full"     # auto でなければ絞らない
     light = plan(monkeypatch, capsys, "auto", ["docs/a.yaml"])
-    assert (light["scope"], light["count"]) == ("light", "1")
+    paths = S.in_scope(S.files(REPO, "tests/tools"), "light")
+    count = int(light["count"])
+    assert light["scope"] == "light" and 1 < count < S.SHARDS
+    # 1 組に固定していたとき、重い日に 30 分の制限で切られた。どの組も目安の量に収める
+    assert max(sum(map(S.seconds, g)) for g in S.split(count, paths)) <= S.GROUP_SECONDS
+
+
+def test_ふだんの_PR_の組の数は_量が少なければ_1_組で_多くても全部を回すときの数まで(monkeypatch):
+    monkeypatch.setattr(S, "SECONDS", {})
+    one = ["tests/tools/test_a.py"]
+    assert S.light_count(one) == 1 and S.light_count([]) == 0
+    many = [f"tests/tools/test_{i}.py" for i in range(S.GROUP_SECONDS * 20)]
+    assert S.light_count(many) == S.SHARDS
 
 
 def test_組の数はファイルの数を超えない(project, monkeypatch, capsys):

@@ -251,7 +251,7 @@ def test_見積に費用_costs_があれば初期と月額と総額を出す():
     _check_fig(html)
     assert "(b) 費用" in html and "(c) 5 年の総額" in html
     # 総額 = 初期 30,000 + 開発 10 × 50,000 + 月額 (2,000 + 10,000) × 12 × 5
-    assert "1,250,000 円" in html
+    assert "1,250（千円）" in html
     assert "CT-04" in html                           # 金額の無い行は足さずに注記
     data["estimate"].pop("costs")
     html = dg.render_figure("estimate", data, doc_id="T")
@@ -362,6 +362,9 @@ def test_試しの原本で全部の図が描ける():
             continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
+        if k == "screen_map":                    # 画面と使う人の表（2026-12-26。線の図でなく表の図）
+            assert '<figure class="fig"' in html and html.count("<table") >= 2 and "https://" not in html
+            continue
         _check_fig(html)
     for bp in dg._items(data["business-requirements"], "processes"):
         if bp.get("id") in ("BP-01", "BP-02"):
@@ -482,6 +485,21 @@ def test_大日程は月の列に矢羽根で描き_未決とフェーズゲー�
     assert "大日程は WBS の一番上の作業から作った" not in html
 
 
+@pytest.mark.parametrize("a, b", [((2026, 12, 31), (2027, 1, 1)), ((2026, 11, 30), (2026, 12, 1)), ((2027, 12, 31), (2028, 1, 1))])
+def test_大日程は月が替わっても_作り直しの照合で食い違わない(a, b):
+    """今月の線と期間の外の注記は、作った日で変わる。手元と CI の月が違っても、原本が同じなら render --check は止まらない。"""
+    import datetime
+    import render
+
+    def fig(d, data=None):
+        html = dg.render_figure("master_schedule", data or _ms_sample(), doc_id="T", today=datetime.date(*d))
+        return re.sub(r"msched\d+", "msched", html)      # 図の通し番号（同じ処理の中で描いた順）はそろえる
+    assert fig(a) != fig(b) and render.norm(fig(a)) == render.norm(fig(b))
+    late = _ms_sample()
+    late["plan"]["master_schedule"]["phases"][0]["end"] = "2027-06"      # フェーズの期間の違いは、これまでどおり止める
+    assert render.norm(fig(a)) != render.norm(fig(a, late))
+
+
 def svg_str(html: str) -> str:
     return html[html.index("<svg"):html.index("</svg>")]
 
@@ -520,11 +538,11 @@ def _states(trs: list, order: list) -> dict:
         "stakeholders": {"items": [{"id": "SH-02", "role": "営業事務"}]}}
 
 
-def test_状態の遷移は判断のひし形と条件と破線の戻りを描く():
+def test_状態の遷移は箱1つずつと矢印のきっかけと条件で描く():
+    """2026-12-31: スライドと同じ形にした（ひし形・担当・破線の戻りは描かない。座標の確かめは test_state_fig.py）。"""
     data = _states([
         {"from": "（始まり）", "to": "登録", "trigger": "受注を登録する", "by": "SH-02"},
         {"from": "登録", "to": "確定", "trigger": "登録の時", "decision": "与信は通るか", "when": "通る", "by": "システム"},
-        {"from": "登録", "to": "保留", "trigger": "登録の時", "decision": "与信は通るか", "when": "許可が無い", "by": "システム"},
         {"from": "登録", "to": "保留", "trigger": "登録の時", "decision": "与信は通るか", "when": "限度を超える", "by": "システム"},
         {"from": "保留", "to": "確定", "trigger": "承認した", "by": "SH-02"},
         {"from": "確定", "to": "請求した", "trigger": "締め", "by": "システム"},
@@ -532,25 +550,20 @@ def test_状態の遷移は判断のひし形と条件と破線の戻りを描�
     ], ["登録", "保留", "確定", "請求した"])
     html = dg.render_figure("states", data, doc_id="T", of="BP-91")
     tx = _texts(_check_fig(html)[0])
-    assert "与信は通るか" in tx and "通る" in tx and "許可が無い／限度を超える" in tx   # 同じ行き先の出口はまとめる
-    assert "受注を登録する" in tx and "担当: 営業事務" in tx and "SH-02" not in tx   # 人は呼び名だけ
-    assert 'stroke-dasharray="5 4" marker-end' in html   # 戻る遷移（請求した → 確定）は破線
-    assert html.count("<circle") >= 3                # 開始（●）と終了（◎ は 2 つの円）
-    m = dg.states_model(data["business-requirements"]["processes"][0], {})
-    assert sum(1 for n in m["nodes"].values() if n["kind"] == "dec") == 1
-    assert [e["back"] for e in m["edges"] if e["a"] == "請求した"] == [True]
+    assert "［通る］" in tx and "与信は通るか" not in tx and "担当: 営業事務" not in tx
+    assert html.count('data-state="') == 4 and html.count('data-edge="') == 6
+    assert "受注を登録する（営業事務）" in html and "SH-02" not in html   # 誰がは、矢印にマウスを載せると出る
 
 
-def test_状態の遷移で条件が_when_に無いと注記に出す():
+def test_状態の遷移で普段の流れの記載が無いと注記に出す():
     data = _states([
         {"from": "登録", "to": "確定", "trigger": "受注確定", "by": "SH-02"},
         {"from": "登録", "to": "保留", "trigger": "与信の限度を超えたとき", "by": "システム"},
     ], ["登録", "保留", "確定"])
     html = dg.render_figure("states", data, doc_id="T", of="BP-91")
-    assert "行き先が分かれる所に条件の記載が無い" in html and "ひし形は推さず" in html
-    data["business-requirements"]["processes"][0]["states"]["transitions"][1]["when"] = "与信の限度を超えた"
-    html = dg.render_figure("states", data, doc_id="T", of="BP-91")
-    assert "行き先が分かれる所に条件の記載が無い" not in html and "条件: 与信の限度を超えた" in _texts(_check_fig(html)[0])
+    assert "推した" in html
+    data["business-requirements"]["processes"][0]["states"]["main_path"] = ["登録", "確定"]
+    assert "推した" not in dg.render_figure("states", data, doc_id="T", of="BP-91")
 
 
 def test_想定の画面の地図は_人を呼び名で出し_人の_ID_と_YAML_の名前を出さない():
@@ -567,16 +580,14 @@ def test_想定の画面の地図は_人を呼び名で出し_人の_ID_と_YAML
                  "device": ["スマートフォン"], "functions": ["FN-003", "FN-001"]},
                 {"id": "SC-03", "name": "ログイン", "users": ["SH-02", "SH-08"], "type": "ログイン・認証", "functions": []},
             ]}}
-    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")
-    svg = _check_fig(html)[0]
-    text = " ".join(svg.itertext()) + " " + html
+    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")   # 画面と使う人の表（2026-12-26。線の図はやめた）
     plain = re.sub(r"<[^>]+>", " ", html)
-    assert "画面 3・載る機能 2" in plain                      # 題に画面の数と機能の数
-    assert "営業事務" in plain and "医療機関の担当者" in plain and "未定（問合せ中）" in plain
+    assert "<svg" not in html and 'class="fig' in html
+    assert "営業事務" in plain and "医療機関の担当者" in plain and "未定" in plain
     assert not re.search(r"SH-\d", plain)                      # 人は ID で見せない
-    assert ".yaml" not in text
-    assert "#id-SC-01" in _links(svg) and "#id-FN-001" in _links(svg)
-    assert "TBD" in plain                                      # 未決の画面に札
+    assert ".yaml" not in html
+    assert 'href="#id-SC-01"' in html and 'href="#id-FN-001"' in html
+    assert "TBD" not in plain
     assert dg.render_figure("screen_map", {"functional-requirements": {"items": [{"id": "FN-001"}]}},
                             doc_id="DOC-R02").startswith('<p class="fig-missing">')
 
@@ -630,7 +641,7 @@ def test_体制図の_HTML_も_side_だけで分け_名前が主で_分からな
     sub = re.findall(r'font-weight="400" text-anchor="middle"><tspan[^>]*>([^<]+)</tspan>', html)
     assert "佐藤 一郎" in main and "開発側の PM" in main and "倉庫" in main
     assert any(s.startswith("名前は未確認") for s in sub)
-    assert "発注元（1）" in html and "開発側（1）" in html and "所属が未記入（1）" in html
+    assert {"発注元", "開発側", "所属が未記入"} <= set(re.findall(r"<tspan[^>]*>([^<]+)</tspan>", html))
     assert "部署と役割から推した" not in html
 
 
@@ -654,4 +665,5 @@ def test_体制図の_HTML_だけは所属の無い人を推さずに所属が�
                                        {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": "鈴木 花子"}]},
             "plan": {"team": [{"role": "医療機関の担当者", "who": "SH-08"}, {"role": "開発側の PM", "who": "SH-16"}]}}
     html = dg.fig_org(data, doc_id="DOC-R01")
-    assert "所属が未記入（1）" in html and "発注元の取引先（" not in html
+    words = re.findall(r"<tspan[^>]*>([^<]+)</tspan>", html)
+    assert "所属が未記入" in words and not [w for w in words if w.startswith("発注元の取引先")], words

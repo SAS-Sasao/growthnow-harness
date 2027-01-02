@@ -51,6 +51,19 @@ EXEMPT = {   # 持ち帰ったファイルを読んで書くが、共通の確�
 }
 
 
+def test_計画の行に変わらない印を振っても_作った時の原本の記録は変わらない(tmp_path):
+    rel = "docs/01-requirements/04-plan/plan.yaml"
+    p = tmp_path / rel
+    p.parent.mkdir(parents=True)
+    body = "master_schedule:\n  phases:\n    - {id: PH-1, name: 設計%s}\nwbs:\n  items:\n    - {task: %s%s}\n"
+    got = []
+    for values in (("", "画面", ""), (", uid: p-0a1b2c3d", "画面", ", uid: w-0a1b2c3d"), ("", "帳票", "")):
+        p.write_text(body % values, encoding="utf-8")
+        IB._CACHE.clear()
+        got.append(IB.item_base(tmp_path, [rel]))
+    assert got[0] == got[1] != got[2]
+
+
 def test_持ち帰ったファイルから書く道具は_共通の確かめを呼ぶか_除く理由がある():
     hits, without = set(), []
     for p in sorted((ROOT / "tools").glob("*.py")):

@@ -599,7 +599,11 @@ def test_現行仕様書は業務ルールを業務ごとのシートにする(t
     res = render.render(root, out)
     assert not res["errors"], res["errors"]
     page = one(out, "DOC-R05", "html").read_text(encoding="utf-8")
-    assert "ORD001 27-29 行" in page and "根拠なし → C-LA-01" in page and "確認済（客先担当A 2026-12-22）" in page and "75%" in page and "次の回で復元する" in page
+    assert "ORD001 27-29 行" in page and "根拠なし → C-LA-01" in page and "確認済（客先担当A 2026-12-22）" in page and "次の回で復元する" in page
+    cells = lambda tr: [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"(?s)<t[hd][^>]*>(.*?)</t[hd]>", tr)]
+    table = next(t for t in re.findall(r"(?s)<table[^>]*>.*?</table>", page) if "覆っていない行の率（%）" in t)
+    head, *rows = [cells(tr) for tr in re.findall(r"(?s)<tr[^>]*>.*?</tr>", table)]
+    assert [r[head.index("覆っていない行の率（%）")] for r in rows if r[0] == "ORD001"] == ["75"]
     assert "OLDRPT" in page and "移さない: 廃止（帳票を作らない）" in page and "分母から外した資産は 1 件（廃止 1）" in page
     from openpyxl import load_workbook
     wb = load_workbook(one(out, "DOC-R05", "xlsx"))
@@ -712,7 +716,7 @@ def test_内部の問合せは客先向けの成果物に出さず_社内用の�
             assert secret not in spec_check._plain(spec_check._out_text(p)), p.name
     r01 = " ".join(spec_check._out_text(p) for p in out.rglob("*") if "DOC-R01_業務要件" in p.name and p.suffix in (".html", ".pptx")
                    and "_レビュー" not in p.parts)
-    assert "INQ-002" not in r01 and "社内確認中" in r01                        # 他の文書から引いた内部の問合せの ID は出さない
+    assert "INQ-002" not in r01 and "社内確認中" not in r01                        # 他の文書から引いた内部の問合せの ID は出さない
     repo = spec_check.Repo(root, spec_check.Report())
     spec_check.check_internal_exposure(repo, repo.rep)
     assert not repo.rep.errors

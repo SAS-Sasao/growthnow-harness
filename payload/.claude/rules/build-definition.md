@@ -17,7 +17,7 @@ paths:
 |---|---|
 | 裏側が Python でないか、置き場所が `src/` でない | その部品の全部の欄 |
 | 画面が React と TypeScript でないか、置き場所が `src/web/` でない | その部品の全部の欄 |
-| DB が PostgreSQL でない | 使う部品の `env.services` と入口 `db_reset`。表の作成の文は `own_ddl` |
+| DB が PostgreSQL でない | 使う部品の `env.services` と入口 `db_reset`。表の作成の文は、部品の根の下に置いて分類 `other` に当て、`own_ddl` でも指す（根に書いていない `db/` に置くと、どの担当も書けない） |
 | 画面だけ、または裏側だけが同梱の組み合わせと同じ | 同じ側は `bundle: react-web` か `bundle: python-api` の 1 行 |
 
 迷ったら書く。定義の無いまま別の技術のファイルを置くと、守りも試験もそのファイルを見ない。

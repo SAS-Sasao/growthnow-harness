@@ -680,7 +680,7 @@ items:
 
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
 
-`tools/gen_ddl.py` が作る DDL は PostgreSQL の書き方である。ほかの DB では、表の作成の文を案件が持ち、作り方の定義の `own_ddl` に場所と理由を書く（設計とは照らさない）。
+`tools/gen_ddl.py` が作る DDL は PostgreSQL の書き方である。ほかの DB では、表の作成の文を案件が部品の根の下に持ち、作り方の定義の `own_ddl` に場所と理由を書く（書くのは `env-engineer`。設計とは照らさない）。
 
 ```yaml
 id: EN-001

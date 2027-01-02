@@ -987,12 +987,14 @@ subsystems_common:                    # 共通の部分（任意）
 meta:
   title: 技術スタックの案
   renders_to: [{doc: DOC-R02, part: "5"}]
+fit_required: true                     # 全部の行に fit（置き場所で動くかを照らす値）を求める印。新しい案件では消さない。形は design-docs の schemas.md
 items:
   - id: TS-01
     layer: 開発の環境                  # 開発の環境 / 言語 / 画面 / API / RDB / バッチ / 認証 / 帳票 / 監視 / 実行の基盤 など
     choice: Ubuntu + Docker（Docker Compose）
     status: 案                         # 案 / 確定（確定は設計チーム）
     default: true                      # 既定のまま
+    fit: {place: [local]}              # 置き場所の行は place。案の段では、誤りも知らせるだけ
     candidates: [Ubuntu + Docker]
     reason: 既定
     rejected: []
@@ -1003,6 +1005,7 @@ items:
     choice: PostgreSQL 17
     status: 案
     default: true
+    fit: {tech: [postgresql@17]}       # 技術の行は 番号@版
     reason: 既定。受注から請求までを 1 つのトランザクションで守る（NF-13）
     rejected: ["MySQL: 既定から外す理由が無い"]
     nf: [NF-13]

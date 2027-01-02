@@ -65,6 +65,7 @@ import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
 import tailor
+import tech_fit
 import wbs_uid
 import deliverable_paths as DP
 import doc_layout as DL
@@ -159,7 +160,10 @@ LABELS.update({"dev_total": "開発費"})
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
-FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
+FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"},
+               # fit（置き場所で動くかを照らす値）は文書に出さないので、空の原本の書き方の説明だけに使う
+               "tech-stack.yaml": {"tech": "技術の番号と版（java@21 の形。表に無ければ other）", "at": "その技術を置く場所の番号（aws-ecs など）",
+                                   "place": "この行が表す置き場所の番号（技術の行には書かない）", "none": "技術でも置き場所でもない理由（ほかの欄と一緒に書かない）"}}
 # 受入テスト仕様書（DOC-T09。docs/02-design/06-tests/acceptance-tests.yaml）
 FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方", "who": "受入テストを行う人", "support": "開発側の支え",
                                         "accept": "受け入れの判定", "items": "シナリオ", "process": "業務", "actor": "行う人",
@@ -556,7 +560,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
-                    out[rel] = wbs_uid.hidden(REV.gate_words(load(p))) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出し、変わらない印は出さない
+                    out[rel] = wbs_uid.hidden(REV.gate_words(load(p))) if p.name == "plan.yaml" else tech_fit.hidden(load(p)) if p.name == "tech-stack.yaml" else load(p)   # フェーズゲートの版は呼び名で出し、変わらない印は出さない。技術スタックの照らす欄（fit）も出さない
     return kickoff.attach(out)   # PJ 開始前の取り決めを PJ 計画の原本に添える（PJ 計画書のコミュニケーションの節。tools/kickoff.py）
 
 

@@ -38,14 +38,15 @@ paths:
 
 ## 置き場所で動くかの照らし
 
-技術を選んだら、`uv run python tools/tech_fit.py check` で、公式の頁から作った対応の表（`templates/standards/tech-fit.yaml`）と照らす。結果は 使える・条件つき・使えない・未確認 の 4 つ。
+技術を選んだら、行に `fit`（表の番号と版。形は design-docs の schemas.md）を書き、`uv run python tools/tech_fit.py check` で、公式の頁から作った対応の表（`templates/standards/tech-fit.yaml`）と照らす。結果は 使える・条件つき・使えない・未確認 の 4 つ。
 
 | 段 | すること |
 |---|---|
 | RFP を受けたとき | `uv run python tools/tech_fit.py rfp <RFP のファイル>`。条件つき・使えない・未確認の組を、問合せの候補か提案の前提に書く |
-| 要件定義の案 | `check`。使えない組は、案を変えるか、理由を `reason` に書く |
-| 設計の確定 | `check`。使えない組は凍結で止まる（spec_check の TF1）。使うと決めたときだけ、決定の記録を起こして `fit.accept` に書く |
+| 要件定義の案 | `draft` で `fit` の下書きを出し、確かめて書いてから `check`。使えない組は、案を変えるか、理由を `reason` に書く |
+| 設計の確定 | 版を 1 つに決めて `check`。使えない組と `fit` の誤りは凍結で止まる（spec_check の TF1。部分の凍結でも止まる）。使うと決めたときだけ、決定の記録を起こして `fit.accept` に書く |
 
 - **未確認を「使える」と書かない。** 道具が出す頁を読み、見つけた文・URL・日付を `docs/00-project/tech-fit.yaml` の `rows` に書いて、もう一度打つ。記憶で埋めない
 - 条件つきの条件（ベータ・コンテナで出す・期限など）は、`reason` か決定の記録に写す
-- 道具は `choice` の名前を読む。読み違い・置き場所が複数ある案件は、行に `fit` で決まった値を書く（形は design-docs の schemas.md）
+- **止める・通すは `fit` の値だけで決まる。** `draft` の下書きは文から名前を読んだだけなので、`choice` と見比べてから書く。部品ごとに置き場所が違うときは、`at` に書く。表に無い物を `none` にしない（`other` と `name` で書き、未確認として残す）
+- 「文に出る名前が fit に無い」の知らせは止まらない。凍結の前に 1 つずつ見る

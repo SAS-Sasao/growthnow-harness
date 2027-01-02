@@ -863,10 +863,16 @@ def test_起こし直しても_見本データの件数は増えない(tmp_path)
 @pytest.mark.parametrize("seconds", ["0.3", "2"])
 def test_裏へ回って先に終わる入口を_up_でも残さない(tmp_path, seconds):
     port = project(tmp_path, start=f"#!/bin/sh\n'{sys.executable}' apps/api/app.py &\nsleep {seconds}\nexit 0\n")
-    p = cli(tmp_path, "up")
-    assert p.returncode in ((1,) if seconds == "0.3" else (0, 1))        # 見ている間に終わったら落とす
-    assert gone(port)                                                    # 後で終わっても、残った子は止まる
+    cli(tmp_path, "up")                                  # 終わりの値は、入口が終わるのが見ている間かどうかで変わる（次の試験で見る）
+    assert gone(port)                                    # 残った子は、見張りが止める
     assert cli(tmp_path, "down").returncode == 0
+
+
+def test_up_が見ている間に入口が終われば_起こしたと言わない(tmp_path):
+    port = with_db(tmp_path, seed="#!/bin/sh\nsleep 3\n", start=f"#!/bin/sh\n'{sys.executable}' apps/api/app.py &\nsleep 1.5\nexit 0\n")
+    p = cli(tmp_path, "up")
+    assert p.returncode == 1 and "終了コード 0" in p.stderr and "前に出たまま" in p.stderr and "起こした" not in p.stdout, p.stdout + p.stderr
+    assert gone(port)
 
 
 def test_down_は_番号が空かなければ_止めたと言わず記録を残す(tmp_path):

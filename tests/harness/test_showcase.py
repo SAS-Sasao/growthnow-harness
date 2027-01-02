@@ -42,3 +42,27 @@ def test_これからの物には_版が付いている():
 def test_頁の中の手順書への入口が_実在する():
     for name in re.findall(r'href="\./([\w.-]+\.html)"', page()):
         assert (ROOT / "docs" / name).is_file(), name
+
+
+def test_引いた台帳の検査の文は_道具が出す文と同じ():
+    shown = [html.unescape(re.sub(r"<[^>]+>", "", x)) for x in re.findall(r"(?s)<q>(.*?)</q>", page())]
+    source = (ROOT / "payload/tools/feedback_ledger.py").read_text(encoding="utf-8")
+    assert shown and all(x in source for x in shown), shown
+
+
+def test_立体を描けない時と印刷の時の_止まった絵が場面ごとにある():
+    scenes = re.findall(r'(?s)<section[^>]*data-scene="\d+".*?</section>', page())
+    assert len(scenes) == 7
+    for x in scenes:
+        assert re.search(r'<img class="still" alt="[^"]{10,}" src="data:image/', x), x[:60]
+
+
+def test_点線の環の数は_これからの物の数と同じ():
+    route = re.search(r'(?s)<ol class="route".*?</ol>', page())[0]
+    rings = re.search(r"PLAN = \[([\d., ]+)\]", page())[1].split(",")
+    assert len(rings) == route.count("<li>")
+
+
+def test_測っていない効き目と_言い切りを書かない():
+    text = re.sub(r"(?s)<style.*?</style>|<script.*?</script>|<!--.*?-->|<[^>]+>", "", page())
+    assert re.findall(r"必ず|完全に|ゼロ|[\d.]+ ?倍|[\d.]+ ?[%％]|世界初|業界", text) == []

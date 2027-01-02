@@ -328,7 +328,7 @@ items:
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（10 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
+| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（9 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下と、入口の頁と図（`docs/index.html`・`docs/img/guide-entry*`）を変えた PR は全部を回す |
 | main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
 | 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |

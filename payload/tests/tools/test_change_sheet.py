@@ -121,6 +121,17 @@ def test_残している値の理由が漢字で終わって並んでも_見た�
     assert not [i for i in rep.issues if "中身" in i["where"]]
 
 
+def test_エンティティの決めで残した値も_もう残している値に出す(tmp_path):
+    """残す先の項目の理由は master_values に書くので、snapshot が無い。"""
+    root = case(tmp_path)
+    p = root / "specs/design/main/entities/EN-001.yaml"
+    p.write_text(p.read_text(encoding="utf-8")
+                 + "  - {name: 倉庫, column: warehouse_code, type: string(4), master_values: {keep: [倉庫名], into: [出荷時の倉庫名], when: 出荷した時, reason: 出した倉庫を後から確かめるため}}\n"
+                 + "  - {name: 出荷時の倉庫名, column: shipped_warehouse_name, type: string(40)}\n", encoding="utf-8")
+    text = flat("".join(str(c) for sheet in load_workbook(built(root)) for r in sheet.iter_rows(values_only=True) for c in r if c))
+    assert flat("出荷時の倉庫名") in text and flat("出した倉庫を後から確かめるため") in text
+
+
 def summary(p):
     return {r[0]: r[1:4] for r in load_workbook(p)["3.判断ごとのまとめ"].iter_rows(min_row=5, values_only=True) if r[0]}
 

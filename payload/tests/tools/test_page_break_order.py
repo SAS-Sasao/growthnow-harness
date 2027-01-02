@@ -123,7 +123,7 @@ def _shaped(tmp: pathlib.Path, seed: int) -> tuple[pathlib.Path, pathlib.Path]:
     return root, next(p for p in EB.build_it(root, root / "b", today="2028-02-16") if "_IT-01_" in p.name)
 
 
-HEAD = re.compile(r"【|行 .*（.+い行）$|行 .*（変わった行）$|（IT|手順（|期待値と結果|No\.$|差$|新しい行$|変わった行$|消えた行$")
+HEAD = re.compile(r"【|.*（続き）$|行 .*（.+い行）$|行 .*（変わった行）$|（IT|手順（|期待値と結果|No\.$|差$|新しい行$|変わった行$|消えた行$")
 
 
 def _lonely(path: pathlib.Path) -> list[tuple]:
@@ -168,3 +168,83 @@ def test_写しのすぐ下で頁が切れるときは_写しの題まで上げ�
     ws.row_dimensions[11].height = 30
     EB._fix_breaks(ws, 11)
     assert [int(b.id) for b in ws.row_breaks.brk] == [10]
+
+
+# ---------------------------------------------------------------- 1 頁に入らない表・ログの続きの頁にも、題と見出しを置く
+def _pages(ws) -> list[int]:
+    pics = [i.anchor._from.row + 1 for i in ws._images]
+    return DL.page_starts(ws, max([ws.max_row, *pics]), DL.page_room_pt(ws, EB.PRINT_SCALE))
+
+
+def _line(ws, r: int) -> list[str]:
+    return [str(ws.cell(row=r, column=c).value or "") for c in range(1, 5)]
+
+
+DB_HEAD = ["差", "列", "前", "後"]
+
+
+def _headless(path: pathlib.Path) -> list[tuple]:
+    """題の無いまま始まる頁。画像で始まる頁も、題の行から始まる。表の行が続く頁は、題の下に見出しの行も要る。"""
+    out = []
+    for ws in [w for w in load_workbook(path) if w.title.startswith("2-")]:
+        top = next((r for r in range(1, ws.max_row + 1) if _line(ws, r)[0].startswith("【")), ws.max_row + 1)   # 証跡の始まり（上の項目の表は、見出しの行を持たない）
+        for s in [s for s in _pages(ws)[1:] if s >= top]:
+            if not any(_line(ws, s)) and s not in [i.anchor._from.row + 1 for i in ws._images]:   # 塊の間の空きの 1 行が頁の頭に来てもよい（次の行は題）
+                s += 1
+            if not EB._is_lead(ws, s):
+                out.append((ws.title, s, _line(ws, s)))
+            elif _line(ws, s)[0].startswith("行 ") and _line(ws, s)[0].endswith("（続き）") and EB.ST.in_own_table(ws.cell(row=s + 1, column=1)) and _line(ws, s + 1) != DB_HEAD:
+                out.append((ws.title, s, "見出しの行が無い"))
+            elif _line(ws, s) == DB_HEAD:
+                out.append((ws.title, s, "題が無い"))
+    return out
+
+
+@pytest.mark.parametrize("group", range(6))
+def test_60_通りの形で_続きの頁も題と見出しから始まる(tmp_path, group):
+    bad = {}
+    for seed in range(group * 10, group * 10 + 10):
+        if got := _headless(_shaped(tmp_path / str(seed), seed)[1]):
+            bad[seed] = got
+    assert bad == {}
+
+
+def _wide(tmp: pathlib.Path, rows: int = 3, same: int = 0) -> pathlib.Path:
+    """1 行が 1 頁に入らない表（90 列）が並び、その下に期待値の画面が続く成績書。"""
+    root = TE.data_project(tmp)
+    d = TE._db_run(root)
+    row = lambda i: {"order_no": f"J{i:07d}"} | {f"col_{j}": f"値{i}-{j}" for j in range(90)}   # noqa: E731
+    kept = [row(100 + i) for i in range(same)]
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "order_no = 'J1'", "key": ["order_no"], "before": kept,
+                                                                      "after": kept + [row(i) for i in range(rows)]}]}, ensure_ascii=False), encoding="utf-8")
+    TE.seal(root, d)
+    return next(p for p in EB.build_it(root, root / "b", today="2028-02-16") if "_IT-01_" in p.name)
+
+
+@pytest.mark.parametrize("same", [0, 2])
+def test_続きの頁を足しても_表の行は漏れも重なりも無く_結合と画面の位置がそろう(tmp_path, same):
+    book = _wide(tmp_path, same=same)
+    ws = next(w for w in load_workbook(book) if w.title.startswith("2-1.P1"))
+    got = [_line(ws, r)[3] for r in range(1, ws.max_row + 1) if re.match(r"値\d+-\d+$", _line(ws, r)[3])]
+    assert got == [f"値{i}-{j}" for i in range(3) for j in range(90)]
+    more = [r for r in range(1, ws.max_row + 1) if re.match(r"行 .*（続き）$", _line(ws, r)[0])]
+    assert len(more) >= 3 and {r for r in more} <= set(_pages(ws))
+    for r in more:
+        assert "新しい行" in _line(ws, r)[0] and _line(ws, r + 1) == DB_HEAD and EB._is_lead(ws, r + 1)
+    joined = {(m.min_row, m.min_col, m.max_col) for m in ws.merged_cells.ranges}
+    for r in range(1, ws.max_row + 1):
+        if _line(ws, r) == DB_HEAD or re.match(r"値\d+-\d+$", _line(ws, r)[3]):
+            assert (r, 4, 5) in joined, r
+        elif r in more or _line(ws, r)[0].startswith("【"):
+            assert (r, 1, 5) in joined, r
+    assert ws._images
+    for i in ws._images:   # 画面は、その題のすぐ下にある
+        assert _line(ws, i.anchor._from.row)[0].startswith("【画面】"), i.anchor._from.row
+    assert _lonely(book) == [] and wrong(book) == [] and _headless(book) == []
+
+
+def test_一頁に入る表には_続きの題を付けない(tmp_path):
+    root = TE.data_project(tmp_path)
+    TE._db_run(root)
+    for ws in load_workbook(next(p for p in EB.build_it(root, root / "b", today="2028-02-16") if "_IT-01_" in p.name)):
+        assert not [r for r in range(1, ws.max_row + 1) if re.match(r"(行 |【).*（続き）$", str(ws.cell(row=r, column=1).value or ""))]

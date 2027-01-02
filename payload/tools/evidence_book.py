@@ -941,7 +941,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
         if meta.get("finished") and ((end := EC.started_at({"started": meta["finished"]})) is None or run["at"] and end < run["at"]):
             add("error", f"{where}/run.json", f"回の頭の finished（{meta['finished']}）が、時差の付いた ISO 8601 でないか、started より前", n, why="回の終わりの時刻が合わない")
         for lost in seen.get((str(meta.get("spec_tag")), str(meta.get("commit"))), []):
-            add("error", f"{where}/run.json", f"回の頭の{lost}が、この Git に無い（書き間違いか、取り込んでいない版。git fetch --tags で取り込んでも無ければ、正しい版で取り直す）", n, why=f"{lost}が Git に無い")
+            add("error", f"{where}/run.json", f"回の頭の{lost}が、この Git に無い（書き間違いか、取り込んでいない版。git fetch --tags で取り込んでも無ければ、正しい版で取り直す）", n, why=f"{lost.strip()}が Git に無い")
         odd = sorted(set(meta) - set(RUN_ALL_KEYS))
         if odd:
             add("warn", f"{where}/run.json", f"回の頭の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら表紙に出ない。"
@@ -1703,8 +1703,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     for y in range(1, last + 1):   # 高さの無い行は、表示する側が字体から高さを決め、頁の切れ目が見込みとずれる
         if ws.row_dimensions[y].height is None:
             ws.row_dimensions[y].height = DL.DEFAULT_ROW_PT
-    _page_groups(ws, groups)
-    _fix_breaks(ws, last)
+    _fix_breaks(ws, last + _page_groups(ws, groups))
     return ws.title
 
 
@@ -1765,12 +1764,82 @@ def _units(ws, kind: str, first: int, core: int, last: int) -> list[tuple[int, i
     return [(a, min(b, core) if b == last else b - 1, b) for a, b in zip(tops, ends)]
 
 
-def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]) -> None:
+def _open_rows(ws, at: int, n: int) -> None:
+    """at 行目の前に n 行を空け、下のセル・結合・行の高さ・画像をずらす（openpyxl の insert_rows は、セルしか動かさない）。
+    at より下の改頁はまだ無い（頁は上から割り付ける）。"""
+    end = ws.max_row
+    joined = [m for m in ws.merged_cells.ranges if m.min_row >= at]
+    for m in joined:   # 置き場所で照らす集合なので、外してからずらす
+        ws.merged_cells.ranges.remove(m)
+    ws.move_range(f"A{at}:{chr(64 + ws.max_column)}{end}", rows=n)
+    for m in joined:
+        m.shift(row_shift=n)
+        ws.merged_cells.ranges.add(m)
+    last = max(end, *ws.row_dimensions)   # 画像のかかる行は、セルが無くても高さを持つ
+    hs = {r: ws.row_dimensions[r].height for r in range(at, last + 1)}
+    for r, h in hs.items():
+        ws.row_dimensions[r + n].height = h
+    for i in ws._images:
+        col, row = re.fullmatch(r"([A-Z]+)(\d+)", i.anchor).groups()   # 保存するまでは「A12」の形
+        if int(row) >= at:
+            i.anchor = f"{col}{int(row) + n}"
+
+
+def _more_head(ws, at: int, title: int, head: int | None) -> int:
+    """続きの頁の頭に、題（title 行の文に「（続き）」）と、表なら見出しの行（head 行の写し）を足す。返すのは足した行の数。"""
+    n, ncol = 2 if head else 1, len(PAT_COLS)
+    _open_rows(ws, at, n)
+    text = "".join(str(ws.cell(row=title, column=1).value).split("\n"))
+    _head(ws, at, f"{text}（続き）", ncol)
+    if not str(ws.cell(row=at, column=1).value).endswith("（続き）"):   # 題が行の上限で切れた
+        _head(ws, at, f"{text[:60]}…（続き）", ncol)
+    if head:
+        for c in range(1, ncol + 1):
+            a, b = ws.cell(row=head, column=c), ws.cell(row=at + 1, column=c)
+            if c <= 4:
+                _cell(ws, at + 1, c, a.value)
+            ST.excel_same(a, b)
+            if ST.in_own_table(up := ws.cell(row=at - 1, column=c)):   # 前の頁の最後の行の下にも、表の終わりの線を引く
+                ST.excel_close(up, a)
+        ws.merge_cells(start_row=at + 1, end_row=at + 1, start_column=4, end_column=ncol)
+        ws.row_dimensions[at + 1].height = ws.row_dimensions[head].height
+    return n
+
+
+def _split_unit(ws, first: int, core: int, room: float) -> int:
+    """1 頁に入らない単位（DB の 1 行の表・長いログ）を行の間で切り、続きの頁に題と見出しを置く。返すのは足した行の数。"""
+    body = first
+    while body < core and (_is_lead(ws, body) or ws.cell(row=body, column=1).value is None and not ST.in_own_table(ws.cell(row=body, column=1))):
+        body += 1
+    head = body - 1 if ST.in_own_table(ws.cell(row=body - 1, column=1)) else None
+    title = body - 2 if head else body - 1
+    used = DL.rows_pt(ws, DL.page_starts(ws, body, room)[-1], body)
+    added, r = 0, body + 1
+    while r <= core + added:
+        h = ws.row_dimensions[r].height or DL.DEFAULT_ROW_PT
+        if used + h <= room:
+            used += h
+            r += 1
+            continue
+        gap = r
+        while not ST.in_own_table(ws.cell(row=r, column=1)) and ws.cell(row=r, column=1).value is None and r < core + added:
+            r += 1   # 空きの行から次の頁にしない
+        n = _more_head(ws, r, title, head if ST.in_own_table(ws.cell(row=r, column=1)) else None)
+        _break_before(ws, r, gap, room)
+        added += n
+        used = DL.rows_pt(ws, r, r + n)   # 題・見出しと、続きの 1 行目
+        r += n + 1
+    return added
+
+
+def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]) -> int:
     """証跡の頁の切れ目。1 つの手順（期待値）の画面・ログ・DB は、入るなら同じ頁に置く（入らなければその手順の前で頁を改める）。
     最初の手順は、期待値の表の下の空きに入るなら続けて置く。1 頁に入らない手順は、画像・ログ・DB の行ごとの表を単位に
-    次の頁へ送り、単位の途中では切らない（1 頁を超える単位だけは頁をまたぐ）。見た目の 3"""
+    次の頁へ送り、単位の途中では切らない（1 頁を超える単位だけは頁をまたぎ、続きの頁に題と見出しを置く）。見た目の 3
+    返すのは、続きの頁の題と見出しで増えた行の数。"""
     if not groups:
-        return
+        return 0
+    more = 0   # ここまでに足した行の数。下の塊の行の番号は、この数だけずれる
     room = DL.page_room_pt(ws, PRINT_SCALE)
     top = groups[0][1][0][1]
     gap = top - 1   # 前の塊の下の空きの行の始まり
@@ -1780,7 +1849,7 @@ def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]
     else:
         used = DL.rows_pt(ws, DL.page_starts(ws, top - 1, room)[-1], top - 1)   # 表の終わった頁で、もう使った高さ
     for _, spans in groups:
-        first, core, last = spans[0][1], spans[-1][2], spans[-1][3]
+        first, core, last = spans[0][1] + more, spans[-1][2] + more, spans[-1][3] + more
         need = DL.rows_pt(ws, first, core)   # 頁の下の端に来る空きの行は数えない
         if used > 0 and used + need > room:
             _break_before(ws, first, gap, room)
@@ -1789,13 +1858,21 @@ def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]
         if need <= room:
             used += DL.rows_pt(ws, first, last)
             continue
-        at = first
-        for a, c, b in (u for span in spans for u in _units(ws, *span)):
-            h = DL.rows_pt(ws, a, c)
-            if used > 0 and (h <= room < used + h or h > room and used + _lead_pt(ws, a, c) > room):   # 1 頁に入らない表も、題と見出しと 1 行目は続けて置く
-                _break_before(ws, a, at, room)
-            at = c + 1
-            used = DL.rows_pt(ws, DL.page_starts(ws, b, room)[-1], b)
+        at, was = first, more
+        for kind, *rows in spans:
+            base = more
+            for unit in _units(ws, kind, *(y + base for y in rows)):
+                a, c, b = (y + more - base for y in unit)
+                h = DL.rows_pt(ws, a, c)
+                if used > 0 and (h <= room < used + h or h > room and used + _lead_pt(ws, a, c) > room):   # 1 頁に入らない表も、題と見出しと 1 行目は続けて置く
+                    _break_before(ws, a, at, room)
+                if kind != "img" and h > room:
+                    n = _split_unit(ws, a, c, room)
+                    more, c, b = more + n, c + n, b + n
+                at = c + 1
+                used = DL.rows_pt(ws, DL.page_starts(ws, b, room)[-1], b)
+        gap = core + more - was + 1
+    return more
 
 
 def level_folder(level: str) -> str:
@@ -1984,6 +2061,9 @@ def _other_commit(jpath: pathlib.Path, head: str) -> str:
     return f"回の頭の commit（{head[:12]}）と、結果を作った時の commit（{'・'.join(other)}）が違う（回の頭を使い回している。{again}）" if other else ""
 
 
+UNSAVED = "未確認（コミットしていない直しがある）"
+
+
 def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト}。check も成績書もここを通る。
     OK は、今の仕様のケースの控えを持つ回の頭と、その後に回った JUnit の記録がそろったときだけ。"""
@@ -2030,8 +2110,13 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
         errors.append(f"ケースの番号が重なっている（{'・'.join(dup[:10])}。どちらの結果か分からない）")
     if changed and not why:
         errors.append(f"実施の後に仕様が変わったか、控えの無いケース {len(changed)} 件（{'・'.join(changed[:10])}。unit-head から回し直す）")
+    unsaved = bool(meta.pop("dirty", False))
+    try:
+        unsaved |= any(x.get("name") == "dirty" for x in ET.parse(jpath).getroot().iter("property")) if jpath.exists() else False
+    except ET.ParseError:
+        pass
     for u, g in got.items():
-        w = why or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
+        w = why or (UNSAVED if unsaved else "") or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
         if w and g["result"] == "OK":
             got[u] = {**g, "result": "未実施", "message": w}
     lost = [c["test"] for c in loose if c["result"] == "NG"]
@@ -2042,6 +2127,8 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     except ET.ParseError:
         n_leak = 0
     warns = [f"junit.xml の {n_leak} 件のテストに、伏せていない値（メール・電話・認証の情報らしい形）がある。成績書には伏せて出した。junit.xml は渡さない"] if n_leak else []
+    if unsaved:
+        warns.append(f"単体テストは{UNSAVED}。合格した {sum(g.get('message') == UNSAVED for g in got.values())} 件は、どの版の結果か決まらないので合格に数えない（コミットしてから unit-head と pytest を回し直す）")
     return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose}
 
 

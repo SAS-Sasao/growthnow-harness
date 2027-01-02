@@ -3009,7 +3009,7 @@ def check_operation_docs(repo: "Repo", rep: Report):
     import ops_docs
     import stage_report
     cat = repo.catalog or {}
-    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
+    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root) + stage_report.check_plan(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
                          (doc_due.PHASES, lambda: doc_due.check(repo.root, cat))):
         try:
             found = look()

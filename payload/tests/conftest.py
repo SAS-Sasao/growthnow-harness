@@ -96,7 +96,7 @@ def _stack_apps():
     from stacks.outside import Apps
     apps = Apps(pathlib.Path(__file__).resolve().parents[1])
     yield apps
-    apps.stop()
+    apps.finish()
 
 
 @pytest.fixture

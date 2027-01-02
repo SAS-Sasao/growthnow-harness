@@ -1220,7 +1220,7 @@ def check_unit_spec(repo: Repo, rep: Report):
     if not need and not repo.units:
         return
     have: dict[str, int] = {}
-    untitled: dict[str, list[str]] = {}
+    untitled: list[tuple[str, str]] = []
     for where, ut in repo.units:
         src = ut.get("from", "")
         have[src] = have.get(src, 0) + 1
@@ -1229,10 +1229,11 @@ def check_unit_spec(repo: Repo, rep: Report):
         if empty(ut.get("expected")):
             rep.err("U2", where, f"{ut.get('id')} に期待値が無い")
         if empty(ut.get("name")) and empty(ut.get("from")):
-            untitled.setdefault(where, []).append(str(ut.get("id")))
-    for where, ids in untitled.items():
-        rep.warn("U7", where, f"題（name）も出どころ（from）も無いケースが {len(ids)} 件（{'・'.join(ids[:5])}{' ほか' if len(ids) > 5 else ''}）。"
-                              "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く")
+            untitled.append((where, str(ut.get("id"))))
+    if untitled:
+        rep.warn("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本。"
+                                      f"{'・'.join(i for _, i in untitled[:5])}{' ほか' if len(untitled) > 5 else ''}）。"
+                                      "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く")
     for src, n in sorted(need.items()):
         if have.get(src, 0) < n:
             (rep.err if repo.units else rep.warn)(

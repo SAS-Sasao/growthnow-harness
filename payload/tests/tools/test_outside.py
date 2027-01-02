@@ -744,6 +744,28 @@ def test_最後のシナリオの要求の後に落ちた部品も_見逃さな�
     assert "1 error" in p.stdout and "終了コード 3" in p.stdout, p.stdout
 
 
+@pytest.mark.parametrize("late", [0.02, 0.2])
+def test_最後のシナリオの後_少し遅れて落ちた部品も_見逃さない(tmp_path, late):
+    """返事の後、落ち終わるまでに間がある部品。その間は生きているかの問いに応えるので、シナリオの終わりの 1 回だけでは見逃す。"""
+    project(tmp_path)
+    app_file = tmp_path / "apps/api/app.py"
+    text = app_file.read_text(encoding="utf-8")
+    assert text.count("os._exit(3)") == 1
+    app_file.write_text(text.replace("os._exit(3)", f"__import__('threading').Timer({late}, os._exit, [3]).start(); return"), encoding="utf-8")
+    write(tmp_path, TEST, "def test_a(outside):\n    assert outside.http('GET', '/die').text == 'bye'\n")
+    p = pytest_in(tmp_path)
+    assert "1 error" in p.stdout and "終了コード 3" in p.stdout, p.stdout
+    assert contract(tmp_path) != []
+
+
+def test_終わりまで動いていた部品は_落ちたと言わずに止める(tmp_path):
+    port = project(tmp_path)
+    write(tmp_path, TEST, "def test_a(outside):\n    assert outside.http('GET', '/health').text == 'ok'\n")
+    p = pytest_in(tmp_path)
+    assert p.returncode == 0 and "1 passed" in p.stdout, p.stdout
+    assert gone(port)
+
+
 def test_部品に渡す環境変数は_動くのに要る物と定義に書いた物だけ(tmp_path, monkeypatch):
     """実装から結果の置き場所や、試験の中かどうかが見えると、試験のときだけ違う動きができる。手元の接続の値と鍵も渡さない。"""
     hidden = ("RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SKIP_E2E", "GITHUB_TOKEN", "GITHUB_ENV", "GH_TOKEN", "ACTIONS_RUNTIME_TOKEN", "DATABASE_URL", "PYTHONPATH", "OTHER_MODE")

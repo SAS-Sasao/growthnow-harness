@@ -181,6 +181,84 @@ PR の CI は、UT を新しく確定したコミットを全部取り出し、�
 - `app` の job は、シナリオが部品を外から叩けるように、全部の部品の用意を先にする。部品の DB のつなぐ先は、ほかの段に渡さない
 - 毎晩の検査も、部品の用意と試験を回す。画面の試験（`tests/e2e/`）の前は、台本 `docker/e2e-up.sh` があればそれを、無ければこの定義の入口でアプリを起こす。取り寄せる道具の新しい版で動かなくなったことが分かる
 
+## 適合の試し
+
+定義と入口が正しく書けていても、守りが本当に効くかは別である。入口が失敗を飲み込めば、落ちた試験は見えない。適合の試しは、正しい変更と悪い変更を案件の写しの中で 1 つずつ当て、正しい物が通り、悪い物を決めた守りが止めるかを見る。技術の名前は見ない。
+
+| 命令 | すること |
+|---|---|
+| `uv run python tools/stacks/conform.py run <部品>` | 部品 1 つで全部の件を走らせる。`--all` で、自分で書いた部品の全部 |
+| `… run <部品> --only K01,K21` | 選んだ件だけを走らせる。直す間に使う。選んだ時の結果は「使える」にならない |
+| `… run <部品> --json <ファイル>` | 件ごとの結果と、技術スタックの行ごとの合否（`rows`）を書く |
+
+件の一覧は `tools/stacks/conform-cases.yaml` にある。案件の実装・試験・仕様・シナリオ・確定の一覧・許しの記録は写しから外すので、案件の進み具合によらない。案件のファイルと Git には触らない。結果は使い回さず、毎回走らせる。
+
+CI では、自分で書いた部品 1 つに 1 組の job `conform` が、PR ごとに走らせる（上限 30 分。1 つの部品の件は合わせて 25 分まで）。例の無い部品は「未確認」で不合格になるので、例は入口と同じ環境の PR に入れる。
+
+1 つの部品で、試験の入口を 30〜40 回、組み立ての入口を 15〜18 回起こす。1 回の平均が 25 秒を超える技術では、正しい定義でも時間の上限に達する事がある。その時は、どの件の前で止まったか・長かった件・延ばす所が出る。CI の上限は、GitHub の変数 `CONFORM_MINUTES` に job の分を書いて延ばす（例: `gh variable set CONFORM_MINUTES --body 60`。件の上限は、その 5 分前になる）。書けるのは 6 から 360 までの整数で、360 は GitHub の用意する機械で job が動ける上限である。手元では `--limit <秒>` で延ばす。1 件終わるたびに 1 行出るので、途中で切れても進んだ所が分かる。
+
+### 例を書く
+
+書く担当は `env-engineer` で、入口と一緒に人の承認を得る。`script/gn/<部品>/conform/` の下の 5 つのフォルダに、リポジトリの直下からのパスのまま置く。中身は「数に 1 を足す処理」1 つと、その試験 2 件である。点検の入口（`entry.lint`）のある部品は `lint/` を、起動の入口（`entry.start`）のある部品は `app/` と `scenario/` を足す。
+
+| フォルダ | 中身 |
+|---|---|
+| `skeleton/` | 骨組み。未実装の印（`red.marker`）で落ちる。`red.skeleton: true` の部品だけ |
+| `impl/` | 正しい実装。注記の行に `{{note}}` を 1 つ書く |
+| `test/` | 正しい試験 2 件 |
+| `typo/` | 無い名前を呼ぶ試験 2 件。題と番号は `test/` と同じ形で書く |
+| `skip/` | 飛ばす試験 2 件 |
+| `lint/` | 点検の入口のある部品だけ。組み立ては通り、点検の道具だけが止める違反が 1 つある実装。`impl/` と同じパスに置く |
+| `app/` | 起動する部品だけ。`skeleton/` か `impl/` に重ねると起きて、その処理を外から呼べるアプリ |
+| `scenario/` | 起動する部品だけ。シナリオ 1 本（`specs/features/` の下の `{{name}}.feature`）と、外から叩く手順（`tests/steps/` の下の `test_` で始まるファイル） |
+
+パスと中身の穴は、件ごとに違う値に替わる。
+
+| 穴 | 入る物 | 要る所 |
+|---|---|---|
+| `{{name}}`・`{{Name}}` | 機能の名前（小文字の英数字）・頭だけ大文字にした物 | 全部。パスにも入れ、2 つ目の機能が上書きしない形にする |
+| `{{ut1}}`・`{{ut2}}` | UT の番号の数字。題に `UT-{{ut1}}` か `UT_{{ut1}}` と書く | `test`・`typo`・`skip` |
+| `{{nonce}}` | 試験の題に入れる英数字 | `test` |
+| `{{n1}}`・`{{n2}}` | 渡す数（5 桁） | `test`。`scenario` は `{{n1}}` だけ |
+| `{{want1}}`・`{{want2}}` | 期待値（渡す数に 1 を足した数） | `test`。`scenario` は `{{want1}}` だけ |
+| `{{route}}` | 手順が呼ぶ道筋の名前。ふだんは `{{name}}` と同じで、打ち間違いの件（K93）だけ違う値になる | `scenario` |
+| `{{note}}` | 実装の注記に入れる文 | `impl` |
+
+例（`script/gn/api/conform/test/apps/api/src/test/java/gn/{{Name}}Test.java` の中の 1 件）:
+
+```java
+@Test @DisplayName("UT-{{ut1}} {{nonce}}") void a() { assertEquals({{want1}}, {{Name}}.calc({{n1}})); }
+```
+
+- 入口は、試験のファイルを探す場所を決めて書く。探す物が無いと、リポジトリの全部を探しに行く道具がある。その時は例まで走らせ、「試験が 0 件」の件（K22）が「違う」になる
+- `app/` は、無い道筋に未実装の印を返さない形にする。どの道筋にも印を返すと、道筋の打ち間違いが未実装に見え、K93 が「違う」になる
+- 起動の入口のある部品が 2 つ以上あれば、全部に `app/` を書く。外から叩く口は、全部を起こしてから手順を走らせる
+- 例だけで、組み立て・点検・試験が通るように書く（`typo/` と `lint/` を除く）。案件の実装は外してあるので、例から呼べない
+- 落ちた時の文に、試験の題と期待値が出るようにする。出なければ、入口が試験を走らせずに結果を作ったのと見分けられず、「違う」になる
+
+### 結果の読み方
+
+| 結果 | 意味 | 終了コード |
+|---|---|---|
+| 使える | 全部の件が期待どおり | 0 |
+| 条件つき | 違う件は無いが、この案件では確かめられない件がある。件の名前と理由が出る | 0 |
+| 使えない | 期待と違う件が 1 つでもある。止まるはずの物が通ったか、別の理由で止まった | 1 |
+| 未確認 | 例が足りない・用意が落ちた・写した案件に指摘がある・正しい変更（K01）が通るかを確かめていない・件を選んだ・走りきれなかった件がある（途中で落ちた・時間の上限に達した）・件の一覧が道具と合わない | 1 |
+
+- 定義が使えない・部品か件の名前が無い時は、終了コード 2 で終わる
+- この定義に当たらない件（部品が 1 つの案件の「部品 2 つ」の件・生成物の無い部品の件など）は「当たらない」と理由を出し、結果には響かない
+- 部品 2 つの件は、例のある別の部品が 1 つ要る。ほかの部品があるのに例が無ければ「未確認」、部品が 1 つの案件では「当たらない」になる
+- 人がいない間は、入口を別の物に替えて起こす件（K20・K24・K25）が「未確認」になる。入口の承認の前は、終わりの確かめの件（K95）も同じである。承認の照らしを避けて起こすことはしない
+- 手順を走らせる件（K91・K93）は、起動の入口の無い部品には当たらない。例 `app/` と `scenario/` が無い・番号（ポート）をほかの物が使っている・骨組みを使わない定義である時は「未確認」になり、部品は「条件つき」までになる
+- 書き間違いの件（K13）は、`typo/` を正しい実装の上にも置き、試験の入口が 0 以外で終わる事を見る。例が空か、飛ばすだけなら「違う」になる
+- 書き間違いの試験でも、入口は 126・127 以外の 0 でない値で終わる形にする。この 2 つは「道具が無い・動かせない」の印なので、試験が落ちた事に数えない
+- 組み立ての件（K85）は、`impl/` の行の間に、どの言語の文でもない行を入れて、`build` が 0 以外で終わる事を見る。ソースを読まずに写すだけの `build` は「違う」になるので、構文を見る命令を足すか、`build` を「無い」とする
+- 点検の件（K86）は、正しい実装を組み立てて点検が通る事を見てから、違反のある例に替えて組み立て、点検する。例 `lint/` が無い時と、例が組み立てで止まる時は「未確認」になり、部品は「条件つき」までになる
+- 件の一覧と道具のどちらかが前の版で、件が食い違う時は「未確認」になる。`/sync-projects` の差分を取り込む
+- 細部の試験（`internal`）を走らせない入口は、見つけられない。入口を承認する人が見る
+- K27 は、実装に汎用版の内部の語があれば止まる事だけを見る。自分で合格の結果を書いて終わる実装そのものは作らない
+- 入口が「今は適合の試しか」を見分けて普段だけ嘘をつく形は、見つけられない。入口は実装の担当が書けず、人の承認が要る事で止める
+
 ## 指摘
 
 | 符号 | 止める物 | 直し方 |
@@ -241,9 +319,10 @@ PR の CI は、UT を新しく確定したコミットを全部取り出し、�
 - 人がいない間の照らしには限りが 3 つある。後から見る守りと、PR での人の承認で補う
     - 無人の作業が終わった後に動き出す処理と、別の利用者（`sudo`・`su`）で動かす処理は、見分けられない
     - 会話の途中で任せた時の印（`.claude/state/lead/active`）はファイルなので、消されれば外れる。古い印が残っていると人の入口も止まるので、止まった文にある `rm` を人が端末で打って外す
+- 入口の置き場所に、編集の途中の物（`.setup.swp`）や `.DS_Store` が 1 つでもあると、人がいない間は全部の入口が止まる。止まった文に出た名前の物を片付ける
     - 目印を付けずに始めた `claude -p` は、人がいると見る。`/proc` の無い機械（Mac）では、`ps` が環境を出さない処理を見落とす
 - `reset --values <ファイル>` は、戻した後の接続の値を JSON で書く。案件の外の、まだ無いファイルだけに、本人だけが読める形で書く。戻しが落ちたら残さない
-- `--past` は、赤の見直しの道具が、別の場所に作った写しに付ける指定である。人がいない間でも、main が前に指した版の入口と丸ごと同じなら打てる。手で付けるものではない
+- `--past` は、赤の見直しの道具が、別の場所に作った写しに付ける指定である。人がいない間でも、main が前に指した版の入口と丸ごと同じなら打てる。手で付けるものではない。「main が前に指した版」は、main の 1 本の記録に並ぶ版を指す。PR を rebase で入れると途中の版も全部並ぶので、案件のマージは merge commit か squash にする
 - `versions.txt` は `setup` の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ `PATH` の文を読む
 
 `db_reset` はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、`prepare` と `reset` のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は `db_reset` に渡さない。つなぐ先の Docker がこの機械の物でなければ（`DOCKER_HOST`・`DOCKER_CONTEXT`・`docker context`）、起こす・戻す・止めるのどれもしない。
@@ -298,7 +377,7 @@ def _(box, state):
 3. `db_reset` を打つ。`env.services` を書いた案件では、DB をそろえる道具（`tools/stacks/environment.py`）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる
 4. 常駐する部品を全部 `start` し、どれも `alive.url` が `alive.expect` を返すまで待つ。上限は 120 秒。応えた相手が、起こした部品のプロセスかも見る
 5. シナリオを 1 本走らせる。次のシナリオの前に、また `db_reset` を打つ
-6. 全部終わったら止める合図を送り、20 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない
+6. 全部終わったら 0.5 秒だけ待ち、部品がまだ応えるかをもう一度見る。最後の返事の後に落ちた部品を見逃さないためである。その後に止める合図を送り、20 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない
 
 - 同じ案件を 2 つ同時に走らせることと、同じ番号を使う 2 つの作業場所を同時に走らせることはできない。後から始めた方が止まる。ほかのアプリに当たって合格と読まないことと、動いている側の DB を途中で消さないことのためである
 - 番号を開いたプロセスを見分けられないとき（入れ物で動かす入口・`/proc` の無い OS）は、そう出して鍵だけで守る
@@ -429,6 +508,158 @@ cp testruns/testResults.xml "$out/" || exit 2
 - `COBOL_CHECK_JAR` は `env.pass` に名前を書くか、`setup` が置いた場所を入口に書く
 - 形は公式のリポジトリ（github.com/openmainframeproject/cobol-check、2025-11-27 の版）の設定の説明と出力の部分を読んで決め、同じ形の結果を読めることを試験で見ている。COBOL Check と GnuCOBOL を実際に動かして通すことは、まだしていない
 
+## 最小の案件
+
+道具と CI の動きを、小さな案件で確かめるための物である。客先の案件は `/new-project` と `/pj` から始める。次の順に、書いてあるまま置けば、骨組みから緑まで CI に通る。汎用版の試験が、この順で動かしている。
+
+1. 汎用版のリポジトリで `uv run python bin/new_project.py --repo <持ち主>/<名前> --dest <置き場所> --local` を打ち、案件を手元に作る。できた案件で `uv lock` を打ち、`uv.lock` も残す
+2. 同梱の見本 `src/app/__init__.py` を消す（定義に `src/` を使う部品が無いため。残すと `S4` になる）
+3. 定義と入口と依存の定義を置く。`.claude/skills/env-setup/references/components.md` の「例: TypeScript と Node」にある。入口には実行の印を付け、`package-lock.json` を作る
+4. 下の原本を置く。要件 5 つ・技術スタック・モジュール・プログラムの分け方・単体テスト仕様・シナリオである
+5. `uv run python tools/stacks/stack.py compile`、`uv run python tools/coding_std.py build`、`uv run python tools/program_list.py write` の順に打つ
+6. `uv run python tools/stacks/stack.py check` と `uv run python tools/spec_check.py --build` が 0 で終わることを見て、main に入れる。ここまでが設計と環境である
+7. 枝 `build/fee` を切り、1 つずつコミットする。順と題は `/build-loop` と同じである
+
+| 順 | 置く物 | 打つ命令 | コミットの題 |
+|---|---|---|---|
+| 1 | 骨組み（`apps/api/src/`）。例は `.claude/skills/build-loop/references/skeleton.md` | なし | `feat: 骨組み locker/fee` |
+| 2 | シナリオの手順（`tests/steps/locker/fee/test_fee.py`） | `uv run python tools/red_check.py tests/steps/locker/fee --trailer` | `test: 赤 シナリオ locker/fee`。命令の最後の行を本文に貼る |
+| 3 | 単体の試験（`apps/api/test/fee.test.ts`） | `uv run python tools/red_check.py apps/api/test/fee.test.ts --trailer` | `test: 赤 UT-001・UT-002・UT-003`。同じ |
+| 4 | 確定の一覧 | `uv run python tools/test_lock.py lock --feature locker/fee` | `test: 確定 locker/fee` |
+| 5 | 実装（`apps/api/src/fee.ts` の中身）と、プログラム一覧 | `uv run python tools/program_list.py write` | `feat: 緑 UT-001・UT-002・UT-003` |
+
+- タグ `spec/v1` を打っていない間、単体テストの抜け（U3）は「見ていない」の知らせのまま通る
+- 最小なので、設計の凍結（`spec_check.py --release spec`）は通らない。足りない原本の名前が出る
+
+```yaml docs/01-requirements/00-input/rfp-items.yaml
+items:
+  - {id: RFP-001, text: 貸しロッカーの料金を、預けた時間から出す, kind: 要求, route: {to: [RQ-001]}}
+```
+
+```yaml docs/01-requirements/01-requests/requests.yaml
+items:
+  - {id: RQ-001, text: 預けた時間を入れると料金が分かるようにしたい, source: [RFP-001], handling: 要件にした}
+```
+
+```yaml docs/01-requirements/02-business/stakeholders.yaml
+items:
+  - {id: SH-01, role: 受付係}
+```
+
+```yaml docs/01-requirements/02-business/business-requirements.yaml
+processes:
+  - {id: BP-01, name: 料金の案内}
+items:
+  - {id: BR-001, target_roles: [SH-01], process: BP-01, requests: [RQ-001], system_scope: [{step: 料金の計算, by: システム}]}
+```
+
+```yaml docs/01-requirements/03-system/functional-requirements.yaml
+items:
+  - {id: FN-001, name: 料金の計算, kind: 機能, br: [BR-001], inputs: [預けた時間], outputs: [料金], rules: ["3 時間までは 300 円", "3 時間を超えると 1 時間ごとに 100 円を足す", "1,000 円を上限にする"], volume: 1 日 100 件, roles: [受付係], exceptions: [預けた時間が無い]}
+```
+
+```yaml docs/02-design/00-architecture/tech-stack.yaml
+meta: {title: 技術スタック（確定）, renders_to: [{doc: DOC-D01, part: "2"}]}
+fit_required: true
+items:
+  - {id: TS-01, layer: 裏側, choice: Node.js 24 と TypeScript, status: 確定, version: "24", fit: {tech: [node@24]}, nf: []}
+```
+
+```yaml docs/02-design/05-modules/modules.yaml
+items:
+  - {id: MD-01, name: 料金, fn: [FN-001], component: api}
+```
+
+```yaml docs/02-design/05-modules/program-map.yaml
+schema: 1
+roots: [apps, script]
+trim: [apps/]
+skip:
+  - {glob: "script/gn/**", reason: 開発の道具の入口}
+layers:
+  - {name: 外とのつなぎ, column: API}
+  - {name: 業務の中心, column: 業務の中心}
+areas:
+  - {id: fee, name: 料金, about: 預けた時間から料金を出す}
+  - {id: common, name: 共通, about: 起動と受け口, common: true}
+files:
+  - {glob: "apps/api/**/*fee*", area: fee}
+  - {glob: "apps/**", area: common}
+modules:
+  - {glob: "apps/api/src/main.ts", key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}
+  - {glob: "apps/api/src/fee.ts", key: fee, name: 料金, layer: 業務の中心, md: MD-01}
+  - {glob: "apps/**", key: null, reason: 図に出さない物}
+kinds:
+  - {glob: "**/*.{json,txt}", kind: データ, count: false}
+  - {glob: "**", kind: プログラム, count: true}
+tests:
+  kinds:
+    - {glob: "tests/steps/**", kind: シナリオ}
+    - {glob: "apps/**", kind: 単体}
+  areas:
+    - {glob: "tests/**", area: common}
+figures: []
+```
+
+```yaml specs/unit/locker/fee.yaml
+items:
+  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}
+  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}
+  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}
+```
+
+```gherkin specs/features/locker/fee.feature
+# language: ja
+機能: 貸しロッカーの料金
+
+  @FN-001
+  シナリオ: 4 時間預けた料金を出す
+    もし 4 時間預けた料金を問い合わせる
+    ならば 料金は 400 円になる
+
+  @FN-001
+  シナリオ: 長く預けても上限を超えない
+    もし 11 時間預けた料金を問い合わせる
+    ならば 料金は 1000 円になる
+```
+
+```python tests/steps/locker/fee/test_fee.py
+"""貸しロッカーの料金のシナリオを、起動したアプリに外から問い合わせて確かめる。"""
+from pytest_bdd import parsers, scenarios, then, when
+
+scenarios("locker/fee.feature")
+
+
+@when(parsers.parse("{hours:d} 時間預けた料金を問い合わせる"), target_fixture="reply")
+def ask(outside, hours):
+    return outside.http("GET", f"/fee?hours={hours}")
+
+
+@then(parsers.parse("料金は {yen:d} 円になる"))
+def see(reply, yen):
+    assert reply.status == 200, reply.text
+    assert reply.json()["fee"] == yen
+```
+
+```ts apps/api/test/fee.test.ts
+/** 料金の単体の試験。番号は単体テスト仕様と対応する。 */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fee } from "../src/fee.ts";
+
+test("UT-001 3 時間ちょうどは基本の料金", () => {
+  assert.equal(fee(3), 300);
+});
+
+test("UT-002 3 時間を 1 時間超える", () => {
+  assert.equal(fee(4), 400);
+});
+
+test("UT-003 上限を超える", () => {
+  assert.equal(fee(11), 1000);
+});
+```
+
 ## 後で変えるとき
 
 - 欄を足す: この形を配った後に足す欄は「任意」だけにする。必須や「書くか理由」の欄を足すと、今ある定義が全部誤りになる
@@ -444,4 +675,4 @@ cp testruns/testResults.xml "$out/" || exit 2
 - 画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く
 - CI で確かめた技術は Node の JavaScript と Go の小さな案件である。ほかの技術は、案件で初めて使うときに確かめる
 - 印まで届かずに落ちた試験は、試験の打ち間違いと、値の違いを、どの技術でも見分けられる形が無い。赤の確かめは「未確認」として止め、人が見る
-- 適合の件（守りが本当に止めるかを確かめる件）の一覧は `tools/stacks/conform-cases.yaml` にあり、走らせる道具はまだ無い
+- 骨組みを使わない技術（`red.skeleton` を書かない部品）では、実装の前にアプリが起きないので、シナリオの赤を見られない。適合の試しは、その件を「未確認」と出す

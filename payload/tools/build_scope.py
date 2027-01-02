@@ -31,7 +31,6 @@ import os
 import pathlib
 import re
 import sys
-import unicodedata
 
 import deploy_gate
 import freeze_scope
@@ -39,8 +38,10 @@ import gh_rest
 import id_shapes
 import lead_authority
 import loop_check
+import person_name
 import source_yaml as yaml
 import test_lock
+from person_name import plain
 from stacks import definition
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -54,8 +55,6 @@ APPROVED = ".claude/state/build-scope.json"                              # Actio
 NAMES = 30                                                               # 一覧に名前を出すシナリオの数
 DONE, HALF, NEW = "作成済み", "途中", "これから作る"
 FN = re.compile(id_shapes.of("FN"))
-NOT_PERSON = re.compile(r"claude.*|.*\[bot\]|ai|bot|assistant|lead|loop-main|(案件)?リード|担当|統括|オーケストレーター", re.I)     # 答えた人に書けない名前
-AGENTS = ".claude/agents"
 LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 BOT = "github-actions[bot]"                                              # 一覧を Issue に書く側。ほかの人のコメントは一覧と数えない
 
@@ -91,11 +90,6 @@ def clean(text, n: int = 40) -> str:
     """ほかの人が書いた字を、字としてだけ出す。制御文字・改行・飾り・呼び出しの記号・リンクを落とし、長さを切る。"""
     t = re.sub(r"[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069`<>\[\]|*@$#\\]", "", str(text or "")).replace("://", " ").strip()
     return t if len(t) <= n else t[:n - 1] + "…"
-
-
-def plain(text) -> str:
-    """名前を比べる形。全角の英数・いろいろな横棒・空白の違いをそろえる。"""
-    return re.sub(r"\s+", "", re.sub(r"(?<=[A-Za-z])[‐‑‒–—―−ー](?=\d)", "-", unicodedata.normalize("NFKC", str(text))))
 
 
 def digest(data, n: int = 16) -> str:
@@ -329,8 +323,8 @@ class Design:
         if test_lock.git(self.root, "rev-parse", "-q", "--verify", "origin/main").returncode:
             merged = locks
         else:
-            listed = test_lock.git(self.root, "ls-tree", "--name-only", "origin/main", test_lock.LOCKS + "/").stdout.splitlines()
-            merged = {pathlib.PurePosixPath(x).stem for x in listed}
+            listed = test_lock.git(self.root, "ls-tree", "-z", "--name-only", "origin/main", test_lock.LOCKS + "/").stdout.split("\0")
+            merged = {pathlib.PurePosixPath(x).stem for x in listed if x}
         allow = loop_check.allowances(self.root)
         loose = {(f"{freeze_scope.FEATURES_DIR}/{rel}", name) for rel, name in loop_check.unbound(self.root)
                  if not loop_check._allowed(allow, "DL5", target=f"{rel}: {name}")}
@@ -735,7 +729,7 @@ def record(root: pathlib.Path, path: pathlib.Path, p: Plan, by: str, seen: str) 
     by = " ".join(by.split())
     if not by:
         raise ScopeError("答えた人（--by）が無い。一覧を人に見せ、答えた人の名前を書く")
-    if NOT_PERSON.fullmatch(plain(by)) or plain(by).lower() in {x.stem for x in (ROOT / AGENTS).glob("*.md")}:
+    if person_name.problem(by, ROOT, roles=True):
         raise ScopeError(f"答えた人（--by）には、人の名前を書く。「{clean(by)}」は答えた人にならない")
     if blocked(p):
         raise ScopeError(blocked(p))

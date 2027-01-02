@@ -44,6 +44,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV_FILE = "docs/00-project/environments.yaml"
 MODES = ("local", "poc", "aws")
 UNSURE = "確かめていない"   # 疎通の結果。合格にも不合格にも数えず、終了コードは 1
+UNVERSIONED = "通った（版は未確認）"   # 手がかりの語は合ったが、本文に出したコミットが無い。終了コードは 3（合格の 0・不合格の 1 と分ける）。aws では使わず UNSURE にする
 CLUE_MIN = 3                 # 本文の手がかり（health_text）の最短の文字数
 BODY_LIMIT = 1_000_000       # 疎通で読む本文の上限（バイト）
 DEFAULT_MODE = "local"
@@ -249,11 +250,12 @@ def _has(body: str, text: str) -> bool:
 
 
 # 本文でコミットに付く名前（commit・git_sha・commitHash・revision など）と値。previousCommit のように、前に語の付く名前と、日付（20261231）は数えない
-NAMED_COMMIT = re.compile(r"(?i)(?<![\w-])(?:git[_-]?)?(?:commit|sha|revision)(?:[_-]?(?:hash|sha|id|ref))?\b\W{1,5}(?:<\w+>)?(?!20\d{6}\b)([0-9a-f]{7,40})\b")
+NAMED_COMMIT = re.compile(r"(?i)(?<![\w-])((?:git[_-]?)?(?:commit|sha|revision)(?:[_-]?(?:hash|sha|id|ref))?)\b\W{1,5}(?:<\w+>)?(?!20\d{6}\b)([0-9a-f]{7,40})\b")
 
 
 def _version(body: str, app: dict) -> tuple[bool, str]:
-    """(本文に出したはずのコミットがあるか, コミットの名前で書いてある別のコミット)。省く長さの違いは同じと読む。
+    """(本文に出したはずのコミットがあるか, コミットの名前で書いてある別のコミット「名前 が 値」)。省く長さの違いは同じと読む。
+    revision は DB の改版の番号（Alembic など）の名前でもあるので、出したはずのコミットがほかに無いときだけ見る。
     凍結の版（spec/vN）は、同じ版のまま出し直した前の本文にも出るので、手がかりにしない。"""
     commit = (app.get("commit") or "").lower()
     if not commit:
@@ -263,7 +265,9 @@ def _version(body: str, app: dict) -> tuple[bool, str]:
         return x.startswith(commit) or commit.startswith(x)
 
     found = re.findall(r"(?<![\w-])[0-9a-f]{7,40}(?![\w-])", body.lower())
-    return any(map(same, found)), next((x for x in NAMED_COMMIT.findall(body) if not same(x.lower())), "")
+    here = any(map(same, found))
+    return here, next((f"{name} が {x[:12]}" for name, x in NAMED_COMMIT.findall(body)
+                       if not same(x.lower()) and not (here and "revision" in name.lower())), "")
 
 
 def status_wanted(env: dict) -> tuple[int | None, str]:
@@ -283,13 +287,19 @@ def judge(status: int, body: str, env: dict, app: dict) -> tuple[str, str]:
         return "落ちた", f"応答の番号が {status}（期待は {want}）"
     same, other = _version(body, app)
     if other:            # ほかに正しいコミットや手がかりの語があっても、前の版が動いている
-        return "落ちた", f"本文のコミットが {other[:12]}（出したはずの版は {app.get('commit')}）。前の版が動いている"
+        return "落ちた", f"本文の {other}（出したはずの版は {app.get('commit')}）。前の版が動いている"
     text = _s(env.get("health_text"))
     if text and len(text) < CLUE_MIN:
         return UNSURE, f"環境の記録の health_text（{text}）が短く、どの頁にも当たる。{CLUE_MIN} 文字以上の語にする"
     if text:
-        unseen = "" if same else "本文に出したはずのコミットが無いので、前の版が動いたままかは見ていない"
-        return ("通った", unseen) if _has(body, text) else ("落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）")
+        if not _has(body, text):
+            return "落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）"
+        if same:
+            return "通った", ""
+        unseen = "本文に出したはずのコミットが無いので、前の版が動いたままかは見ていない"
+        if _s(env.get("name")).lower() == "aws":
+            return UNSURE, f"{unseen}。aws では、health の本文に出したコミット（commit）を必ず出す"
+        return UNVERSIONED, unseen
     if same:
         return "通った", ""
     return UNSURE, (f"番号は {status} だが、本文に出したはずのコミットが無く、このアプリの今の版が動いているか分からない"
@@ -374,7 +384,7 @@ def main(argv=None) -> int:
     if a.out:
         pathlib.Path(a.out).write_text(json.dumps(ev, ensure_ascii=False, indent=2), encoding="utf-8")
     print(evidence_md(ev) if a.md else json.dumps(ev, ensure_ascii=False))
-    return 0 if ev["result"] in ("通った", "対象外") else 1
+    return 3 if ev["result"] == UNVERSIONED else 0 if ev["result"] in ("通った", "対象外") else 1
 
 
 if __name__ == "__main__":

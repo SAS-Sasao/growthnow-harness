@@ -242,8 +242,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li><strong>呼び方は変わらない</strong>: <code class="cc nw">/new-project</code>・<code class="cc nw">/env-setup</code>・<code class="cc nw">/build-loop</code> を、今までと同じに打つ。</li>
 <li><strong>足す物は 2 つ</strong>: 作り方の定義 1 枚と、部品ごとの入口（決まった名前の台本）。書くのは AI の担当で、人は承認する。</li>
-<li><strong>CI</strong>: 部品ごとに、用意・点検・試験・赤の見直しを回す。足す設定は無い。</li>
-<li><strong>限り</strong>: 守りがその技術で本当に止めるかを確かめる段（適合の試し）は、まだ無い。初めて使う技術では、最初の機能の PR を人が細かく見る。</li>
+<li><strong>CI</strong>: 部品ごとに、用意・点検・試験・赤の見直しと、適合の試し（3 章）を回す。足す設定は無い。</li>
+<li><strong>限り</strong>: 守りがその技術で本当に止めるかは、適合の試し（3 章）が小さな例で確かめる。小さな例で見ない所は残るので、初めて使う技術では、最初の機能の PR を人が細かく見る。</li>
 </ul>
 <p>欄の 1 つずつの意味と、入口の細かい約束は<a href="./stack-definition.html">作り方の定義</a>にある。</p>
 <h2 id="s-全体の順">全体の順</h2>
@@ -284,7 +284,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="順">5</td>
-<td data-label="すること">適合の試し（道具が入るまで飛ばす）</td>
+<td data-label="すること">適合の例を書き、適合の試しを通す</td>
 <td data-label="書く担当"><div class="cw"><code class="nw">env-engineer</code></div></td>
 <td data-label="人がすること">なし</td>
 </tr>
@@ -433,9 +433,55 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>書いたら、担当が 2 つを打つ。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/stacks/stack.py compile">uv run python tools/stacks/stack.py compile</span><span class="ln cmd" data-text="uv run python tools/stacks/stack.py check">uv run python tools/stacks/stack.py check</span></code></pre></figure>
 
-<p><code class="nw">compile</code> は、守りが読む <code class="nw">build-definition.json</code> を隣に作る。両方を残す。表の作成の文は、部品の中に置いて <code class="nw">other</code> と書く。<code class="nw">db/</code> の下に置くと、担当が書けない。<code class="nw">check</code> の誤りは、入口・DB のファイル・表の作成の文がまだ無い <code class="nw">S2</code> だけになればよい。</p>
+<p><code class="nw">compile</code> は、守りが読む <code class="nw">build-definition.json</code> を隣に作る。両方を残す。表の作成の文は、部品の中に置いて <code class="nw">other</code> と書く。<code class="nw">db/</code> の下に置くと、担当が書けない。<code class="nw">check</code> の誤りは、次の 2 つだけになればよい。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>残る誤り</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code class="nw">S2</code>（入口・DB のファイル・表の作成の文がまだ無い）</div></td>
+<td><div class="cw">そのまま進む。環境の PR で置く</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">S4</code> の <code class="nw">src/app/__init__.py</code></div></td>
+<td><div class="cw">案件を作った時に入る、同梱の見本である。定義に <code class="nw">src/</code> を使う部品（<code class="nw">bundle: python-api</code>）が無ければ消し、もう一度 <code class="nw">check</code> を打つ</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>定義が決まったら、担当が次の 2 つも作る。作らなくても CI は「見ていない」「まだ作っていない」と出して通るので、ここで済ませる。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>作る物</th>
+<th>打つ命令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="作る物"><div class="cw xl">コーディング規約。定義にある部品の拡張子と DB から、当たる決まりを選ぶ。技術か定義を変えたら作り直す</div></td>
+<td data-label="打つ命令"><code>uv run python tools/coding_std.py build</code></td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="作る物"><div class="cw xl">プログラム一覧の分け方。モジュールが決まった後に、<code class="nw">templates/program-map.yaml</code> を <code>docs/02-design/05-modules/program-map.yaml</code> に写し、<code class="nw">roots</code> と glob を定義の置き場所に合わせる</div></td>
+<td data-label="打つ命令"><code>uv run python tools/program_list.py write</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>2 の <code class="nw">write</code> は、ソースを足すたびに打つ。最初の機能の PR からは、一覧とのずれで CI が止まる。</p>
+<p>手で小さく試すときは、そのまま写せる一式が<a href="./stack-definition.html#s-最小の案件">最小の案件</a>にある。</p>
 <h2 id="s-3-入口を書く">3. 入口を書く</h2>
-<p>設計の承認の後に、<code class="cc nw">/env-setup</code> を打つ。担当が、定義の <code class="nw">entry</code> に書いた入口を <code class="nw">script/gn/&lt;部品&gt;/</code> に作る。</p>
+<p>設計の承認の後に、<code class="cc nw">/env-setup</code> を打つ。担当が、定義の <code class="nw">entry</code> に書いた入口を <code class="nw">script/gn/&lt;部品&gt;/</code> に作る。Go と MySQL・PostgreSQL・TypeScript と Node の例が、案件の <code>.claude/skills/env-setup/references/components.md</code> にある。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -473,7 +519,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>担当は、<code class="nw">check</code> の誤りを 0 件にし、<code>uv run python tools/stacks/environment.py prepare</code>・<code class="nw">reset</code>・<code class="nw">down</code> が通ることを見てから、PR を出す。この PR に実装は入れない。</p>
-<p>適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。走らせる道具がまだ無いので、入るまでは飛ばし、PR に「適合の試しはしていない」と書く。</p>
+<p>適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。担当は、例を、入口の隣のフォルダ <code class="nw">conform/</code> に書き（書き方は <a href="stack-definition.html">作り方の定義</a> の「適合の試し」）、<code>uv run python tools/stacks/conform.py run &lt;部品&gt;</code> を打つ。「使えない」と「未確認」は、直してから PR を出す。「条件つき」は、確かめていない件の名前と理由を PR に書く。CI も同じ試しを部品ごとに回す。</p>
+<p>組み立てか試験の遅い技術では、定義が正しくても時間の上限（CI は 1 つの部品で 25 分）に達し、「未確認」になる事がある。出た文に、どの件の前で止まったかと、長かった件の秒が出る。どの件も長いなら、GitHub の変数 <code class="nw">CONFORM_MINUTES</code> に job の上限の分を書いて延ばす（無ければ 30）。1 件だけが長いなら、延ばす前に、その件で入口が固まっていないかを見る。</p>
 <h2 id="s-4-承認する">4. 承認する</h2>
 <p>承認は、人が PR を読んで main に入れることである。担当や案件リードの「よい」は、承認にならない。</p>
 <div class="tbl stack">
@@ -562,7 +609,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>後の機能で表が増えるときは、その機能を始める前に <code class="cc nw">/env-setup</code> を打ち、表の作成の文を環境の PR で承認する</li>
 <li>画面を自分で定義した案件では、共有の画面の部品にも、設計の段で UT を書く。無いと、最初の周（共通部品）で試験を確定できない</li>
 </ul>
-<p>骨組みには、業務の処理と値を書かない。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
+<p>骨組みには、業務の処理と値を書かない。HTTP の部品の例は、案件の <code>.claude/skills/build-loop/references/skeleton.md</code> にある。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
 <p>次は機械が見ない。PR で人が見る。</p>
 <ul>
 <li>PostgreSQL のほかの DB の、表の作成の文と設計の違い</li>
@@ -580,55 +627,59 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>「作り方の定義が使えないので書かない」</td>
+<td><div class="cw">「作り方の定義が使えないので書かない」</div></td>
 <td><div class="cw">定義を直した後の <code class="nw">compile</code> を忘れている。<code class="nw">system-architect</code> に <code>uv run python tools/stacks/stack.py compile</code> を打たせ、<code class="nw">.json</code> も残す</div></td>
 </tr>
 <tr>
-<td><code class="nw">S2</code> で入口が無いと出る</td>
+<td><div class="cw"><code class="nw">S2</code> で入口が無いと出る</div></td>
 <td><div class="cw">設計の段なら、そのままでよい。環境の PR の後なら、実行の印が付いているかを見る（<code>git update-index --chmod=+x &lt;入口&gt;</code>）</div></td>
 </tr>
 <tr>
-<td><code class="nw">S3</code>・<code class="nw">S4</code> で止まる</td>
+<td><div class="cw"><code class="nw">S3</code>・<code class="nw">S4</code> で止まる</div></td>
 <td><div class="cw">ファイルの置き場所が定義に無い。<code>uv run python tools/stacks/stack.py classify &lt;パス&gt;</code> で見て、置き場所を直すか、定義に足す</div></td>
 </tr>
 <tr>
-<td><code class="nw">S5</code> で止まる</td>
+<td><div class="cw"><code class="nw">S5</code> で止まる</div></td>
 <td><div class="cw">2 つの分類に当たっている。片方の glob から <code class="nw">!</code> で除く</div></td>
 </tr>
 <tr>
-<td>既存の画面を取り込む PR が <code class="nw">DL2</code>・<code class="nw">DL6</code> で止まる</td>
+<td><div class="cw">既存の画面を取り込む PR が <code class="nw">DL2</code>・<code class="nw">DL6</code> で止まる</div></td>
 <td><div class="cw">取り込みだけの PR に分け、実行の記録の <code class="nw">loop_allow</code> に、コミットごとに理由を書く。動きを変える直しは混ぜない</div></td>
 </tr>
 <tr>
-<td>実装の PR が <code class="nw">DL3</code> で止まる</td>
+<td><div class="cw">実装の PR が <code class="nw">DL3</code> で止まる</div></td>
 <td><div class="cw">定義か入口の変更が混ざっている。定義と入口だけの PR に分け、先に main に入れる</div></td>
 </tr>
 <tr>
-<td>「人の承認を待っている」と出て終わらない</td>
+<td><div class="cw">「人の承認を待っている」と出て終わらない</div></td>
 <td><div class="cw">入口が main の物と違う。環境の PR を承認して main に入れる</div></td>
 </tr>
 <tr>
-<td>赤の確かめで「未確認」と出る</td>
+<td><div class="cw">赤の確かめで「未確認」と出る</div></td>
 <td><div class="cw">未実装の印まで届かずに落ちている。試験の書き間違いか、骨組みが印を返していないかを見る</div></td>
 </tr>
 <tr>
-<td>「UT の番号が読めないので確定しない」と出る</td>
+<td><div class="cw">「UT の番号が読めないので確定しない」と出る</div></td>
 <td><div class="cw">試験の名前に番号が無い。共有の画面の部品で出たら、単体テスト仕様に UT が無いので、設計に戻して足す</div></td>
 </tr>
 <tr>
-<td>試験が 1 件も走っていないと出る</td>
+<td><div class="cw">適合の試しが「時間の上限に達した」で「未確認」になる</div></td>
+<td><div class="cw">3 章のとおり、件の秒を見てから <code class="nw">CONFORM_MINUTES</code> で延ばす</div></td>
+</tr>
+<tr>
+<td><div class="cw">試験が 1 件も走っていないと出る</div></td>
 <td><div class="cw">試験の名前に <code class="nw">UT-001</code>・<code class="nw">UT_001</code>・<code class="nw">UT001</code> のどれかがあるか、<code class="nw">test</code> の glob に当たるかを見る</div></td>
 </tr>
 <tr>
-<td>用意の入口が「900 秒で終わらない」と出る</td>
+<td><div class="cw">用意の入口が「900 秒で終わらない」と出る</div></td>
 <td><div class="cw">取る物が大きいか、網が遅い。量を測り、人が 1 度だけ先に取っておく形に替える（上の「環境を作れるかを、決める前に見る」）</div></td>
 </tr>
 <tr>
-<td>「人の用意が要る」と出て終わる</td>
+<td><div class="cw">「人の用意が要る」と出て終わる</div></td>
 <td><div class="cw">出た物を全部そろえ、同じ命令を打ち直す。1 つずつ打ち直さなくてよい</div></td>
 </tr>
 <tr>
-<td>環境の用意が終了コード 2 で終わる</td>
+<td><div class="cw">環境の用意が終了コード 2 で終わる</div></td>
 <td><div class="cw">Docker が無い、別の機械の Docker につながっている、定義が使えない、のどれか。出た文のとおりに直す</div></td>
 </tr>
 </tbody>

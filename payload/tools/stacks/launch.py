@@ -30,6 +30,8 @@ import time
 
 OUTPUT = 50 << 20                                                   # 受ける出力の上限（文字の並びの大きさ）。超えたら止める
 GRACE = 5                                                           # 止める合図を送ってから、止め切るまでの秒
+SETTLE = 15                                                         # 途中でやめる道具（TOOLS）が、自分の起こした入口と DB を片付けるのを待つ秒
+LEFT = "入口に渡さなかった環境変数"                                 # 知らせの行の頭。名前は長く並ぶので、読む側はこの行を分けて扱う
 PROXY = ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY")
 KEPT = frozenset(("PATH", "HOME", "USER", "SHELL", "LANG", "TZ", "TMPDIR", "CI", *PROXY, *map(str.lower, PROXY),
                   "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS"))
@@ -117,7 +119,7 @@ def child_env(part: dict, values: dict[str, str] | None = None) -> dict[str, str
 
 def _left_out(part: dict, values: dict[str, str] | None) -> str:
     names = sorted(k for k in os.environ if not _passes(k, part) and k not in (values or {}))
-    return f"入口に渡さなかった環境変数（要る物は、定義の env.pass に名前を書く）: {'・'.join(names)}" if names else ""
+    return f"{LEFT}（要る物は、定義の env.pass に名前を書く）: {'・'.join(names)}" if names else ""
 
 
 # ---------------------------------------------------------------- 承認
@@ -203,6 +205,9 @@ def working(root) -> str | None:
     return None
 
 
+PEOPLE = ("claude", "Runner.Worker")                                # 端末の殻のほかに、人が起こしたと言える物: 会話・GitHub の job
+
+
 def chain():
     """自分から親へたどったプロセス。（名前, 端末を持つ会話の頭か, 環境変数）。読めない環境変数は空。"""
     pid = os.getpid()
@@ -234,7 +239,7 @@ def unattended() -> bool:
     for name, leads, env in chain():
         if _marked(env):
             return True
-        there |= leads or name in ("claude", "Runner.Worker")
+        there |= leads or name in PEOPLE
     return not there
 
 
@@ -333,7 +338,13 @@ def run(root: pathlib.Path, part: dict, entry: str, args=(), *, seconds: float, 
                 elif max(_size(out), _size(err)) > OUTPUT:
                     why, code = f"{what} の出力が多すぎる（上限 {OUTPUT} バイト）", None
         finally:
-            _kill(p)
+            try:
+                if entry.startswith("@") and p.poll() is None:                # 道具の起こした入口は別の組で動くので、先に合図を送り、道具に止めさせる
+                    p.terminate()
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        p.wait(SETTLE)
+            finally:
+                _kill(p)
         texts = [_read(f) for f in (out, err)]
     if code:
         why = f"{what} が {code} で終わった"

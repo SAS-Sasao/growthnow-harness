@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 import tomllib
 
@@ -45,7 +46,7 @@ def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ち�
     assert sorted(total["needs"]) == sorted(set(WORKFLOW["jobs"]) - {"test"}) and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
     judge = total["steps"][0]["run"]
     assert 'test "$CHANGES" = success' in judge
-    for name in ("QUICK", "ROOT", "SHARD", "HTML"):   # 飛ばしてよいのは、文書だけの変更のときだけ
+    for name in ("QUICK", "ROOT", "SHARD", "HTML", "DEFINED"):   # 飛ばしてよいのは、文書だけの変更のときだけ
         assert f'test "${name}" = success' in judge and f'test "${name}" = skipped' in judge, name
         assert total["steps"][0]["env"][name] == f"${{{{ needs.{name.lower()}.result }}}}"
     assert WORKFLOW["jobs"]["shard"]["if"] == "needs.changes.outputs.docs_only != 'true'"
@@ -63,7 +64,7 @@ def test_一番重い組でも_目安が_3_分に収まる():
 def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できないと落ちる():
     """組の job には Chromium が無く、見た目のテストは飛んで緑になる。回す job が無いと、表の列の潰れは試しの案件で初めて見つかる。"""
     job = WORKFLOW["jobs"]["html"]
-    assert "pytest -q -rs -n logical --dist worksteal -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
+    assert "pytest -q -rfEs -n logical --dist worksteal -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
     assert job["if"] == "needs.changes.outputs.docs_only != 'true'"
     assert 'test "$HTML" = success' in WORKFLOW["jobs"]["test"]["steps"][0]["run"]
 
@@ -73,7 +74,7 @@ def test_nightly_は組の全部と根のテストを回す():
     shards = job["strategy"]["matrix"]["shard"]   # PR の CI と別の数（組ごとに LibreOffice を入れる時間がかかるので、多く割らない）
     assert shards == list(range(1, len(shards) + 1)) and all(ci_shard.split(len(shards), ci_shard.files()))
     assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(shards)})" in runs(job)
-    assert "pytest -q -rs -n logical --dist worksteal tests\n" in runs(job)
+    assert "pytest -q -rfEs -n logical --dist worksteal tests\n" in runs(job)
 
 
 def test_nightly_は_PR_の_CI_が使う実行環境を残す():
@@ -99,6 +100,13 @@ def test_全部の_job_に時間の上限がある(workflow):
 @pytest.mark.parametrize("path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.name)
 def test_失敗を握りつぶす書き方が無い(path):
     assert workflow_masks.masks(path.name, yaml.safe_load(path.read_text(encoding="utf-8"))) == []
+
+
+@pytest.mark.parametrize("path", sorted([*(ROOT / ".github/workflows").glob("*.yml"), *(ROOT / "payload/.github/workflows").glob("*.yml")]), ids=lambda p: "/".join(p.parts[-4:]))
+def test_試験を回す段は_落ちた試験の名前を最後に並べる(path):
+    """-rs は飛ばした理由だけを出す。落ちた試験の一覧が無いと、長い記録の中を探すことになる（f: 落ちた・E: 準備の誤り・s: 飛ばした）。"""
+    lines = [ln.split(" #")[0] for ln in path.read_text(encoding="utf-8").splitlines() if re.search(r"\bpytest -q", ln) and not ln.lstrip().startswith("#")]
+    assert [ln for ln in lines if re.search(r" -r(?!fEs )", ln)] == []
 
 
 @pytest.mark.parametrize("paths, expected", [
@@ -127,18 +135,18 @@ def test_CLAUDE_md_や_Skill_や_docs_だけを変えても根のテストは回
     assert ci_changes.docs_only([path])   # payload の組は飛ぶ
     docs_runs = [s.get("run", "") for s in WORKFLOW["jobs"]["test"]["steps"]
                  if s.get("if") == "needs.changes.outputs.docs_only == 'true'"]
-    assert any("pytest -q -rs -n logical --dist worksteal tests" in r for r in docs_runs)
+    assert any("pytest -q -rfEs -n logical --dist worksteal tests" in r for r in docs_runs)
 
 
 def test_根のテストは組と別の_job_で回し_一番遅い組に載せない():
     jobs = WORKFLOW["jobs"]
     root = runs(jobs["root"])
-    whole = "pytest -q -rs -n logical --dist worksteal tests\n"   # 1 本ずつ回すと 5 分かかり、CPU が 3 つ空く
+    whole = "pytest -q -rfEs -n logical --dist worksteal tests\n"   # 1 本ずつ回すと 5 分かかり、CPU が 3 つ空く
     assert whole in root + "\n" and "bin/build_docs.py --check" in root
     assert whole in runs(jobs["test"]) + "\n"   # 文書だけの変更でも同じ物を回す
     assert "tools/spec_check.py" in root and "tools/methods.py --check" in root
     assert jobs["root"]["needs"] == "changes" and jobs["root"]["if"] == jobs["shard"]["if"]
-    assert "pytest -q -rs tests\n" not in runs(jobs["shard"]) and "matrix.shard == 1" not in str(jobs["shard"]["steps"])
+    assert "pytest -q -rfEs tests\n" not in runs(jobs["shard"]) and "matrix.shard == 1" not in str(jobs["shard"]["steps"])
 
 
 def test_決まりの見張りは_ほかの_job_を待たずに先に回す():

@@ -87,7 +87,8 @@ class World:
             return done("", 128) if text is None else done(text)
         if a[0] == "ls-tree":
             n = self.at(next(x for x in a[1:] if not x.startswith("-")))
-            return done("".join(f"{r}\n" for r in self.commits[n] if any(r.startswith(x[2:]) for x in a if x.startswith("./"))))
+            end = "\0" if "-z" in a else "\n"                     # git と同じ。-z なら名前を包まず、NUL で区切る
+            return done("".join(f"{r}{end}" for r in self.commits[n] if any(r.startswith(x[2:]) for x in a if x.startswith("./"))))
         if a[0] == "log":
             cut = a.index("--")
             paths = [x.removeprefix("./") for x in a[cut + 1:]]

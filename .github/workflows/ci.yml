@@ -10,12 +10,14 @@
 # - quick: 決まりの見張り（番号の形・項目の日本語名・置き場所の直書きなど。一覧は bin/ci_quick.py）を先に回し、違反を早く知らせる。
 #   ほかの job はこれを待たない。同じテストは後の全件（root と shard）でも回る
 # - root: 根の tests・手順書の HTML の確かめ・payload の検査（spec_check・methods）
-# - shard: payload のテストはファイル単位で 9 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
+# - shard: payload のテストはファイル単位で 11 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
 #   テスト単位に並べる（手の空いたプロセスが残りを取る）。実測が目安の秒と大きくずれたら、実行の頁に知らせを出す
 # - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
+# - defined: 作り方の定義のある小さな案件を作り（bin/ci_defined.py）、その中で守りの試験と、変わった試験を回す。配る試験は案件の CI でも回るので、
+#   汎用版の中だけで回すと、案件に定義があるときだけ落ちる試験に気づけない。全部の試験は nightly.yml が同じ案件の中で回す
 # - test: 結果をまとめる。どの場合も必ず結果を返す。組を飛ばしたときは、ここで根の tests と手順書の HTML の確かめを回す
 #
-# 組（shard）には LibreOffice・Chromium・試しの案件を入れていないので、それが要るテストは飛ぶ（理由は -rs で出る）。
+# 組（shard）には LibreOffice・Chromium・試しの案件を入れていないので、それが要るテストは飛ぶ（理由は -rfEs で出る）。
 # Chromium が要るものは html の job が、残りは nightly.yml が回す
 name: ci
 
@@ -69,14 +71,14 @@ jobs:
           set -euo pipefail
           uv sync --locked
           files=$(python3 ../bin/ci_quick.py payload)
-          uv run pytest -q -rs -n logical --dist worksteal $files
+          uv run pytest -q -rfEs -n logical --dist worksteal $files
       - name: 決まりの見張り（汎用版の根）
         if: ${{ !cancelled() }}   # 上が落ちても回し、違反を 1 度に全部知らせる
         run: |
           set -euo pipefail
           uv sync --locked
           files=$(python3 bin/ci_quick.py root)
-          uv run pytest -q -rs -n logical --dist worksteal $files
+          uv run pytest -q -rfEs -n logical --dist worksteal $files
 
   root:
     needs: changes
@@ -92,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked
-          uv run pytest -q -rs -n logical --dist worksteal tests
+          uv run pytest -q -rfEs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check
       - name: 配るもの（payload）の検査
         working-directory: payload
@@ -110,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -121,10 +123,10 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked
-          files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 9)
+          files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 11)
           # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
           # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
-          uv run pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"
+          uv run pytest -q -rfEs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"
       - name: 組分けの目安とのずれ
         working-directory: payload
         run: python3 tools/ci_shard.py --measured "$RUNNER_TEMP/pytest.txt"
@@ -151,12 +153,39 @@ jobs:
           uv run python -c "from playwright.sync_api import sync_playwright as p; c = p().start(); c.chromium.launch().close(); c.stop()"
       - name: Chromium が要るテスト
         working-directory: payload
-        run: uv run pytest -q -rs -n logical --dist worksteal -m needs_chromium --durations=0 --durations-min=1 tests
+        run: uv run pytest -q -rfEs -n logical --dist worksteal -m needs_chromium --durations=0 --durations-min=1 tests
       - name: 手引きの入口の図が、開いた 1 画面目にあるか
-        run: uv run --project payload pytest -q -rs tests/harness/test_guide_screen.py
+        run: uv run --project payload pytest -q -rfEs tests/harness/test_guide_screen.py
+
+  defined:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # HEAD は PR を base に入れた形。1 つ目の親から変わった試験も選ぶ
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
+      - name: 定義のある小さな案件を作り、定義と原本を検査する
+        run: |
+          set -euo pipefail
+          uv sync --locked --project payload
+          uv run --no-sync --project payload python bin/ci_defined.py make "$RUNNER_TEMP/defined"
+          cd "$RUNNER_TEMP/defined/defined-app"
+          uv run --no-sync --project "$GITHUB_WORKSPACE/payload" python tools/stacks/stack.py check
+          uv run --no-sync --project "$GITHUB_WORKSPACE/payload" python tools/spec_check.py --build
+      - name: 守りの試験と変わった試験を、その案件の中で回す
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/defined/defined-app"
+          files=$(python3 "$GITHUB_WORKSPACE/bin/ci_defined.py" files --base HEAD^1)
+          uv run --no-sync --project "$GITHUB_WORKSPACE/payload" pytest -q -rfEs -n logical --dist worksteal --durations=10 --durations-min=1 $files
 
   test:
-    needs: [changes, quick, root, shard, html]
+    needs: [changes, quick, root, shard, html, defined]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -169,14 +198,15 @@ jobs:
           ROOT: ${{ needs.root.result }}
           SHARD: ${{ needs.shard.result }}
           HTML: ${{ needs.html.result }}
+          DEFINED: ${{ needs.defined.result }}
         run: |
           set -euo pipefail
-          echo "changes=$CHANGES docs_only=$DOCS_ONLY quick=$QUICK root=$ROOT shard=$SHARD html=$HTML"
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY quick=$QUICK root=$ROOT shard=$SHARD html=$HTML defined=$DEFINED"
           test "$CHANGES" = success
           if [ "$DOCS_ONLY" = true ]; then
-            test "$QUICK" = skipped; test "$ROOT" = skipped; test "$SHARD" = skipped; test "$HTML" = skipped
+            test "$QUICK" = skipped; test "$ROOT" = skipped; test "$SHARD" = skipped; test "$HTML" = skipped; test "$DEFINED" = skipped
           else
-            test "$QUICK" = success; test "$ROOT" = success; test "$SHARD" = success; test "$HTML" = success
+            test "$QUICK" = success; test "$ROOT" = success; test "$SHARD" = success; test "$HTML" = success; test "$DEFINED" = success
           fi
       - uses: actions/checkout@v4
         if: needs.changes.outputs.docs_only == 'true'
@@ -189,5 +219,5 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked
-          uv run pytest -q -rs -n logical --dist worksteal tests
+          uv run pytest -q -rfEs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check

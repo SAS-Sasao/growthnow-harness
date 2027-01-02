@@ -20,13 +20,19 @@
       tests/steps の結び付けは外部結合を済ませたことにならない）。@総合 のシナリオは結び付けを求めず「総合 未実施」として数える
       （手で回す分は総合テスト仕様書の Excel に記録する。自動にするときは tests/e2e に結び付ける）
   DL6 題の形: src/ を変えたコミットの題が `feat: 緑 …`・`fix: 緑 …`・`refactor: …` でない・テストのコミットの題が
-      `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い
+      `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い・
+      もう緑の番号だけを題に書いて（直前の緑より後に、その番号の赤が無い）、新しい実装のファイルを足した（tools/loop_fresh.py）
   DL7 実装だけの変更の理由（知らせるだけで止めない）: src/ を変え、仕様（specs/・要件と設計の原本）もテストも変えていない範囲で、理由の無いコミットごと。
       理由は、緑の題の UT 番号かシナリオ・コミットの本文の「仕様を変えない理由: …」の行・実行の記録の loop_allow のどれか。
       機能要件の範囲（project.yaml の anchor_businesses）を書いた案件だけで見る
 
   DL8 骨組みの見直し（作り方の定義のある案件だけ）: 題が `feat: 骨組み …` のコミットは、定義で骨組みを使う部品（red.skeleton と entry.test）に
       限り、試験の確定より前に置ける。未実装の印（red.marker）を足していないか、後に同じ部品の確定が無ければ止める
+  DL9 確定した試験を外せるのは人だけ: 範囲の中のコミットが、確定の一覧から試験を外した・指紋を変えた・一覧を消した・名前を変えた・別の一覧へ移したのに、
+      仕様の改訂でも、比べる元（main）に入った人の承認の記録（docs/00-project/test-unlocks.yaml。tools/lock_release.py）でもない。一覧に足した指紋が、そのコミットにある試験の中身と違い、
+      実装より前に同じ中身の試験も入っていない（これだけは、枝を作り直さないと消えない）。
+      記録の形の誤りも言う。元に戻せば消える。下の loop_allow では許さない（AI が書ける記録なので）
+  DL10 読まれない実装（知らせるだけで止めない）: 範囲で足した実装のファイルの名前が、確定した試験にも、そこからたどれる実装にも出てこない
 
 案件が作り方の定義（build-definition.yaml）を持てば、どれが実装・試験・走り方かは定義の分類で決まり（tools/stacks/guards.py）、DL2 は部品ごとに見る。
 定義の変更と実装の変更は同じ範囲に入れない（DL3）。無い案件は、このファイルの決めで動く。
@@ -48,6 +54,8 @@ import subprocess
 import sys
 
 import id_shapes
+import lock_release
+import loop_fresh
 import own_definition
 import test_lock
 
@@ -125,17 +133,16 @@ def commits(root: pathlib.Path, base: str) -> list[dict]:
     for sha in _git(root, "rev-list", "--reverse", "--no-merges", f"{base}..HEAD").split():
         msg = _git(root, "show", "-s", "--format=%B", sha)
         files = {}
-        for line in _git(root, "show", "--format=", "--name-status", "--no-renames", sha).splitlines():
-            st, _, path = line.partition("\t")
-            if path:
-                files[path] = st[:1]
+        said = _git(root, "show", "--format=", "--name-status", "--no-renames", "-z", sha).split("\0")      # -z: 日本語や引用符の入る名前を包ませない
+        for st, path in zip(said[::2], said[1::2]):
+            files[path] = st.strip()[:1]
         out.append({"sha": sha, "title": msg.splitlines()[0] if msg else "", "message": msg, "files": files})
     return out
 
 
 def _tree_has(root: pathlib.Path, rev: str, prefix: str, pattern: str | None = None) -> list[str]:
     try:
-        names = _git(root, "ls-tree", "-r", "--name-only", rev, "--", prefix.rstrip("/")).splitlines()
+        names = [n for n in _git(root, "ls-tree", "-r", "-z", "--name-only", rev, "--", prefix.rstrip("/")).split("\0") if n]
     except GitError:
         return []
     return [n for n in names if pattern is None or re.search(pattern, n)]
@@ -252,9 +259,9 @@ def _bind_helpers(tree: ast.Module) -> dict[str, tuple]:
 
 
 def bindings(root: pathlib.Path, dirs: tuple[str, ...] = BIND_DIRS) -> tuple[set[tuple[str, str]], list[str]]:
-    """dirs（既定は tests/steps・tests/e2e・tests/external）の下の @scenario(feature, 名前) と scenarios(場所)。"""
+    """dirs（既定は tests/steps・tests/e2e・tests/external）の下の @scenario(feature, 名前) と scenarios(場所)。ファイルも渡せる。"""
     pairs, places = set(), []
-    for p in sorted(x for d in dirs for x in (root / d).rglob("*.py")):
+    for p in sorted(x for d in dirs for x in ([root / d] if (root / d).is_file() else (root / d).rglob("*.py"))):
         try:
             tree = ast.parse(p.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):
@@ -291,7 +298,7 @@ def _matches(rel: str, ref: str) -> bool:
 def _locked_features(root: pathlib.Path):
     locked = {p.stem for p in (root / LOCKS).glob("*.json")}
     for f in sorted((root / FEATURES).rglob("*.feature")):
-        if f.stem in locked:
+        if {f.stem, test_lock.path_of(root, f.stem).stem} & locked:      # 空白の入る名前は、一覧の名前では - に替わる
             yield f.relative_to(root / FEATURES).as_posix(), scenario_tags(f.read_text(encoding="utf-8"))
 
 
@@ -478,6 +485,7 @@ def check(root: pathlib.Path, base: str) -> dict:
     order = Order(root, g, cs) if g else None
     impl = g.impl if g else _is_impl
     is_red = lambda p: _is_test(p, RED_DIRS)  # noqa: E731
+    is_case = lambda p: _is_test(p) or test_lock.is_web_test(p) or bool(g and g.kind(p) == "test")  # noqa: E731
     allow = allowances(root)
     items: list[dict] = []
 
@@ -538,6 +546,17 @@ def check(root: pathlib.Path, base: str) -> dict:
         if later:
             add("DL2", c["sha"][:7], f"{short(c)}「{c['title']}」が、{'・'.join(sorted(later))} のテストの確定より前に実装を変えた", c["sha"])
 
+    # DL9 確定した試験を外せるのは、仕様の改訂か、main に入った人の承認だけ。loop_allow（AI が書ける記録）では許さない
+    touched = [(i, c["sha"]) for i, c in enumerate(cs) if any(p.startswith(LOCKS) for p in c["files"])]
+    errors, free = lock_release.history(root, touched, base, [c["sha"] for c in src_commits])
+    items += [{"code": "DL9", "where": sha[:7], "msg": f"{sha[:7]} が、{msg}", "kind": ERROR} for sha, msg in errors]
+    items += [{"code": "DL9", "where": lock_release.FILE, "msg": bad, "kind": ERROR} for bad in lock_release.working(root)[1]]
+    early = {i["where"] for i in items if i["code"] == "DL2"}
+    for i, c in enumerate(cs) if free else []:
+        if any(impl(p) for p in c["files"]) and short(c) not in early and (left := lock_release.still_free(root, free, i, f"{c['sha']}^")):
+            add("DL2", short(c), f"{short(c)}「{c['title']}」が、確定から外した試験（{left[0]}{' ほか' if len(left) > 1 else ''}）を確定し直す前に実装を変えた。"
+                "直して赤を見て、test_lock.py lock で確定し直してから実装する", c["sha"])
+
     names = [n for f in sorted((root / FEATURES).rglob("*.feature")) for n in scenarios_in(f.read_text(encoding="utf-8"))] if g else []
     had = _tree_has(root, base, own_definition.DEFINITIONS[0].rpartition("/")[0], r"/build-definition\.ya?ml$")
     moved = [p for p in own_definition.DEFINITIONS if any(p in c["files"] for c in cs)] if g else []
@@ -580,6 +599,10 @@ def check(root: pathlib.Path, base: str) -> dict:
                 for n in ids:
                     if not _grep_tree(root, f"{c['sha']}^", UNIT, rf"def test_UT_0*{int(n)}(_|\()") and not (g and order.red_before(c["sha"], int(n))):
                         add("DL6", short(c), f"{short(c)}「{c['title']}」: UT-{n} の赤のテスト（test_UT_{n}_…）が、このコミットより前に無い", c["sha"])
+                told = any(x["code"] == "DL2" and x["where"] == short(c) for x in items)           # 確定より前に足したと言った物は、重ねて言わない
+                if not told and (more := loop_fresh.again(root, cs, cs.index(c), [int(n) for n in ids], impl, is_case)):
+                    add("DL6", short(c), f"{short(c)}「{c['title']}」が、もう緑の番号だけを題に書いて、新しい実装のファイル（{more[0]}{' ほか' if len(more) > 1 else ''}）を足した。"
+                        "新しい動きなら、先に試験を書いて「test: 赤 …」の commit を置く。動きを変えずに分けただけなら、題を「refactor: …」にする", c["sha"])
         elif red_files and not RED_TITLE.match(c["title"]):
             add("DL6", short(c), f"{short(c)}「{c['title']}」: テストのコミットの題は「test: 赤 <UT 番号かシナリオ>」にする", c["sha"])
 
@@ -607,6 +630,9 @@ def check(root: pathlib.Path, base: str) -> dict:
             if items[-1]["kind"] == ERROR:
                 items[-1]["kind"] = NOTICE
 
+    if loose := loop_fresh.unread(root, base, cs, impl):
+        items.append({"code": "DL10", "where": loose[0], "kind": NOTICE, "msg": f"確定した試験からたどれない実装のファイルを {len(loose)} 件足した: {lock_release.names(loose)}。"
+                      "試験の無い動きを足していないかを差分で読む（ファイルの名前が、試験にも、試験からたどれる実装にも出てこない）"})
     for sha, after in order.passed.items() if g else []:
         items.append({"code": "DL2", "where": sha[:7], "kind": NOTICE, "msg": f"{sha[:7]}「{next(c['title'] for c in cs if c['sha'] == sha)}」は、{after}実装を変えている。"
                       "題の UT が先に確定してあるので通した。次の機能の実装が混ざっていないかを差分で読む"})

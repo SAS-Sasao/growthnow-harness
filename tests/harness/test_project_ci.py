@@ -61,7 +61,7 @@ def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分�
     # ${{ }} を run に使わない。環境変数が無い所（汎用版の E2E が run をそのまま回す）では、全部を 1 組で回す
     assert "${{" not in run
     assert 'tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}"' in run
-    assert "-rs" in run and "--durations=0" in run and "$files" in run
+    assert "-rfEs" in run and "--durations=0" in run and "$files" in run
     # auto は物理コアの数（GitHub の 4 vCPU では 2）になり、loadfile は重いファイル 1 本が最後に残る
     assert "-n logical --dist worksteal" in run
 
@@ -72,7 +72,7 @@ def test_案件のテストは道具の試験を待たず_いつも全部を回�
     assert app["steps"][0]["with"]["fetch-depth"] == 0
     run = runs(app)
     assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 並べずに全部（案件のテストが無ければ 5）
-    assert "-rs" in run and "--durations=0" in run
+    assert "-rfEs" in run and "--durations=0" in run
     for tool in ("spec_check.py --build", "test_lock.py check --base", "loop_check.py --base"):
         assert tool in run, tool
 
@@ -109,7 +109,7 @@ BASE_IF_PR = "${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || 
 
 
 @pytest.mark.parametrize("name, job, first, count", [
-    ("ci.yml", "app", "tools/stacks/stack.py check", 9), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
+    ("ci.yml", "app", "tools/stacks/stack.py check", 10), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
     ("spec-check.yml", "spec-check", "change_log.py guard", 7), ("nightly.yml", "checks", "tools/spec_check.py", 4)])
 def test_前の検査が落ちても_後の検査を全部回し_job_は赤のまま(name, job, first, count):
     """1 つ直すたびに次の違反が見つかると、回し直しが段の数だけ要る。用意（道具を入れる段）が落ちたときだけ飛ばす。"""
@@ -166,8 +166,11 @@ def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間�
     assert total["if"] == "always()" and total["permissions"] == {"contents": "read", "actions": "read"}
     step = next(s for s in total["steps"] if "tools/ci_result.py" in s.get("run", ""))
     assert step["env"]["NEEDS"] == "${{ toJSON(needs) }}" and "if" not in step and "continue-on-error" not in step
-    assert json.loads(step["env"]["LIMITS"]) == {k: j["timeout-minutes"] for k, j in jobs.items() if k != "test"}
-    assert max(j["timeout-minutes"] for j in jobs.values()) <= 30   # 上限を延ばして直したことにしない
+    usual = lambda v: int(v) if str(v).isdigit() else json.loads(re.sub(r"\$\{\{ (?:fromJSON\()?vars\.CONFORM_MINUTES \|\| '(\d+)'\)? \}\}", r"\1", v))  # noqa: E731  案件の変数を決めていない時の値
+    limits = {k: usual(j["timeout-minutes"]) for k, j in jobs.items()}
+    assert usual(step["env"]["LIMITS"]) == {k: n for k, n in limits.items() if k != "test"}
+    assert max(limits.values()) <= 30                               # 上限を延ばして直したことにしない
+    assert [k for k, j in jobs.items() if not isinstance(j["timeout-minutes"], int)] == ["conform"]      # 案件が延ばせるのは、技術の速さで決まる適合の試しだけ
 
 
 def test_まとめの道具が壊れても_前の_job_が成功でなければ_test_は落ちる():
@@ -392,7 +395,7 @@ def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が
     run = runs(job)
     assert "CI_SKIP_E2E" not in json.dumps(job, ensure_ascii=False)
     assert "docker/e2e-up.sh" in run and "tests/e2e" in run and "exit 1" in run and "playwright install" in run
-    assert "-rs" in run
+    assert "-rfEs" in run
 
 
 @pytest.mark.parametrize("files, up, prepared", [

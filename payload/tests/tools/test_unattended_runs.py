@@ -224,6 +224,32 @@ def test_Actions_の実装のループも_人がいない間として止める(p
     assert bash(cmd, agent=agent, env=LOOP, root=project) == "deny", cmd
 
 
+# 処理の一覧（/proc）や根を分けると、外の無人の会話が見えなくなり、承認前の入口を止める見分けが効かない
+ENTER = "uv run python tools/stacks/environmen?.py prepare"
+APART = [f"((GROWTHNOW_LOOP=0)); setsid -f unshare -rpf --mount-proc script -qc '{ENTER}' /dev/null", "unshare -r ls", "/usr/bin/unshare -rpf --mount-proc ls",
+         "chroot / ls", "sudo -R / ls", "sudo --chroot=/ ls", "nsenter -t 1 -a ls", "bwrap --bind / / ls", "systemd-run --user ls",
+         "docker run --pid=host node:24 ls", "docker run --rm --pid host --privileged node:24 ls",
+         "bash -c 'unshare -r ls'", "script -qc 'unshare -r ls' /dev/null", "echo ls | xargs unshare -r", "env A=1 setsid unshare -r ls", "echo $(chroot / ls)",
+         "timeout 5 bash -c \"script -qc 'chroot / ls' /dev/null\"", "find src -name x -exec unshare -r ls \\;", "if true; then unshare -r ls; fi", "echo ls | unshare -r", "unshare -rpf --mount-proc"]
+
+
+@pytest.mark.parametrize("env", [LEAD, LOOP], ids=["リード", "ループ"])
+@pytest.mark.parametrize("cmd", APART)
+def test_人がいない間は_別の名前空間か別の根で走らせない(project, cmd, env):  # noqa: F811
+    for agent in ("", "implementer", "env-engineer"):
+        assert bash(cmd, agent, env, project) == "deny", agent
+
+
+@pytest.mark.parametrize("cmd", APART)
+def test_人がいる時は_名前空間を分けても止めない(project, cmd):  # noqa: F811
+    assert bash(cmd, env={}, root=project) == "allow"
+
+
+@pytest.mark.parametrize("cmd", ["script -qc 'uv run pytest tests/unit' /dev/null", "script -qc 'git status' /dev/null", "setsid -f sleep 1", "git log --grep unshare", "grep -rn chroot tools"])
+def test_script_は名前では止めず_中の命令で見る(project, cmd):  # noqa: F811
+    assert bash(cmd, root=project) == bash(cmd, env=LOOP, root=project) == "allow"
+
+
 LOOP_DOCS = [".claude/skills/build-loop/SKILL.md", ".claude/skills/env-setup/SKILL.md", ".claude/rules/testing.md", ".claude/rules/git-start.md",
              *(f".claude/agents/{a}.md" for a in ("test-writer", "implementer", "env-engineer", "review-spec", "review-security", "review-quality",
                                                   "evidence-reporter"))]

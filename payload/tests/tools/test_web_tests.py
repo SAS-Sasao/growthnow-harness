@@ -34,7 +34,7 @@ sys.exit(1 if bad else 0)
 
 
 def web(tmp, files=(A,), script="python3 runner.py", **more):
-    """試しの案件を作って道具を回す。(終了コード, 出力, 要約)。"""
+    """試しの案件を作って道具を回す。(終了コード, 出力, 要約)。dist/ は案件の組み立てが作る物なので、作業の木の比べに入れない。"""
     texts = {"src/web/package.json": json.dumps({"scripts": {"test": script}} if script else {}), "src/web/runner.py": RUNNER,
              **{f: GOOD for f in files}, **more}
     for rel, text in texts.items():
@@ -45,11 +45,11 @@ def web(tmp, files=(A,), script="python3 runner.py", **more):
     npm.parent.mkdir(exist_ok=True)
     npm.write_text(NPM)
     npm.chmod(0o755)
-    before = {p: p.read_bytes() for p in (tmp / "src").rglob("*") if p.is_file()} if (tmp / "src").exists() else {}
+    before = {p: p.read_bytes() for p in (tmp / "src").rglob("*") if p.is_file() and "dist" not in p.parts} if (tmp / "src").exists() else {}
     summary = tmp / "summary.md"
     p = subprocess.run([sys.executable, str(ROOT / "tools/web_tests.py"), "--root", str(tmp)], capture_output=True, text=True,
                        env={**os.environ, "PATH": f"{npm.parent}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(summary)})
-    after = {p: p.read_bytes() for p in (tmp / "src").rglob("*") if p.is_file()} if (tmp / "src").exists() else {}
+    after = {p: p.read_bytes() for p in (tmp / "src").rglob("*") if p.is_file() and "dist" not in p.parts} if (tmp / "src").exists() else {}
     assert before == after, "作業の木を書き換えない"
     return p.returncode, p.stdout + p.stderr, summary.read_text(encoding="utf-8") if summary.exists() else ""
 
@@ -279,3 +279,20 @@ def test_記録を出せない道具では_そう書く(tmp_path):
 def test_一部の_script_が記録の足し方を上書きしていても_走ったファイルを走っていないと言わない(tmp_path, texts, want):
     code, out, _ = tooled(tmp_path, "NODE_OPTIONS=--no-warnings vitest run internal && vitest run portal", texts)
     assert code == want and "internal/a.test.ts" not in out and ("shared/c.test.ts" in out) == bool(want), out
+
+
+# 組み立ててから回す形: 記録のファイルの名前（dist/a.test.js）が、元（internal/a.test.ts）と違う
+BUILD = """import fs from "node:fs";
+fs.mkdirSync("dist", { recursive: true });
+for (const f of %s) fs.copyFileSync(f, "dist/" + f.replace(/[/]/g, "-").replace(/ts$/, "js"));
+"""
+
+
+@pytest.mark.parametrize("built, want", [(["internal/a.test.ts", "portal/b.test.ts"], ""), (["internal/a.test.ts"], "portal/b.test.ts")])
+def test_組み立ててから回す試験は_落ちる_1_行で見る(tmp_path, built, want):
+    pkg = json.dumps({"type": "module", "scripts": {"test": "node build.mjs && node --test dist/*.test.js"}})
+    code, out, summary = web(tmp_path, (), **{"src/web/package.json": pkg, "src/web/build.mjs": BUILD % json.dumps(built), IN: NODE_OK, PO: NODE_OK})
+    if want:
+        assert code == 1 and want in out and "internal/a.test.ts" not in out.rsplit("::error", 1)[1], out
+    else:
+        assert code == 0 and "記録を出せない" in summary and "通った試験" not in summary, out

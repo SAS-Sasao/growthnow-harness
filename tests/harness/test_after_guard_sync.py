@@ -23,6 +23,13 @@ payloads:
 """
 
 
+def keep(h):
+    """汎用版も Git のリポジトリ。同期の記録には、その commit が入る。"""
+    git(h, "init", "-q") if not (h / ".git").exists() else None
+    git(h, "add", "-A")
+    git(h, "commit", "-qm", "version")
+
+
 @pytest.fixture
 def made(tmp_path):
     """本物の hooks と道具を配った案件。試験を 1 つ確定してある。"""
@@ -38,6 +45,7 @@ def made(tmp_path):
     for name in ("after_guard.py", "test_lock.py", "id_shapes.py", "source_yaml.py"):
         shutil.copy(ROOT / "payload/tools" / name, h / "payload/tools" / name)
     shutil.copytree(ROOT / "payload/tools/stacks", h / "payload/tools/stacks", ignore=skip)
+    keep(h)
     p = create(h, tmp_path)
     write(p, ".gitignore", ".claude/state/\n__pycache__/\n")
     write(p, TEST, "def test_UT_001_x():\n    pass\n")
@@ -69,6 +77,7 @@ def release(h):
     write(h, "payload/tools/added.py", "new = 1\n")
     (h / "payload/tools/old.py").unlink()
     write(h, "harness.yaml", MANIFEST.replace("0.1.0", "0.2.0"))
+    keep(h)
 
 
 @pytest.mark.parametrize("committed", [True, False])

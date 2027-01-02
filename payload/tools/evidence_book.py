@@ -1100,9 +1100,11 @@ def _short_toc(bk: "Book", n_sheet: int, n_none: int, form: bool = False) -> Non
     first = next((sheet for label, sheet, _ in bk.toc if label.startswith("2-1.")), None)
     rows = [t for t in bk.toc if not t[0].startswith("2-")]
     if first:
+        words = [w for k, w in (("img", "画面"), ("log", "ログ"), ("db", "DB の前後")) if form or k in bk.shown]   # 無い物を「示す」と言わない
+        shows = f"と、{'・'.join(words)}を示す" if words else "を示す"
         span = f"2-1〜2-{n_sheet}" if n_sheet > 1 else "2-1"
         rest = f"。記録の無い {n_none} 件は結果の一覧だけに載せる" if n_none else ""
-        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果と、画面・ログ・DB の前後を示す{rest}。"))
+        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果{shows}{rest}。"))
     bk.toc = rows
 
 
@@ -1167,6 +1169,17 @@ class Book(DB.Book):
         def cut(v, w):
             return DB.Link(_clip(v.text, w, "元の文書"), v.target) if isinstance(v, DB.Link) else _clip(v, w, "元の文書と記録のファイル") if isinstance(v, (str, list)) else v
         super().table(name, _val(lead), cols, [[cut(v, c[1]) for v, c in zip(r, cols)] for r in rows], *args, **kw)
+        self.lists.append(self.toc[-1][1])
+
+    def __init__(self, *args, **kw) -> None:
+        super().__init__(*args, **kw)
+        self.lists: list[str] = []      # 表のシート（一覧）の名前
+        self.shown: set[str] = set()    # パターンのシートに実際に載せた証跡の種類（img・log・db）
+
+    def _before_save(self) -> None:
+        for name in self.lists:
+            ws = self.wb[name]
+            DL.keep_table_tail(ws, 4, ws.max_row, DL.page_room_pt(ws))
 
     def _cover(self, extra: list[str]) -> None:   # 保存の前に必ず通る（finish が表紙を最後に書く）
         self.cover = [(k, _val(v)) for k, v in self.cover]
@@ -1686,6 +1699,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     row = _paged_grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
     width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 表の幅いっぱい。右端は越えない（越えると隣の空の列まで刷る範囲に入り、シート全体が縮む）
     groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
+    bk.shown.update(b[0] for b in shots)
     for b in shots:
         start = row
         if b[0] == "log":

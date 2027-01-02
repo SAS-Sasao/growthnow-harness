@@ -1704,6 +1704,7 @@ class Book:
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
+        self._before_save()
         for name, (scale, paper) in self.scales.items():
             import er_sheets
             er_sheets.page_setup(self.wb[name], scale, paper)
@@ -1716,6 +1717,9 @@ class Book:
             import system_flow
             system_flow.add_drawings(path, self.drawings)
         render_forms.fix_zip(path, render_forms.stamp(today))
+
+    def _before_save(self) -> None:
+        """行の高さと紙の向きが決まった後、保存の前に足す直し（冊の種類ごと）。"""
 
     def _cover(self, extra: list[str]) -> None:
         from openpyxl.styles import Alignment, Font

@@ -49,6 +49,7 @@ EXCLUDE = {
     ("payload/tests/tools/test_level_cover.py", "test_段のタグを_pytest_の目印に登録する"): "決まった 3 語の目印",
     ("payload/tests/tools/test_onboarding.py", "test_この頁に出る文書の中の_ID_は_種類が全部_ID_の読み方の表にある"):
         "表は id_shapes の種類の名前から作るので載せ忘れが起きない。名前の抜けは test_id_shapes.py の印の付いたテストが見る",
+    ("payload/tests/tools/test_stack_guards.py", "test_確定は定義の契約の試験と走り方を取り_部品とUTを載せる"): "確定の一覧の中身の試験で、汎用版の一覧への載せ忘れではない",
     ("payload/tests/tools/test_ops_catalog.py", "test_フォルダ構成の説明は_テスト結果報告書を各段のフォルダに載せ_テストの直下の行を作らない"): "出力の動き",
     ("payload/tests/tools/test_pj_dev.py", "test_開発計画に出る役割の名前は体制の表にあるものだけ"): "成果物を作って出力を見る",
     ("payload/tests/tools/test_review_sheet.py", "test_規模と_規模で割った値を_台帳にも集計にも取込の案にも出さない"): "出力の動き",

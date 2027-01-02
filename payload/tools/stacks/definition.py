@@ -20,7 +20,7 @@ import unicodedata
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from test_lock import OUTER, digest  # noqa: E402  試験の走り方を変える上の階層のファイルと、指紋の取り方（改行の違いを無視する）は、確定の一覧と同じ物を使う
+from test_lock import HARNESS_TESTS, OUTER, digest  # noqa: E402  試験の走り方を変える上の階層のファイルと、指紋の取り方（改行の違いを無視する）は、確定の一覧と同じ物を使う
 
 SCHEMA = 1
 DEFINITION = "docs/02-design/00-architecture/build-definition.yaml"    # 原本。人が承認する
@@ -36,7 +36,8 @@ CLASSES = tuple(WRITERS)
 # 汎用版が中身か置き方を決める場所。部品の根がこの中を名指ししない限り、どの部品の物でもない
 HARNESS_PLACES = (".claude", ".devcontainer", ".github", ".harness", "db", "deliverables", "docker", "docs", "poc", ENTRY, "specs", "templates",
                   "tests/e2e", "tests/external", "tests/golden", "tests/steps", "tests/tools", "tools")
-# tests/ の下の汎用版の場所は、道具の試験を除いて、定義によらず確定の対象（シナリオの手順・画面の試験・正解の値）
+TESTS = "tests/"
+# tests/ の下の汎用版の場所は、道具の試験を除いて、定義に何を書いても確定の対象（シナリオの手順・画面の試験・正解の値）
 HELD_PLACES = tuple(p for p in HARNESS_PLACES if p.startswith("tests/") and p != "tests/tools")
 # 直下の汎用版のファイルと、文書・Git の設定。部品が * や ? の無い glob で指せば、その部品の物になる（広い glob では取れない）
 HARNESS_FILES = ("project.yaml", "pyproject.toml", "uv.lock", ".mcp.json", ".gitignore", ".gitattributes", ".editorconfig", "compose.yaml",
@@ -136,11 +137,11 @@ class Component:
         self._sets = {(mine, ours): [{k: tuple(g for g in v if g[0] == "!" or (mine or "/" not in g) and not (ours and re.search(r"[*?]", g)))
                                       for k, v in globs.items()} for globs in sets] for mine in (True, False) for ours in (True, False)}
 
-    def kinds(self, path: str, mine: bool) -> tuple[str, ...]:
-        """path が当たる分類。mine は path が自分の根の下か。"""
+    def kinds(self, path: str, mine: bool, named: bool = False) -> tuple[str, ...]:
+        """path が当たる分類。mine は path が自分の根の下か。named は、最初のフォルダかファイルを名前で書いた glob だけを見るか。"""
         ours, out = path in OUTER or hit(HARNESS_FILES, path), []
         for globs in self._sets[mine, ours]:
-            kinds = tuple(k for k, v in globs.items() if hit(v, path))
+            kinds = tuple(k for k, v in globs.items() if hit([g for g in v if not named or g[0] == "!" or not re.search(r"[*?]", g.split("/")[0])], path))
             out.append(tuple(k for k in kinds if k != "source") or kinds)              # source だけは広く書いてよく、ほかが勝つ
         return tuple(k for k in CLASSES if k in out[0] or k in out[1])                 # 足した分が同梱の分けを変えれば、2 つに当たる（止める）
 
@@ -154,27 +155,37 @@ class Definition:
         places = [("" if r == "." else nfc(r) + "/", c) for c in self.components for r in c.roots] + [(h + "/", None) for h in HARNESS_PLACES]
         self._places = sorted(places, key=lambda p: (-len(p[0]), p[1] is None))
 
+    def _home(self, path: str) -> tuple[str, Component | None]:
+        """path を持つ（根か汎用版の置き場所, 部品）。どこにも無ければ ("", None)。"""
+        path = nfc(path)
+        return next(((prefix, c) for prefix, c in self._places if path.startswith(prefix)), ("", None))
+
     def owner(self, path: str) -> tuple[Component | None, bool]:
         """(path を根の下に持つ部品, 汎用版の置き場所の中か)。"""
-        path = nfc(path)
-        for prefix, c in self._places:
-            if path.startswith(prefix):
-                return c, c is None
-        return None, False
+        prefix, c = self._home(path)
+        return c, c is None and bool(prefix)
 
     def place(self, path: str) -> Place:
-        mine, _ = self.owner(path)
-        claims = [(mine.id, k) for k in mine.kinds(path, True)] if mine else []
+        prefix, mine = self._home(path)
+        claims = [(mine.id, k) for k in mine.kinds(path, True, not prefix and path.startswith("."))] if mine else []      # . で始まる直下の物（Git の仕掛け・道具の設定）は、広い glob では取れない
         if "/" not in path:
             claims += [(c.id, k) for c in self.components if c is not mine for k in c.kinds(path, False)]
         names = {c for c, _ in claims} or ({mine.id} if mine else set())
         return Place(names.pop() if len(names) == 1 else None, claims[0][1] if len(claims) == 1 else None, tuple(claims))
 
     def held(self, path: str) -> bool:
-        """契約の試験の確定で指紋を取る物か。契約の試験・走り方を変えるファイルと、tests/ の下の汎用版の場所（定義によらない）。"""
-        if path in OUTER or self.place(path).kind in ("test", "control"):
+        """契約の試験の確定で指紋を取る物か。契約の試験・走り方を変えるファイルと、tests/ の下の全部。
+
+        tests/ の下で外れるのは、汎用版の道具の試験・隠しファイルと、部品が名前で書いて、ほかの分類に分けた所だけ（直下を根にした広い glob では外れない。汎用版の場所は、何を書いても外れない）。"""
+        if path in OUTER:
             return True
-        return path.startswith(tuple(p + "/" for p in HELD_PLACES)) and not any(x.startswith(".") for x in path.split("/"))
+        kind = self.place(path).kind
+        if kind in ("test", "control"):
+            return True
+        if not path.startswith(TESTS) or path.startswith(HARNESS_TESTS) or any(x.startswith(".") for x in path.split("/")):
+            return False
+        prefix, mine = self._home(path)
+        return kind is None or path.startswith(tuple(p + "/" for p in HELD_PLACES)) or not prefix and not mine.kinds(path, True, True)
 
 
 # ---------------------------------------------------------------- 読む

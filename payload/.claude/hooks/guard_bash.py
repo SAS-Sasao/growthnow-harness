@@ -2,6 +2,7 @@
 """H4（PreToolUse: Bash）— force push・main への push・フェーズゲートのタグ・秘密情報の読み出し・クラウドへの反映と削除・守るパスへの Bash での書き込みを止める。
 コマンドの文字列で見分けるため漏れは残る。最後は CODEOWNERS と spec-check がマージの段で止める。"""
 import fnmatch
+import itertools
 import json
 import os
 import pathlib
@@ -13,12 +14,15 @@ from _fail_closed import deny_unsure, fail_closed, read_strict
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy, rel,
                      root, test_locks, who)
-from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, find_names, find_starts, gh_reason, main_git, move, moved,
-                        plan_reason, redirect_targets, root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason,
-                        unwrap)
+from _lead_bash import (BLOCKS, PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, find_names, find_starts, gh_reason, inside, main_git, move, moved,
+                        moving as moves_place, parse_git, placed, plan_reason, redirect_targets, root_reason, run_targets, shell_args,
+                        signal_reason, strip_comments, tool_outputs, unread_reason, unwrap)
+from _shell_text import LITERAL, read_shell
+from _definition import DEFINED, NAMES, defined, definition, place_reason, table
 from _unattended import unknown_reason
+from _web_tests import is_web_test, web_tests
 from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
-                             publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
+                             commands, publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
 
 inp = read_strict()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -248,8 +252,8 @@ def git_plain(toks: list[str]) -> list[str]:
     return [toks[0], *toks[i:]]
 
 
-def copy_args(args: list[str]) -> tuple[list[str], list[str]]:
-    """mv・cp・ln の (書き先, 元)。フォルダへ入れる形（-t・終わりの /・今あるフォルダ）は、中にできる名前で返す。"""
+def copy_args(args: list[str], at: pathlib.Path | None = None) -> tuple[list[str], list[str]]:
+    """mv・cp・ln の (書き先, 元)。フォルダへ入れる形（-t・終わりの /・今あるフォルダ）は、中にできる名前で返す。at は走る場所（既定は案件の直下）。"""
     to, names, rest = None, [], list(args)
     while rest:
         a = rest.pop(0)
@@ -269,7 +273,7 @@ def copy_args(args: list[str]) -> tuple[list[str], list[str]]:
         if len(names) < 2:
             return [], names
         to = names.pop()
-        if not to.endswith("/") and not (root(inp) / to.strip("'\"")).is_dir():
+        if not to.endswith("/") and not ((at or root(inp)) / to.strip("'\"")).is_dir():
             return [to], names
     return [f"{to.rstrip('/')}/{n.rstrip('/').rpartition('/')[2]}" for n in names], names
 
@@ -313,14 +317,14 @@ def more_writes(words: list[str]) -> list[str]:
 FOUND: dict[str, list[dict]] = {}        # find の {} の書き先 → 選ぶ名前の条件
 
 
-def word_writes(toks: list[str], branch_ok: bool) -> list[str]:
+def word_writes(toks: list[str], branch_ok: bool, at: pathlib.Path | None = None) -> list[str]:
     """1 つのコマンドの語が、書き換える・消す先（らしきもの）。"""
     if not toks:
         return []
     toks = git_plain(toks)
     head, out = toks[0].rpartition("/")[2], []
     if head in ("mv", "cp", "ln"):
-        out += copy_args(toks[1:])[0]
+        out += copy_args(toks[1:], at)[0]
     if head in ("rm", "truncate", "unlink"):
         out += [t for t in toks[1:] if not t.startswith("-")]
     if head == "sed" and any(re.match(r"-[nErszbu]*i", t) or len(t) > 2 and "--in-place".startswith(t.partition("=")[0])
@@ -368,6 +372,136 @@ def written_paths(c: str, branch_ok: bool = False) -> list[str]:
         r = rel(o.strip("'\""), base)
         res.append(r if r is not None else o)
     return list(dict.fromkeys(res))
+
+
+# ---------------------------------------------------------------- 作り方の定義のある案件の読み方（場所を追う）
+TO = "\ue001"                 # 行き先の指定（> など）の印。語の並びに残して、cd と同じ順で場所を決める
+REDIRECTS = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|[<>]\(|(?:(?<![^\s;&|()])\d+)?(&>>?|<>|>>|>\||>&(?!\s*[\d-])|>(?!&))""", re.S)
+VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
+RENAMES = ("rm", "unlink", "truncate", "mv", "cp", "ln", "tee")
+
+
+def values(name: str) -> list[str] | None:
+    """変数が取る値（for の並びと代入。* の形はそのまま）。コマンドの字から決まらなければ None。"""
+    if re.search(rf"\b(?:read|mapfile|readarray|getopts|printf\s+-v|declare|typeset|local|select|unset)\b[^;|&\n]*\b{name}\b|\b{name}(?:\+=|\[)|\$\{{{name}:?=|\(\([^\n]*\b{name}\b", cmd):
+        return None
+    found = [w for m in re.finditer(rf"\bfor\s+{name}\s+in\s+([^;\n]*)", cmd) for w in m[1].split()] \
+        + re.findall(rf"(?:^|[\s;&|(]){name}=(\"[^\"]*\"|'[^']*'|[^\s;&|)]*)", cmd)
+    return None if not found or any(re.search(r"[$`{(\\]", w) for w in found) else [w.strip("'\"") for w in found]
+
+
+def filled(t: str) -> list[str] | None:
+    """変数に値を入れた形の全部。読めなければ None。"""
+    names = list(dict.fromkeys(a or b for a, b in VARIABLE.findall(t)))
+    if re.search(r"[$`]", VARIABLE.sub("", t)):
+        return None
+    rows = [values(n) for n in names]
+    if any(r is None for r in rows) or len(names) > 3 or any(len(r) > 50 for r in rows):
+        return None
+    return [VARIABLE.sub(lambda m: pick[m[1] or m[2]], t) for pick in (dict(zip(names, x)) for x in itertools.product(*rows))]
+
+
+def located_writes(c: str) -> tuple[list[str], list[str], list[str]]:
+    """(書き先, mv の元, 2 つ目の名前が付く元)。cd・git -C・呼び出しの今の場所を追い、案件の直下からのパスで返す。
+    走る場所か名前が決まらない物は ?/ の形（呼ぶ側は止める）。読むのは written_paths と同じ命令だけで、知らない命令が書く物は、ここでは分からない。"""
+    base = root(inp)
+    wrote, took, linked = [], [], []
+
+    def put(into: list[str], t: str, at: pathlib.Path | None) -> None:
+        if t == "/dev/null":
+            return
+        for v in [UNREADABLE + t] if (names := filled(t)) is None else names:
+            v = v.replace(LITERAL, "$")
+            if not v.startswith(UNREADABLE) and (v.startswith("~") or re.search(r"\{\}.*\.\.", v) or at is None and not v.startswith("/")):
+                v = UNREADABLE + v
+            if not v.startswith(UNREADABLE):
+                full = str((at or base) / v)
+                r = rel(full, base)
+                v = full if r is None else "{}" if r == "." else r
+            into.append(v)
+
+    def copied(head: str, args: list[str], at: pathlib.Path | None) -> None:
+        to, names = copy_args(args, at)
+        flags = [a for a in args if a.startswith("-")]
+        short = "".join(a[1:] for a in flags if not a.startswith("--"))
+        long = [a for a in flags if len(a) > 3 and a.startswith("--")]
+        symbolic = "s" in short or any("--symbolic-link".startswith(a) for a in long)
+        if head == "ln" and not to:                                       # ln <元> は、今の場所に同じ名前で作る
+            to = [n.rstrip("/").rpartition("/")[2] for n in names]
+        for t in to:
+            put(wrote, t, at)
+        if head == "mv":
+            for n in names:
+                put(took, n, at)
+        elif head == "ln" or symbolic or "l" in short or any("--link".startswith(a) for a in long):
+            near = symbolic and not ("r" in short and head == "ln" or any("--relative".startswith(a) for a in long))
+            for n in names:                                               # 印だけのリンクの先は、リンクを置いた場所から読む
+                for t in to if near and not n.startswith("/") else [""]:
+                    put(linked, f"{t.rpartition('/')[0] or '.'}/{n}" if t else n, at)
+
+    def one(env: list[str], words: list[str], at: pathlib.Path | None, depth: int) -> None:
+        at, head = moved(env, at), words[0].rpartition("/")[2]
+        for e in env:
+            if e.startswith("@out="):
+                put(wrote, e[len("@out="):], at)
+        if head in SHELLS and (text := shell_args(words)[0]):
+            return read(text, at, depth + 1)
+        found: list[str] = []
+        if head == "git":
+            if any(w.startswith(("--git-dir", "--work-tree")) for w in words) or any(e.startswith("GIT_") for e in env):
+                at = None
+            sub, args, at = parse_git(words, at)
+            if sub == "mv":
+                copied("mv", args, at)
+            elif sub == "rm":                                             # Git の * は / も越える
+                found = [UNREADABLE + a if a.startswith(":") else a.replace("*", "{}") for a in args if not a.startswith("-")]
+                found += [UNREADABLE + a for a in args if a.startswith("--pathspec-from")]
+            else:
+                found = word_writes(["git", sub, *args], False, at)
+            writes = sub in ("rm", "mv")
+        elif head in ("mv", "cp", "ln"):
+            copied(head, words[1:], at)
+            writes = True
+        else:
+            found = word_writes(words, False, at) + more_writes(words)
+            if head == "tee":
+                found += [w for w in words[1:] if not w.startswith("-")]
+            writes = head in RENAMES or head == "sed" and any(re.match(r"-[nErszbu]*i|--in", w) for w in words[1:])
+        if writes and "@args=" in env:                                    # xargs rm。消す物の名前は、後から渡る
+            found.append(UNREADABLE + " ".join(words[:2]))
+        names = [json.loads(e[len("@names="):]) for e in env if e.startswith("@names=")] + [find_names(words)] * (head == "find")
+        first = len(wrote)
+        for t in found:
+            put(wrote, t, at)
+        for t in wrote[first:] if names else []:
+            if "{}" in t:
+                FOUND.setdefault(t, []).append(names[-1])
+
+    def read(text: str, at: pathlib.Path | None, depth: int = 0) -> None:
+        if depth > 4:
+            wrote.append(UNREADABLE + text[:40])
+            return
+        if (found := read_shell(text)) is None:                           # 読み切れない文。場所も決まらないと見る
+            found, at = (strip_comments(text), []), None
+        rows = placed(REDIRECTS.sub(lambda m: f" {TO} " if m[1] else m[0], found[0]), at)
+        still = all(w == at for _, w in rows)
+        for more in found[1]:                                             # $(…) の中。外が場所を移していれば、どこで走るかが決まらない
+            read(more, at if still else None, depth + 1)
+        for part, where in rows:
+            words, rest = [], list(part)
+            while rest:
+                if (w := rest.pop(0)) != TO:
+                    words.append(w)
+                elif rest:
+                    put(wrote, rest.pop(0), where if still or part[0] not in BLOCKS.values() else None)
+            if part[0] == TO and words and moves_place(words):            # > a cd b
+                wrote.append(UNREADABLE + " ".join(words))
+            env, words = unwrap(words)
+            for e, w, a in inside(env, words, 0, where, False) if words else []:
+                one(e, w, a, depth)
+
+    read(c, pathlib.Path(inp.get("cwd") or base).resolve())
+    return tuple(list(dict.fromkeys(x)) for x in (wrote, took, linked))
 
 
 def tool_written(c: str) -> list[str]:
@@ -500,19 +634,28 @@ GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-pr
 
 
 def taken(c: str, allowed: list[str]) -> list[str]:
-    """試験と守りの設定のうち、書いてよい場所でない所から動かす物。"""
-    return [s for s in move_sources(c, links=False) if not match(s, allowed) and not s.startswith(".claude/state/")
-            and any((s + "/").startswith(g) or s == g or g.startswith(s + "/") for g in GUARDED)]
+    """試験と守りの設定のうち、書いてよい場所でない所から動かす物。作り方の定義のある案件では、定義（動かすと、無い案件に見える）と入口も。"""
+    own = [d for d in NAMES if os.path.lexists(root(inp) / d)]
+    guarded = (*GUARDED, *own, *["script/gn/"] * bool(own))
+    return [s for s in dict.fromkeys([*move_sources(c, links=False), *at_place[1]]) if not match(s, allowed) and not s.startswith(".claude/state/")
+            and any((s + "/").startswith(g) or s == g or g.startswith(s + "/") for g in guarded)]
 
 
 def web_tests_hit(paths: list[str]) -> str | None:
     """paths のどれかが画面の単体の試験か、それを含むフォルダ・* や {} で当たる形なら、その試験。"""
-    TL = test_locks()
-    return next((p for p in paths if TL.is_web_test(p)), None) or next(
-        (f for f in TL.web_tests(root(inp)) if any(reaches(p, f) for p in paths)), None)
+    return next((p for p in paths if is_web_test(p)), None) or next(
+        (f for f in web_tests(root(inp)) if any(reaches(p, f) for p in paths)), None)
 
 
-targets = written_paths(cmd) + tool_written(cmd)
+targets, sources = written_paths(cmd) + tool_written(cmd), move_sources(cmd)
+g, moving = None, []                       # 作り方の定義の読み手と、動かす元。定義の無い案件は None のまま、下の表で見る
+at_place = located_writes(cmd) if defined(root(inp)) else ([], [], [])
+if agent in DEFINED and (targets or sources or any(at_place)):
+    if g := definition(root(inp)):         # 定義は根を自由に決められるので、直下からの相対と決めて読まず、走る場所からのパスで見る
+        targets, sources = at_place[0] + tool_written(cmd), at_place[1] + at_place[2]      # ln は、同じ中身に書ける名前を足す
+        moving = sources
+elif lead_session(inp) and agent not in pol["agents"] and (sources or at_place[1]):
+    g, moving = definition(root(inp)), move_sources(cmd, links=False) + at_place[1]
 # 反映の守りが読む値（project.yaml の run.deploy と origin/main の記録）は、守られる側が緩められないようにする
 changed = mode_file_write(cmd, root(inp)) or ("project.yaml への書き込み" if "project.yaml" in targets else None)
 if changed and (source := local_source(root(inp))):
@@ -528,9 +671,10 @@ if any(re.match(r"db/(schema\.sql|migrations/)", t) for t in targets):
 guarded = agent in pol["protected"]["agents"] or agent == "loop-main"
 if guarded and any(re.match(r"(specs|tests/golden)/", t) for t in targets):
     deny(f"{agent} は仕様書・golden master を Bash でも書き換えられない")
-if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") for t in targets):
+if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") and not (g and g.may(agent, t, table))
+                                  for t in targets):
     deny("implementer はテストを書き換えられない")
-if agent == "implementer" and targets and (hit := web_tests_hit(targets + move_sources(cmd))):
+if agent == "implementer" and targets and (hit := web_tests_hit(targets + sources)):
     deny(f"{agent} は画面の単体の試験（{hit}）を Bash でも書き換えられない。書くのは test-writer。"
          "まとめて書き換えるときは試験を除く（find なら ! -name '*.test.*' ! -name '*.snap' を足す。* と変数は、ファイルの名前を書く）")
 # 依存の定義と lock は env-engineer が書く（Edit・Write の側は guard_write.py）
@@ -539,7 +683,10 @@ if agent in deps["agents"]:
     changed = dependency_reason(cmd) or next((t for t in targets if match(t, deps["paths"])), None)
     if changed:
         deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
-if agent in pol["test_config"] and (bad := [t for t in targets + move_sources(cmd)
+if agent in deps["agents"] and agent in DEFINED and (own := g or definition(
+        root(inp), lambda: unknown_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)))) and (hit := own.dependency(commands(cmd))):
+    deny(f"{agent} は依存を変える命令（{hit}。作り方の定義の dependency_commands）を打たない。{deps['hint']}")
+if agent in pol["test_config"] and (bad := [t for t in targets + sources
                                              if match(pathlib.PurePosixPath(t).name, pol["test_config"][agent])]):
     deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
 
@@ -547,7 +694,7 @@ if agent in pol["test_config"] and (bad := [t for t in targets + move_sources(cm
 # テストの確定の一覧は tools/test_lock.py だけが書く
 if agent in pol["agents"] or agent in ("loop-main", "lead"):
     locks = test_locks().LOCKS
-    touched = targets + move_sources(cmd)
+    touched = targets + sources
     held = [p.relative_to(root(inp)).as_posix() for p in (root(inp) / locks).glob("*.json")]
     if any(t == locks or t.startswith(locks + "/") or any(spreads(t, f) for f in held) for t in touched) or (
             re.search(r"(^|[\s;&|])(rm|mv)\s", cmd) and any(covers(t, locks) for t in touched)):
@@ -558,19 +705,29 @@ if agent in pol["agents"] and (bad := [t for t in targets if t in test_locks().O
     deny(f"{agent} は契約のテスト全部に効くファイル（{', '.join(bad)}）を Bash でも書けない")
 if agent == "test-writer" and any(t.startswith(test_locks().HARNESS_TESTS) for t in targets):
     deny(f"{agent} は汎用版の道具のテスト（{test_locks().HARNESS_TESTS}）を Bash でも書けない")
-if agent == "test-writer" and targets:
+if (agent == "test-writer" or g and agent in DEFINED) and targets:
     try:
         held = test_locks().locked(root(inp))
     except ValueError as e:
-        deny(f"テストの確定の一覧が読めないので、test-writer は書かない（{e}）")
-    if hit := sorted(f for f in held if any(reaches(t, f) for t in targets + move_sources(cmd))):
+        deny(f"テストの確定の一覧が読めないので、{agent} は書かない（{e}）")
+    if hit := sorted(f for f in held if any(reaches(t, f) for t in targets + sources)):
         deny(f"テストの期待値は確定している。{', '.join(hit[:3])} を Bash でも変えられない（loop:blocked）")
-    if hit := [t for t in targets if any(test_locks().affects(t, f) for f in held)]:
+    if hit := [t for t in targets + (at_place[1] if g else []) if any(test_locks().affects(t, f) or g and g.affects(t, f) for f in held)]:
         deny(f"{', '.join(hit)} は確定したテストに効く。下の階層の新しいディレクトリに置く")
 if agent in pol["agents"] and (bad := taken(cmd, list(pol["agents"][agent]) + TMP)):
     deny(f"{agent} は試験と守りの設定（{', '.join(bad)}）をほかへ動かせない（元の場所から消える）。写すときは cp を使う")
 if lead_session(inp) and agent not in pol["agents"] and (bad := taken(cmd, pol["lead"] + TMP)):
     deny(f"{LEAD_MARK} 試験と守りの設定（{', '.join(bad)}）をほかへ動かさない（元の場所から消える）")
+if g:                                      # 定義のある案件。書き先と動かす元の、今あるファイルの全部を分類で見る
+    if agent not in DEFINED and (bad := [f for f in g.files() if g.held(f) and any(reaches(s, f) for s in moving)]):
+        deny(f"{LEAD_MARK} 契約の試験と走り方のファイル（{', '.join(bad[:3])}）をほかへ動かさない（元の場所から消える）")
+    for t in [x for x in targets + moving if not match(x, TMP)] if agent in DEFINED else []:
+        if t.startswith(UNREADABLE):
+            deny(f"{agent} は、場所か名前が決まらない書き先（{t[len(UNREADABLE):]}）に書けない。cd・変数・xargs を使わず、案件の直下からのパスをそのまま書く")
+        if not g.may_all(agent, t, table, reaches):
+            bad = next((f for f in g.files() if reaches(t, f) and not g.may(agent, f, table)), t)
+            deny(place_reason(g, agent, bad, shown([t]) + (f"（{bad} に当たる）" if bad != t else "")))
+    raise SystemExit(0)
 # 担当は Bash でも、書いてよい場所（policy.json）と一時のファイルの置き場所（.claude/state/tmp/）にしか書かない
 if agent in pol["agents"] and targets:
     allowed = list(pol["agents"][agent]) + TMP

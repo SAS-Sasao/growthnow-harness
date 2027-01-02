@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+works() { [ "$("$1/bin/node" --version 2>/dev/null)" = "v$NODE_VERSION" ]; }   # 起こして聞く。動かない物・違う版は偽になる
+if ! works "$NODE_HOME"; then
+  work=$(mktemp -d) name=node-v$NODE_VERSION-$NODE_FOR
+  curl -fsSL --retry 3 -o "$work/node.tar.gz" "https://nodejs.org/dist/v$NODE_VERSION/$name.tar.gz"
+  echo "$NODE_SHA256  $work/node.tar.gz" | shasum -a 256 -c - > /dev/null      # shasum は Linux と Mac の両方にある
+  tar -C "$work" -xzf "$work/node.tar.gz"
+  works "$work/$name" || { echo "取り寄せた Node が $NODE_VERSION（$NODE_FOR）として動かないので、置かない" >&2; exit 1; }
+  mkdir -p "$(dirname "$NODE_HOME")"
+  if [ -e "$NODE_HOME" ]; then mv "$NODE_HOME" "$work/old"; fi               # 前に置いた、動かない物
+  mv "$work/$name" "$NODE_HOME"
+fi
+(cd apps/api && npm ci --no-audit --no-fund)
+printf 'node\t%s\n' "$(node --version | tr -d v)" > "$1/versions.txt"

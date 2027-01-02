@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+out=$1; shift
+only=$(echo "$*" | tr ' ' '|')
+files=$(find apps/api/test apps/api/detail -name '*.test.ts' 2>/dev/null | sort || true)
+if [ -z "$files" ]; then echo "試験のファイルがまだ無い"; exit 0; fi          # 0 個のまま渡すと、Node がリポジトリ全部から試験を探す
+exec node --test --test-reporter=junit --test-reporter-destination="$out/unit.xml" ${only:+--test-name-pattern="$only"} $files

@@ -1,0 +1,4 @@
+items:
+  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}
+  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}
+  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}

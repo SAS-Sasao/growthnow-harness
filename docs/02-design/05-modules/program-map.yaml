@@ -1,0 +1,28 @@
+schema: 1
+roots: [apps, script]
+trim: [apps/]
+skip:
+  - {glob: "script/gn/**", reason: 開発の道具の入口}
+layers:
+  - {name: 外とのつなぎ, column: API}
+  - {name: 業務の中心, column: 業務の中心}
+areas:
+  - {id: fee, name: 料金, about: 預けた時間から料金を出す}
+  - {id: common, name: 共通, about: 起動と受け口, common: true}
+files:
+  - {glob: "apps/api/**/*fee*", area: fee}
+  - {glob: "apps/**", area: common}
+modules:
+  - {glob: "apps/api/src/main.ts", key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}
+  - {glob: "apps/api/src/fee.ts", key: fee, name: 料金, layer: 業務の中心, md: MD-01}
+  - {glob: "apps/**", key: null, reason: 図に出さない物}
+kinds:
+  - {glob: "**/*.{json,txt}", kind: データ, count: false}
+  - {glob: "**", kind: プログラム, count: true}
+tests:
+  kinds:
+    - {glob: "tests/steps/**", kind: シナリオ}
+    - {glob: "apps/**", kind: 単体}
+  areas:
+    - {glob: "tests/**", area: common}
+figures: []

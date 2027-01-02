@@ -1,0 +1,25 @@
+schema: 1
+components:
+  - id: api
+    stack: [TS-01]
+    roots: [apps/api]
+    files:
+      source:   ["apps/api/src/**/*.ts"]
+      test:     ["apps/api/test/**/*.test.ts"]
+      internal: ["apps/api/detail/**/*.test.ts"]
+      depends:  ["apps/api/package.json", "apps/api/package-lock.json"]
+      other:    [{glob: apps/api/tsconfig.json, reason: 型の確かめの設定}]
+    entry:
+      setup: script/gn/api/setup
+      lint: script/gn/api/lint
+      test: script/gn/api/test
+      start: script/gn/api/start
+    results: {unit: junit-xml}
+    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED}
+    alive: {url: "http://127.0.0.1:18080/health", expect: 200}
+    env: {tools: [{name: node, version: "24.16.0"}]}
+    dependency_commands: [npm install, npm ci, npm update]
+    absent:
+      build: Node が型を外して直に走らせるので、組み立てが無い
+      screens: 画面が無い
+      layers: レビューで見る

@@ -1,0 +1,2 @@
+items:
+  - {id: RFP-001, text: 貸しロッカーの料金を、預けた時間から出す, kind: 要求, route: {to: [RQ-001]}}

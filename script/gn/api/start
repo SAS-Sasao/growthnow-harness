@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. script/gn/api/env.sh
+exec node apps/api/src/main.ts

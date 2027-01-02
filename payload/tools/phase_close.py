@@ -458,6 +458,13 @@ def _phase_stages(root: pathlib.Path, plan: dict, phase: dict) -> tuple[dict, li
     return own, lone, shown
 
 
+def unplaced_levels(root: pathlib.Path) -> list[str]:
+    """計画のテストの段のうち、大日程のどのフェーズにも当たらない段。大日程がまだ無ければ空。当て方はフェーズの完了（_phase_stages）と同じ。"""
+    plan = _load(root, PLAN)
+    every = master_phases(plan)
+    return _phase_stages(root, plan, every[-1])[1] if every else []
+
+
 def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str, str] | None:
     """テストの段を持つフェーズの (結果, 根拠, 手で数えた段の出どころ)。段の無いフェーズは None。
     判定と件数はテスト結果報告書（tools/stage_report.py）から出し、件数の出どころ（実行の記録・手で記入）を段ごとに言う。報告書に誤りがあれば満たさない。

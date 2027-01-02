@@ -77,6 +77,23 @@ def test_止める命令が通っても_残った物があれば不合格(tmp_pa
     assert TRY.stop(pair) == [pair[1].name]
 
 
+def test_画面に出せなくなっても_2_組とも止める(tmp_path, monkeypatch):
+    """端末を閉じると、知らせを出す所が誤りになる。"""
+    class Closed:
+        def write(self, *_):
+            raise BrokenPipeError
+
+        flush = write
+
+    d, log = fake(tmp_path, "")
+    monkeypatch.setenv("PATH", f"{d}:{os.environ['PATH']}")
+    pair = TRY.groups(project(tmp_path), tmp_path / "w")
+    monkeypatch.setattr(sys, "stdout", Closed())
+    assert TRY.stop(pair) == []
+    monkeypatch.undo()
+    assert {r.split()[0] for r in log.read_text(encoding="utf-8").splitlines() if " down " in r} == {g.name for g in pair}
+
+
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
 def test_途中で止められても_端末を閉じられても_起こした組を止める(tmp_path, sig):
     d, log = fake(tmp_path, 'case "$*" in *" up "*) exec sleep 30;; esac')

@@ -569,6 +569,11 @@ class Model:
         for v in views + ([f"each:{ea.get('of')}"] if ea else []):
             stems |= set(VIEW_SOURCES.get(v, ((), ()))[0])
             spec |= set(VIEW_SOURCES.get(v, ((), ()))[1])
+        # 任意の欄が効く案件だけ、足す元の原本（欄の無い案件の版と改版履歴は変えない）
+        if "modules" in views and any(as_list(x.get("container")) for x in self.items("modules")):
+            stems.add("architecture")
+        if {"apis", "api_defs"} & set(views) and (self.y.get("architecture") or {}).get("http_api") is False:
+            stems |= {"architecture", "interfaces"}
         stems |= {a for k, aux in MIG.AUX_SOURCES.items() if k in stems and k in self.paths for a in aux}
         out = [self.paths[x] for x in sorted(stems) if x in self.paths]
         for k in sorted(spec):
@@ -1042,6 +1047,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
         cols = [("No.", 5, "short"), ("API", 26, "text"), ("操作", 30, "text"), ("受け持つ機能", 26, "text"), ("業務のエラー", 26, "text"),
                 ("ID", 9, "id")]
         rows = [[list_no(a["id"]), a["name"], a["op"], _names(m, a["fn"]), "\n".join(map(s, a["errors"])) or "—", a["id"]] for a in m.apis]
+        note = no_http_api_note(m)
     elif view == "api_defs":
         cols = [("API", 24, "text"), ("区分", 8, "short"), ("項目", 22, "text"), ("型", 12, "text"), ("必須", 6, "short"), ("説明", 40, "text")]
         rows = []
@@ -1111,6 +1117,11 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                  "・".join(s(c.get("name")) for c in x.get("classes") or [] if isinstance(c, dict)),
                  "\n".join(m.name(f.get("id")) for f in m.items("functions") if s(f.get("module")) == s(x.get("id"))) or "—", s(x.get("id"))]
                 for x in m.items("modules")]
+        placed = [container_names(m.y.get("architecture"), x) for x in m.items("modules")]
+        if len({n for names in placed for n in names} & known_containers(m.y.get("architecture"))) > 1:   # 入る先が 1 つだけ・書いていない案件は、列を出さない
+            cols.insert(2, ("構成要素", 16, "text"))
+            for r, names in zip(rows, placed):
+                r.insert(2, name_list(names) or "—")
     elif view == "classes":
         cols = [("モジュール", 18, "text"), ("クラス", 20, "text"), ("種類", 12, "text"), ("業務の言葉", 24, "text")]
         gl = {s(t.get("id")): s(t.get("term") or t.get("name")) for t in m.items("req:glossary")}
@@ -1212,6 +1223,53 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
     return cols, rows, note
 
 
+def container_names(architecture, module: dict) -> list[str]:
+    """モジュールの container の欄 → 方式設計書 1 章の構成要素の名前（短い名前があればそれ）。表に無い名前は書いたまま（spec_check の D26）。"""
+    rows = (architecture or {}).get("containers") if isinstance(architecture, dict) else None
+    shown = {s(c.get(k)): s(c.get("label") or c.get("name")) for c in rows or [] if isinstance(c, dict) for k in ("name", "label") if s(c.get(k))}
+    return list(dict.fromkeys(shown.get(s(v), s(v)) for v in as_list(module.get("container")) if s(v)))
+
+
+def known_containers(architecture) -> set[str]:
+    """方式設計書 1 章の構成要素の、表に出す名前。列の数はこの中の名前だけで数える（打ち間違いで列を出さない）。"""
+    rows = (architecture or {}).get("containers") if isinstance(architecture, dict) else None
+    return {s(c.get("label") or c.get("name")) for c in rows or [] if isinstance(c, dict) and s(c.get("label") or c.get("name"))}
+
+
+API_VIEWS = ("apis", "api_defs")   # API 一覧の 2 つの章
+
+
+def no_http_api(m: Model) -> bool:
+    """HTTP の API が無い案件（architecture.yaml の http_api: false で、操作も無い）。API 一覧の章は「該当なし」。"""
+    arch = m.y.get("architecture") or {}
+    return arch.get("http_api") is False and not m.apis
+
+
+def no_http_api_note(m: Model) -> str:
+    """HTTP の API が無い案件の API 一覧の 1 文。取り決めのファイル（agreement）があるつなぎが 1 つ以上あるときだけ出す。
+    CSV の受け渡しと夜間の処理だけの案件に「HTTP のほかの方式でやり取りする」と書くと、事実と合わないことがある。"""
+    if not no_http_api(m) or not any(agreement_pairs(m, i) for i in m.items("interfaces")):
+        return ""
+    listed = re.sub(r"（.*?）", "", str((m.view_doc.get("interfaces") or {}).get("name") or "外部 IF 一覧")).strip()
+    return ("このシステムの API は HTTP のほかの方式でやり取りする。"
+            f"一覧は「{listed}」、項目は「{m.set_name('interfaces', 'IF 詳細設計書')}」に示す。")
+
+
+NONE_HERE = "該当なし"   # HTTP の API が無い案件の一覧の、空の行
+AGREEMENT_CHECK = "取り決めのファイルが変わるたびに、項目の対応の表と見比べる"
+
+
+def agreement_pairs(m: Model, i: dict) -> list[tuple[str, str]]:
+    """IF の概要に足す 2 行。interfaces.yaml の agreement（取り決めのファイル）があるつなぎだけ（方式の名前からは推し量らない）。"""
+    a = i.get("agreement")
+    if not isinstance(a, dict) or not s(a.get("file")).strip():
+        return []
+    people_ids = {s(x.get("id")) for x in m.items("req:stakeholders")}   # 居ない関係者の番号は客先の文書に出さない（spec_check の D5）
+    version, owner = s(a.get("version")), m.who([x for x in as_list(a.get("owner")) if not s(x).startswith("SH-") or s(x) in people_ids])
+    value = pathlib.PurePosixPath(s(a.get("file"))).name + (f" {version}" if version else "") + (f"（{owner}が管理）" if owner else "")
+    return [("取り決めのファイル", value), ("設計書との照合", s(a.get("check")) or AGREEMENT_CHECK)]
+
+
 LAYER_NAMES = {"domain": "業務の中心", "application": "処理の流れ", "adapter": "外とのつなぎ", "infrastructure": "基盤", "ui": "画面"}
 
 
@@ -1258,9 +1316,11 @@ def view_html(m: Model, view: str, at: str) -> str:
         return "".join(f"<h3>{html.escape(t)}</h3>" + (f"<p>{html.escape(lead)}</p>" if t == "画面の型" and lead else "")
                        + _table_html(cols, rows, f"v-{view}-{k}", t, at) for k, (t, cols, rows) in enumerate(blocks, 1))
     cols, rows, note = view_rows(m, view)
-    if not rows:
+    if not rows and not (view in API_VIEWS and no_http_api(m)):   # HTTP の API が無い案件は、見出しと「該当なし」の表を出す
         return '<p class="empty">この章はまだ書いていない</p>'
     out = _table_html(cols, rows, f"v-{view}", view_title(m, view), at)
+    if not rows:   # 見出しの下に、全部の列をまたぐ 1 行
+        out = out.replace("</table>", f'<tbody class="rec"><tr><td class="c-text" colspan="{len(cols)}">{NONE_HERE}</td></tr></tbody></table>', 1)
     if note:
         out += f'<p class="fig-note">{html.escape(note)}</p>'
     return out
@@ -1331,13 +1391,14 @@ class Book:
         return ws, lead
 
     def table(self, name: str, lead: str, cols: list[tuple[str, float, str]], rows: list[list], note: str = "",
-              base: str = "", freeze: bool = True, sub: int = 0) -> None:
+              base: str = "", freeze: bool = True, sub: int = 0, whole: str = "") -> None:
         """表のシート。1 行目 見出し・2 行目 冒頭の文・4 行目 表の見出し・5 行目から本体。base は deliverables/ からのこのブックのパス（リンクを相対にする）。"""
         from openpyxl.styles import Alignment, Font
         from openpyxl.utils import get_column_letter
         ws, lead = self._new(name, lead, sub)
+        whole = "" if rows else whole   # 行が無いとき、全部の列をまたいで出す字（先頭の細い列に入れると折り返す）
         if not rows:
-            rows = [[EMPTY] + [""] * (len(cols) - 1)]
+            rows = [["" if whole else EMPTY] + [""] * (len(cols) - 1)]
         widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], [[cell_text(v) for v in r] for r in rows])
         cols = [(h, w, kind) for (h, _, kind), w in zip(cols, widths)]
         if len(cols) == 2:
@@ -1379,6 +1440,9 @@ class Book:
                     ws.cell(row=i, column=j).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         ws.auto_filter.ref = f"A4:{get_column_letter(len(cols))}{last}"
         DL.fit_rows(ws, 5, last)
+        if whole:
+            ws.cell(row=5, column=1, value=whole).alignment = Alignment(vertical="top", horizontal="center")
+            ws.merge_cells(start_row=5, end_row=5, start_column=1, end_column=len(cols))
         if note:   # 1 行の高さの上限に入らない長い注は、次の行に続ける（切れて読めない額を作らない）
             size = ST.pt("note", "excel")
             most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
@@ -1897,7 +1961,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
               project_name: str = "") -> list[str]:
     """一覧の文書の Excel（章ごとのシート。HTML の章と同じ番号と名前）。rel は deliverables/ からのこのファイルのパス。"""
     parts = [p for p in d.get("parts") or [] if isinstance(p, dict) and p.get("view")]
-    if not any(view_rows(m, str(p["view"]))[1] for p in parts):
+    if not any(view_rows(m, str(p["view"]))[1] or (p["view"] in API_VIEWS and no_http_api(m)) for p in parts):
         return [f"{d['name']}の Excel: 元になる原本が無い（作らなかった）"]
     bk = Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
@@ -1916,7 +1980,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
         if p["view"] in RECORD_COLS:   # テストの時に記入する列（成績）
             cols = cols + RECORD_COLS[p["view"]]
             rows = [r + [""] * len(RECORD_COLS[p["view"]]) for r in rows]
-        bk.table(name, lead, cols, rows, note=note, base=rel)
+        bk.table(name, lead, cols, rows, note=note, base=rel, whole=NONE_HERE if p["view"] in API_VIEWS and no_http_api(m) else "")
     bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 
@@ -2170,6 +2234,7 @@ def if_book(m: Model, i: dict, path, rel, today, ver, d, map_model, project_name
     bk.kv("概要", "この IF の相手・向き・方式・頻度を示す。相手のシステムの担当と、この表と 2 の項目の対応で合意する。",
           [("IF", s(i.get("name"))), ("相手", s(i.get("partner")) or "—"), ("向き", s(i.get("direction")) or "—"),
            ("方式", s(i.get("method")) or "—"), ("頻度", s(i.get("frequency")) or "—"), ("ファイル・電文の形", s(i.get("format")) or "—"),
+           *agreement_pairs(m, i),
            ("関わる機能", m.refs(i.get("fn")) or "—"), ("API", m.refs(i.get("apis")) or "—")], base=rel)
     rows = []
     for k, f in enumerate([x for x in i.get("fields") or [] if isinstance(x, dict)], 1):

@@ -101,6 +101,16 @@ th:first-child,td:first-child{text-align:left}
   <div class="two"><div><h3>作業の種類</h3><div id="works"></div></div><div><h3>モデル</h3><div id="models"></div></div></div>
   <details><summary>表で見る</summary><div class="scroll" id="kind-table"></div></details>
 </section>
+<section aria-labelledby="h-idle">
+  <h2 id="h-idle">会話の読み直し・始まりの前置き・知らせ</h2>
+  <p class="muted" id="idle-note"></p>
+  <div class="three" id="idles"></div>
+  <div id="ttl">
+  <h3>保持時間の選び方</h3>
+  <p class="muted">キャッシュを保つ時間は 5 分か 1 時間を選べる。1 時間は作成の単価が高いかわりに、5 分を超えて待った後も読みで済む。下の表は、同じ呼び出しを 2 つの保持時間で払った場合の目安（作成の分と、間が 5 分超〜1 時間の所の差だけ。ほかの読みと出力は入れない）。安い方を、本体は設定の promptCacheTtl、担当などは subagentPromptCacheTtl に 5m か 1h で書く（<a href="https://code.claude.com/docs/en/prompt-caching" rel="noopener noreferrer">公式の説明</a>）。</p>
+  <div class="scroll" id="ttl-table"></div>
+  </div>
+</section>
 <section aria-labelledby="h-warn">
   <h2 id="h-warn">注意</h2>
   <div class="three" id="warns"></div>
@@ -290,6 +300,38 @@ function warns(list){
   card("採点の採り直しの超過（3 回目以降）",over.length+" 回分",over.length?"2 回目の採り直しからは段上げ（HARNESS「レビューの段上げ」）。3 回目の採点を始めた後の費用の合計 "+money(sum(over,function(g){return g.value;})):"採点が 3 回目に入った回は無い",
     over.slice(0,5).map(function(g){return runName(g.key)+": 採点 "+Math.max.apply(null,g.rows.map(function(r){return r.round;}))+" 回・"+money(g.value);}));}
 
+/* ---- 読み直し・始まりの前置き・知らせ・保持時間 ---- */
+var GAPS=[["5m","間が 5 分以内（道具の一覧やモデルの切り替えなど）"],["1h","5 分超〜1 時間（5 分の保持では切れる）"],["over","1 時間超（どちらの保持でも切れる）"]];
+var WAKES=[["task","裏で回した処理・担当の終わり"],["lead","リードからの指示"],["peer","ほかの会話・担当の知らせ"],["timer","予約した時刻"]];
+function idle(list){
+  var seen=list.filter(function(r){return r.v>=2;}),host=$("idles");host.textContent="";
+  $("idle-note").textContent="対話の記録から数えた分だけを出す（この条件の "+list.length.toLocaleString("ja-JP")+" 行のうち "+seen.length.toLocaleString("ja-JP")+" 行）。数が無い行は、対話の記録が残っていれば、もう一度 collect すると数える。";
+  $("ttl").hidden=!seen.length;if(!seen.length)return;     /* 数えた行が無いときは、0 回と見せない */
+  function card(title,big,note,items){var c=el("div");c.appendChild(el("h3",null,title));c.appendChild(el("p",{class:"big"},big));c.appendChild(el("p",{class:"muted"},note));
+    if(items.length){var u=el("ul");items.forEach(function(x){u.appendChild(el("li",null,x));});c.appendChild(u);}host.appendChild(c);}
+  function at(r,k,i){var v=r.re[k];return v?v[i]:0;}
+  var priced=seen.filter(function(r){return r.t5!==null;});
+  if(priced.length<seen.length)$("idle-note").textContent+="単価の無いモデルの行は、金額と下の表に入れていない（"+(seen.length-priced.length).toLocaleString("ja-JP")+" 行。回数とトークン数には入る）。";
+  card("会話の読み直し",priced.length?money(sum(priced,function(r){return r.re_usd;})):"単価なし",
+    sum(seen,function(r){return r.re_n;}).toLocaleString("ja-JP")+" 回。前に持っていた文脈の半分以上を書き直した応答と、その書き直しの費用",
+    GAPS.map(function(g){return g[1]+": "+sum(seen,function(r){return at(r,g[0],0);}).toLocaleString("ja-JP")+" 回・"+num(sum(seen,function(r){return at(r,g[0],1);}))+" トークン";}));
+  var starts=sum(seen,function(r){return r.starts;});
+  card("始まりの前置き",starts?num(sum(seen,function(r){return r.start;})/starts)+" トークン":"-",
+    "会話 "+starts.toLocaleString("ja-JP")+" 本の、最初の応答が持っていた量の平均（決まりの文・道具の一覧・指示）",
+    group(seen.filter(function(r){return r.starts;}),function(r){return r.agent;}).map(function(g){var n=sum(g.rows,function(r){return r.starts;});return {k:g.key,v:sum(g.rows,function(r){return r.start;})/n,n:n};})
+      .sort(function(x,y){return y.v-x.v;}).slice(0,5).map(function(z){return agentName(z.k)+" 平均 "+num(z.v)+"（"+z.n+" 本）";}));
+  function woke(r,k){return r.wake[k]||0;}
+  card("知らせで起きた回数",sum(seen,function(r){return sum(WAKES,function(w){return woke(r,w[0]);});}).toLocaleString("ja-JP")+" 回",
+    "回を終えて待っていた会話が、知らせで次の回を始めた数。回の途中で届いた分と、人の入力は数えない",
+    WAKES.map(function(w){return w[1]+": "+sum(seen,function(r){return woke(r,w[0]);}).toLocaleString("ja-JP")+" 回";}));
+  function line(name,mine){var a=sum(mine,function(r){return r.t5;}),b=sum(mine,function(r){return r.t1;});
+    return [name,a===b?"同じ":a<b?"5 分":"1 時間",money(Math.abs(a-b)),money(a),money(b)];}
+  var body=[];
+  [["リード（本体）",priced.filter(function(r){return r.agent==="lead";})],["担当など",priced.filter(function(r){return r.agent!=="lead";})]].forEach(function(b){
+    if(!b[1].length)return;body.push(line(b[0],b[1]));
+    if(b[0]==="担当など")group(b[1],function(r){return r.agent;}).forEach(function(g){body.push(line("└ "+agentName(g.key),g.rows));});});
+  if(body.length)table($("ttl-table"),["区分","安い方","差","5 分の保持","1 時間の保持"],body);else{$("ttl-table").textContent="この条件で比べられる記録は無い。";}}
+
 function render(){
   hideTip();
   var a=range(state.gran,state.day),list=inRange(a);
@@ -304,6 +346,7 @@ function render(){
   bars($("works"),works.map(function(g){return {key:g.key,name:WORK[g.key]||g.key,value:g.value,tip:(WORK[g.key]||g.key)+"\n"+describe(g.rows)};}),"work");
   bars($("models"),models.map(function(g){return {key:g.key,name:g.key,value:g.value,tip:g.key+"\n"+describe(g.rows)};}),"model");
   table($("kind-table"),["区分","名前","費用","呼び出し"],works.map(function(g){return ["作業の種類",WORK[g.key]||g.key,money(g.value),String(calls(g.rows))];}).concat(models.map(function(g){return ["モデル",g.key,money(g.value),String(calls(g.rows))];})));
+  idle(list);
   warns(list);}
 
 [["day","日"],["week","週"],["month","月"],["all","全期間"]].forEach(function(g){var b=el("button",{value:g[0],type:"button"},g[1]);b.onclick=function(){state.gran=g[0];state.path=[];render();};$("gran").appendChild(b);});

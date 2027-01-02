@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import subprocess
 import sys
 
 import pytest
@@ -97,3 +98,28 @@ def test_実装を書かない担当は_置き場所でなく_アプリのコー
     """`src/` は同梱の組み合わせの置き場所で、ほかの技術では別の場所になる。"""
     bad = [p.name for p in sorted((CLAUDE / "agents").glob("*.md")) if "コード（`src/`）" in read(p)]
     assert bad == []
+
+
+def test_手引きの例の定義は_道具を通り_例のファイルは書いたとおりの分類になる(tmp_path):
+    """写して始める例なので、形の誤りがあれば始めから止まる。残ってよい誤りは、入口と DB のファイルがまだ無い S2 だけ。"""
+    text = read(GUIDE)
+    block = re.search(r"(?ms)^```yaml\n(schema: 1\n.*?)^```", text).group(1)
+    place = tmp_path / "docs/02-design/00-architecture/build-definition.yaml"
+    place.parent.mkdir(parents=True)
+    place.write_text(block, encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    tool = ROOT / "payload/tools/stacks/stack.py"
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(tool), *args, "--root", str(tmp_path)], capture_output=True, text=True)
+
+    made = run("compile")
+    assert made.returncode == 0, made.stdout + made.stderr
+    bad = [ln for ln in run("check").stdout.splitlines() if ln.startswith("誤り")]
+    assert bad and [ln for ln in bad if not re.search(r"^誤り S2 \| .*(入口が無いか|が無い$)", ln)] == []
+    said = table(text, "置く物")
+    assert len(said) >= 4
+    for _, path, kind in said:
+        path, kind = path.strip("`"), kind.strip("`")
+        assert run("classify", path).stdout.split("\t")[2].strip() == kind, path

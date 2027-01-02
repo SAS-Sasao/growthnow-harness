@@ -52,7 +52,7 @@ def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分�
     assert plan["steps"][0]["with"]["fetch-depth"] == 0         # 変わったファイルを base と比べる
     step = next(s for s in plan["steps"] if s.get("id") == "plan")
     assert step["env"] == {"CI_SCOPE": "auto"} and "tools/ci_shard.py --plan --under tests/tools" in step["run"]
-    assert plan["outputs"] == {k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}
+    assert plan["outputs"] == {**{k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}, "parts": "${{ steps.parts.outputs.parts }}"}
     assert tools["needs"] == "plan" and "if" not in tools         # 道具の試験を飛ばしてよい PR は無い
     assert tools["strategy"] == {"fail-fast": False, "matrix": {"shard": "${{ fromJSON(needs.plan.outputs.shards) }}"}}
     assert tools["env"] == {"SHARD": "${{ matrix.shard }}", "SHARDS": "${{ needs.plan.outputs.count }}",
@@ -75,6 +75,37 @@ def test_案件のテストは道具の試験を待たず_いつも全部を回�
     assert "-rs" in run and "--durations=0" in run
     for tool in ("spec_check.py --build", "test_lock.py check --base", "loop_check.py --base"):
         assert tool in run, tool
+
+
+def test_作り方の定義の部品ごとに_用意_点検_試験_生成物_赤の見直しを別の実行環境で回す():
+    """部品の無い案件でも「-」の 1 組が回って合格する。組が 0 個だと job が飛び、まとめの「飛ばしは不合格」と食い違う。"""
+    jobs = load("ci.yml")["jobs"]
+    (plan,) = [s for s in jobs["plan"]["steps"] if s.get("id") == "parts"]
+    assert "tools/stacks/parts.py list" in plan["run"] and "pipefail" in plan["run"] and "if" not in plan       # 定義が使えないときは、部品が無いと読まずに落ちる
+    job = jobs["parts"]
+    assert job["needs"] == "plan" and "if" not in job
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"part": "${{ fromJSON(needs.plan.outputs.parts) }}"}}
+    assert job["env"] == {"PART": "${{ matrix.part }}"} and job["steps"][0]["with"]["fetch-depth"] == 0
+    assert "${{" not in runs(job)
+    want = [f'tools/stacks/parts.py {c} "$PART"' for c in ("prepare", "lint", "test", "generate", "replay")]
+    at = [next(i for i, s in enumerate(job["steps"]) if w in s.get("run", "")) for w in want]
+    assert at == sorted(at) and len(set(at)) == len(at)
+    for i in at[1:4]:                                            # 点検が落ちても、試験の結果を見る。用意が落ちたら、どれも走らせない
+        assert job["steps"][i].get("if") in (None, "${{ !cancelled() && steps.prepare.outcome == 'success' }}")
+    assert job["steps"][at[4]]["if"] == "github.event_name == 'pull_request'"
+
+
+def test_案件のテストの前に_定義の照らしと部品の用意をする():
+    """シナリオは部品を外から叩くので、案件のテストの実行環境にも部品の道具が要る。"""
+    steps = load("ci.yml")["jobs"]["app"]["steps"]
+    at = lambda word: next(i for i, s in enumerate(steps) if word in s.get("run", ""))  # noqa: E731
+    assert at("tools/stacks/parts.py prepare --all") < at("uv run pytest")
+    assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "if" not in steps[at("tools/stacks/stack.py check")]
+
+
+def test_毎晩_作り方の定義の部品の試験も全部回す():
+    (step,) = [s for s in load("nightly.yml")["jobs"]["checks"]["steps"] if "tools/stacks/parts.py" in s.get("run", "")]
+    assert "parts.py prepare --all" in step["run"] and "parts.py test --all" in step["run"] and "!cancelled()" in step["if"]
 
 
 def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間の上限も同じ値を渡す():

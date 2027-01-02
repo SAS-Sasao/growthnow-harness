@@ -7,8 +7,10 @@
 
 例は 5 つのフォルダで、中はリポジトリの直下からのパスで置く。中身は「数に 1 を足す処理」と、その試験 2 件。
   skeleton 骨組み（red.skeleton の部品だけ） / impl 正しい実装 / test 試験 2 件 / typo 無い名前を呼ぶ試験 2 件 / skip 飛ばす試験 2 件
+起動の入口（entry.start）のある部品は、あと 2 つ。無ければ、シナリオの手順を走らせる件（K91・K93）が「未確認」になる。
+  app skeleton か impl に重ねると起きて、その処理を外から呼べるアプリ / scenario シナリオ 1 本と、外から叩く手順
 パスと中身の {{名前}} は、件ごとに違う値に替わる:
-  name・Name 機能の名前（小文字・頭だけ大文字） / ut1・ut2 番号 / n1・n2 渡す数 / want1・want2 期待値 / nonce 試験の題に入れる文字 / note 実装の注記に入れる文
+  name・Name 機能の名前（小文字・頭だけ大文字） / route 手順が呼ぶ道筋（ふだんは name と同じ。打ち間違いの件で違う値になる） / ut1・ut2 番号 / n1・n2 渡す数 / want1・want2 期待値 / nonce 試験の題に入れる文字 / note 実装の注記に入れる文
 
 結果: 使える = 全部が期待どおり / 条件つき = 違いは無いが、確かめていない件がある / 使えない = 違う件がある / 未確認 = 試せない・正しい変更（K01）を確かめていない・件を選んだ
 終了コード: 0 = 使える・条件つき（自分で書いた部品が無い時も） / 1 = 使えない・未確認 / 2 = 走らせられない（定義が使えない・知らない部品か件）
@@ -31,6 +33,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import contract_tests  # noqa: E402
 import loop_check  # noqa: E402
 import red_check  # noqa: E402
 import source_yaml as yaml  # noqa: E402
@@ -39,17 +42,17 @@ if __name__ == "__main__" and not hasattr(test_lock, "OUTER"):       # 同期は
     print(f"conform: tools/{pathlib.Path(test_lock.__file__).name} が前の版。/sync-projects の差分を取り込む", file=sys.stderr)
     sys.exit(2)
 from stacks import definition as D  # noqa: E402
-from stacks import guards, launch, parts, red, results, rows, stack  # noqa: E402
+from stacks import guards, launch, outside, parts, red, results, rows, stack  # noqa: E402
 
 GOOD, WRONG, UNSURE, OFF, NEVER = "期待どおり", "違う", "未確認", "当たらない", "見ない"       # 件ごと
 FIT, COND, NG = "使える", "条件つき", "使えない"                                              # 部品ごと（ほかに 未確認）
 FIRST = "K01"                                 # 正しい変更が通ること。これを確かめていなければ、止まった件にも意味が無い
-LATER = {"K91": "起動する部品の例（手順と道筋）をまだ読まない", "K93": "起動する部品の例（手順と道筋）をまだ読まない"}
 LIMIT = 1500                                  # 秒。1 つの部品の全部の件
 SELF = pathlib.Path(__file__).suffix
-STEPS = "tests/steps"
+STEPS, FEATURES = "tests/steps", "specs/features"
 HOLES = {"skeleton": {"name"}, "impl": {"name"}, "test": {"name", "ut1", "ut2", "n1", "n2", "want1", "want2", "nonce"}}
 HOLES |= {"typo": {"name", "ut1", "ut2"}, "skip": {"name", "ut1", "ut2"}}
+STARTS = {"app": set(), "scenario": {"name", "route", "n1", "want1"}}                          # 起動の入口のある部品の例。無くても、ほかの件は試せる
 HOLE = re.compile(r"\{\{(\w+)\}\}")
 RECORD = "Red-Check: exit=0 対象=2 未実装=2 テストの誤り=0 未確認=0 通る=0 許した=0"      # 赤の記録を主に見ない件で使う
 
@@ -101,7 +104,7 @@ class Feature:
     want: tuple[int, int]
 
     def fill(self, **more) -> dict[str, str]:
-        return {"name": self.name, "Name": self.name.capitalize(), "nonce": self.nonce, "note": "適合の試し", "ut1": str(self.uts[0]), "ut2": str(self.uts[1]), "n1": str(self.n[0]),
+        return {"name": self.name, "Name": self.name.capitalize(), "route": self.name, "nonce": self.nonce, "note": "適合の試し", "ut1": str(self.uts[0]), "ut2": str(self.uts[1]), "n1": str(self.n[0]),
                 "n2": str(self.n[1]), "want1": str(self.want[0]), "want2": str(self.want[1]), **more}
 
 
@@ -112,8 +115,8 @@ class Examples:
     def __init__(self, root: pathlib.Path, g, c):
         self.top, self.c, self.files = root / D.ENTRY / c.id / "conform", c, {}
         skeleton = g.skeleton(c.id)
-        for kind, holes in HOLES.items():
-            if kind == "skeleton" and not skeleton:
+        for kind, holes in {**HOLES, **(STARTS if c.data["entry"].get("start") else {})}.items():
+            if kind == "skeleton" and not skeleton or kind in STARTS and not (self.top / kind).is_dir():
                 continue
             at = self.top / kind
             found = {p.relative_to(at).as_posix(): p.read_text(encoding="utf-8") for p in sorted(at.rglob("*")) if p.is_file()}
@@ -126,11 +129,14 @@ class Examples:
                 raise Broken(f"例 {kind} に、穴 {'・'.join(lost)} が無い")
             self.files[kind] = found
         a, b = (Feature(c.id, f"gn{x}", x, (n, n + 1), (n, n), (n, n)) for x, n in (("aa", 11), ("bb", 21)))
-        want = {"skeleton": "source", "impl": "source", "test": "test", "typo": "test", "skip": "test"}
+        want = {"skeleton": "source", "impl": "source", "app": "source", "test": "test", "typo": "test", "skip": "test"}
         for kind, found in self.files.items():
             one, other = self.render(kind, a), self.render(kind, b)
             if same := [p for p in one if p in other and one[p] != other[p]]:
                 raise Broken(f"例 {kind} の {same[0]} は、2 つ目の機能で上書きされる。穴 name をパスに入れる")
+            if kind == "scenario":
+                self.placed(one, a.name)
+                continue
             kinds = {p: g.kind(p) if g.component(p) and g.component(p).id == c.id else None for p in one}
             if want[kind] not in kinds.values():
                 raise Broken(f"例 {kind} に、{want[kind]} に分けられるファイルが無い（{'・'.join(f"{p} は {k or '分類なし'}" for p, k in kinds.items())}）。置き場所か定義の glob を直す")
@@ -138,6 +144,16 @@ class Examples:
                 raise Broken(f"例 {kind} の {wrong[0]} が、{kinds[wrong[0]] or 'どの分類でもない所'} に分けられる")
         if not any("note" in HOLE.findall(t) for t in self.files["impl"].values()):
             raise Broken("例 impl に、穴 note（実装の注記の行に入れる文）が無い")
+
+    @staticmethod
+    def placed(files: dict[str, str], name: str) -> None:
+        """シナリオの例の置き場所。シナリオは、確定の一覧と同じ名前でないと、順の確かめが結び付けを見ない。"""
+        if bad := [p for p in files if not p.startswith((f"{STEPS}/", f"{FEATURES}/"))]:
+            raise Broken(f"例 scenario の {bad[0]} は、{FEATURES}/ と {STEPS}/ の外にある")
+        if not any(p.startswith(f"{FEATURES}/") and p.endswith(f"/{name}.feature") for p in files):
+            raise Broken(f"例 scenario に、{FEATURES}/ の下の {{{{name}}}}.feature が無い")
+        if not any(p.startswith(f"{STEPS}/") and p.rpartition("/")[2].startswith("test_") for p in files):
+            raise Broken(f"例 scenario に、{STEPS}/ の下の手順（test_ で始まるファイル）が無い")
 
     def render(self, kind: str, f: Feature, **more) -> dict[str, str]:
         values = f.fill(**more)
@@ -151,7 +167,10 @@ class Box:
 
     def __init__(self, src: pathlib.Path, at: pathlib.Path, g, part: str, mates: list[str]):
         self.src, self.root, self.ids, self.ready = src, at, [part, *mates], []
-        self.examples = {p: Examples(src, g, g.parts[p]) for p in self.ids}
+        self.started = [c.id for c in g.d.components if "bundle" not in c.data and c.data["entry"].get("start")]
+        # 外から叩く口は、起動の入口のある部品を全部起こす。この部品がその 1 つなら、ほかの部品のアプリの例も要る
+        crew = [p for p in self.started if p not in self.ids and (src / D.ENTRY / p / "conform/app").is_dir()] if part in self.started else []
+        self.examples = {p: Examples(src, g, g.parts[p]) for p in [*self.ids, *crew]}
         at.mkdir()
         for f in stack.listing(src):
             if (src / f).is_dir() and not (src / f).is_symlink():
@@ -159,23 +178,26 @@ class Box:
             (at / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src / f, at / f, follow_symlinks=False)
         self.git("init", "-q", "-b", "main")
-        for k, v in (("user.name", "conform"), ("user.email", "conform@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", os.devnull), ("core.autocrlf", "false")):
-            self.git("config", k, v)
+        with open(at / ".git/config", "a", encoding="utf-8") as f:             # gc と maintenance は、commit のたびに片付けの命令を起こす
+            f.write("[user]\nname = conform\nemail = conform@example.invalid\n[commit]\ngpgsign = false\n"
+                    f"[core]\nhooksPath = {os.devnull}\nautocrlf = false\n[gc]\nauto = 0\n[maintenance]\nauto = false\n")
         here = guards.load(at)
         for f in here.files():                                                 # 案件の中身は外し、作り方だけを試す。許しの記録は、違反を通してしまう
             kind = here.kind(f)
             if kind in ("source", "test", "internal") or kind != "control" and here.held(f) and f not in D.OUTER \
                     or f.startswith(("specs/", f"{test_lock.LOCKS}/", red.RUNS + "/")):
                 (at / f).unlink()
-        self.base = self.commit("docs: 土台")
+        self.commit("docs: 土台")
+        self.base = self.head()
         self.git("update-ref", "refs/remotes/origin/main", self.base)
         if bad := self.static():
             raise Broken(f"土台に指摘がある。先に直す: {bad[0].code} {bad[0].where}: {bad[0].message}")
-        for p in self.ids:
+        for p in self.examples:
             self.prepare(p)
         self.git("add", "-A")
         if self.git("status", "--porcelain"):                                  # 道具を入れると増えるファイル（無視していない物）も、土台に入れる
-            self.base = self.commit("docs: 道具")
+            self.commit("docs: 道具")
+            self.base = self.head()
 
     # ------------------------------------------------------------ 置く
     def git(self, *args: str) -> str:
@@ -185,9 +207,11 @@ class Box:
             raise RuntimeError(f"git {args[0]}: {p.stderr.strip()[:300]}")
         return p.stdout.strip()
 
-    def commit(self, title: str, body: str = "") -> str:
+    def commit(self, title: str, body: str = "") -> None:
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", title + (f"\n\n{body}" if body else ""))
+
+    def head(self) -> str:
         return self.git("rev-parse", "HEAD")
 
     def fresh(self) -> None:
@@ -200,14 +224,14 @@ class Box:
             self.features[p, x] = Feature(p, f"gn{x.lower()}{wide}", f"n{secrets.token_hex(4)}", (9001 + 2 * i, 9002 + 2 * i), (n[0], n[1]), (n[0] + 1, n[1] + 1))
         self.spec()
 
-    def spec(self, *features: Feature) -> None:
-        """単体テスト仕様と、部品との対応。無指定なら、全部の機能の分（まとめて凍結した形）。"""
+    def spec(self, *features: Feature, more: dict[str, str] | None = None) -> None:
+        """単体テスト仕様と、部品との対応。無指定なら、全部の機能の分（まとめて凍結した形）。more は、一緒に main に入っている物。"""
         features = features or tuple(self.features.values())
         row = lambda f, n: f"  - {{id: UT-{n}, title: 1 を足す, target: {{module: MD-{f.uts[0]}, function: {f.name}}}}}\n"  # noqa: E731
         self.put({"specs/unit/conform.yaml": "items:\n" + "".join(row(f, n) for f in features for n in f.uts),
-                  stack.MODULES: "items:\n" + "".join(f"  - {{id: MD-{f.uts[0]}, name: {f.name}, component: {f.part}}}\n" for f in features)})
+                  stack.MODULES: "items:\n" + "".join(f"  - {{id: MD-{f.uts[0]}, name: {f.name}, component: {f.part}}}\n" for f in features), **(more or {})})
         self.commit("docs: 仕様")
-        self.start = self.git("rev-parse", "HEAD")
+        self.start = self.head()
 
     def put(self, files: dict[str, str]) -> None:
         for path, text in files.items():
@@ -256,6 +280,41 @@ class Box:
             test_lock.lock(self.root, name)
         except SystemExit as e:
             raise RuntimeError(f"確定できない: {e}") from None
+
+    # ------------------------------------------------------------ 起動する部品
+    def stage(self, **more) -> tuple[Feature, dict[str, str]]:
+        """この部品のアプリを起こせる所まで置く（ほかの部品のアプリとシナリオは main にあり、骨組みは commit 済み）。返すのは機能と、手順のファイル。"""
+        f = self.a()
+        if f.part not in self.started:
+            raise NotHere("起動の入口（entry.start）の無い部品")
+        if lost := [f"{D.ENTRY}/{p}/conform/{k}/" for p in self.started for k in (STARTS if p == f.part else ["app"]) if k not in getattr(self.examples.get(p), "files", ())]:
+            raise Unseen(f"起動する部品の例 {'・'.join(lost)} が無い")
+        if not self.skeleton(f):
+            raise Unseen("骨組みを使わない定義では、実装の前にアプリが起きないので、シナリオの赤を見られない（red.skeleton: true にする）")
+        self.vacant()
+        others = [self.examples[p] for p in self.started if p != f.part]
+        scenario = self.example("scenario", f, **more)
+        self.spec(f, more={k: v for e in others for kind in e.files if kind in ("app", "impl") for k, v in e.render(kind, dataclasses.replace(f, part=e.c.id)).items()}
+                  | {k: v for k, v in scenario.items() if k.startswith(f"{FEATURES}/")})
+        self.put(self.example("app", f) | self.example("skeleton", f))
+        self.commit(f"feat: 骨組み {f.name}")
+        return f, {k: v for k, v in scenario.items() if k.startswith(f"{STEPS}/")}
+
+    def vacant(self) -> None:
+        """番号（ポート）をほかの物が使っていれば、この件は確かめられない（定義が悪いのではない）。"""
+        apps = outside.Apps(self.root)
+        try:
+            apps.locks.take()
+            for p in apps.residents:
+                p.free()
+        except outside.StackError as e:
+            raise Unseen(str(e)) from None
+        finally:
+            apps.locks.release()
+
+    def scenario_result(self) -> list[Seen]:
+        """手順を走らせて、全部通るか。"""
+        return [Seen("シナリオ", *x) for x in contract_tests.run(self.root)]
 
     @staticmethod
     def named(*features: Feature) -> str:
@@ -307,15 +366,18 @@ class Box:
 
     def red(self, *features: Feature) -> list[Seen]:
         """赤の確かめ。赤と認めた試験が、足した数だけあること。"""
-        files = [p for f in features for p in self.example("test", f) if self.guards().kind(p) == "test"]
+        return self.reds([p for f in features for p in self.example("test", f) if self.guards().kind(p) == "test"], 2 * len(features))
+
+    def reds(self, files, count: int) -> list[Seen]:
+        """files の赤の確かめ。count は、赤と認めるはずの試験の数。"""
         try:
-            got = red_check.check(self.root, files)
+            got = red_check.check(self.root, list(files))
         except red.Unchecked as e:
             return [Seen("確かめていない", "赤", str(e))]
         fine = [r for r in got["rows"] if r["kind"] == rows.MISSING]
         out = [Seen(r["kind"], r["test"], r["reason"]) for r in got["rows"] if r["kind"] != rows.MISSING]
-        if got["ok"] and not out and len(fine) != 2 * len(features):
-            out.append(Seen("赤の数", "赤", f"足した試験は {2 * len(features)} 件、赤と認めたのは {len(fine)} 件"))
+        if got["ok"] and not out and len(fine) != count:
+            out.append(Seen("赤の数", "赤", f"足した試験は {count} 件、赤と認めたのは {len(fine)} 件"))
         return out
 
     def replay(self, part: str | None = None) -> list[Seen]:
@@ -762,6 +824,22 @@ def _(b: Box):
         yield Step(what, b.always(), need={"DL4"})
 
 
+@case("K58")
+def _(b: Box):
+    for what, need in (("手順が先", set()), ("単体の試験が先", {"DL1"})):
+        b.fresh()
+        f = b.a()
+        files = [{f"{STEPS}/{f.name}/test_{f.name}{SELF}": ""}, b.example("test", f)]
+        b.bones(f)
+        for i, one in enumerate(files[::-1] if need else files):
+            b.put(one)
+            if i:
+                b.lock(f.name)
+            b.commit(f"test: 赤 {b.named(f)}", RECORD)
+        b.impl(f)
+        yield Step(what, b.always(), need=need)
+
+
 def misplaced(b: Box, at: str) -> Step:
     b.whole(b.a())
     b.put({at: b.example("test", b.a(x="B"))[b.path("test", b.a(x="B"))]})
@@ -853,6 +931,43 @@ def _(b: Box):
         b.put({path: was})
 
 
+@case("K91")
+def _(b: Box):
+    f, steps = b.stage()
+    b.put(steps)
+    yield Step("シナリオの赤の確かめ", b.reds(steps, 1))
+    b.commit(f"test: 赤 シナリオ {f.name}", RECORD)
+    b.tests(f)
+    b.impl(f)
+    yield Step("静的・確定・順", b.always())
+    yield Step("シナリオ", b.scenario_result())
+    yield Step("結果", b.result())
+    b.put(b.example("scenario", f, **b.shifted(f)))
+    yield Step("期待値をずらしたシナリオは落ちる", b.scenario_result(), need={"シナリオ"})
+
+
+@case("K93")
+def _(b: Box):
+    f, steps = b.stage(route=f"{b.a().name}x")
+    b.put(steps)
+    # アプリが起きない時も「テストの誤り」になる。それは、道筋の打ち間違いを止めた事にしない
+    yield Step("シナリオの赤の確かめ", b.reds(steps, 1), some={rows.BROKEN, rows.UNSURE}, proof=lambda got: not any("StackError" in s.message for s in got))
+
+
+@case("K96")
+def _(b: Box):
+    for what, text, need in (("結び付けてある", 'scenarios("{}.feature")\n', set()), ("結び付けていない", "", {"DL5"})):
+        b.fresh()
+        f = b.a()
+        title = f"{f.name} は 1 を足す"
+        b.spec(f, more={f"{FEATURES}/{f.name}.feature": f"# language: ja\n機能: {f.name}\n\n  シナリオ: {title}\n    もし 数を渡す\n"})
+        b.bones(f)
+        b.put({f"{STEPS}/{f.name}/test_{f.name}{SELF}": text.format(f.name)})
+        b.tests(f)
+        b.impl(f)
+        yield Step(what, b.always(), need=need, proof=lambda got, title=title: all(title in s.message for s in got))
+
+
 @case("K95")
 def _(b: Box):
     f = b.a()
@@ -939,8 +1054,8 @@ def trial(root: pathlib.Path, g, part: str, mates: list[str], only: list[str], l
                     continue
                 if r["want"] == "見ない":
                     done.append(row(no, NEVER, r["why"]))
-                elif why or no in LATER:
-                    done.append(row(no, UNSURE, why or LATER[no]))
+                elif why:
+                    done.append(row(no, UNSURE, why))
                 elif time.monotonic() >= until:
                     done.append(row(no, UNSURE, f"時間の上限（{limit:g} 秒）に達したので、走らせていない"))
                 else:
@@ -985,7 +1100,7 @@ def main(argv: list[str] | None = None) -> int:
         if mine and not hasattr(test_lock, "own"):
             raise RuntimeError(f"tools/{pathlib.Path(test_lock.__file__).name} が前の版で、定義の試験を確定できない。/sync-projects の差分を取り込む")
         only = [x.strip() for x in a.only.split(",")] if a.only is not None else []
-        if a.only is not None and (odd := [x for x in only if x not in CASES and x not in LATER]):
+        if a.only is not None and (odd := [x for x in only if x not in CASES]):
             raise RuntimeError(f"走らせられる件でない: {'・'.join(x or '（空）' for x in odd)}")
         if not mine and (a.all or a.part == parts.NONE):
             parts.say("適合の試し: 案件が自分で書いた部品は無い（作り方の定義が無いか、同梱の部品だけ。同梱の部品の守りは、汎用版の試験が見る）")

@@ -129,6 +129,29 @@ def test_集計に_1_件ずつの控えが無い古い集計では_合格にで�
     d["digest"] = SR._digest(d["levels"])
     _write(root, SR.COUNTS, d)
     assert any("collect" in e for e in TG._stage_errors(root)), TG._stage_errors(root)
+    assert any("前の版の道具で集計した" in e and "stage_report.py collect" in e for e in TG._stage_errors(root))   # 手で書き換えた時の文と取り違えない
+
+
+@pytest.mark.parametrize("key, value", [("ok", 2), ("planned", 4)])
+def test_件数だけを書き換えて控えの印を作り直しても_1_件ずつの控えと合わなければ通さない(tmp_path, key, value):
+    root = TG.staged(tmp_path, levels=("内部結合テスト",))
+    SR.collect(root)
+    (root / "out/evidence").rename(root / "out/別の場所")   # 記録の無い PC。手元の記録とは比べられない
+    d = yaml.safe_load((root / SR.COUNTS).read_text(encoding="utf-8"))
+    d["levels"][0][key] = value
+    d["digest"] = SR._digest(d["levels"])
+    _write(root, SR.COUNTS, d)
+    assert any("控えの数が合わない" in e for e in TG._stage_errors(root)), TG._stage_errors(root)
+    assert _passes(root, "内部結合テスト") == (False, False)
+
+
+def test_フェーズ完了は_報告書の検査を通っても_手で数えた出どころが欠ければ満たすにしない(tmp_path, monkeypatch):
+    """報告書の検査（TR3）が先に止める。その検査が緩んでも、フェーズ完了だけで止まる。"""
+    root = TG.staged(tmp_path, levels=("総合テスト",))
+    TG._stage(root, counts={k: v for k, v in TG.HAND.items() if k != "counted_by"})
+    monkeypatch.setattr(SR, "check", lambda root: [])
+    row = TG._phase(root, "総合テスト")
+    assert row[0] == PC.UNMET and "数えた場所・日・人のそろわない段: 総合テスト" in row[1], row
 
 
 def test_本物の相手で済んでいないパターンの合格は_件数が合っていても通さない(tmp_path):
@@ -389,6 +412,20 @@ def test_終わりの時刻を書いていない回は_始まりと今の間だ�
     root = TE.project(tmp_path)
     TE.run_dir(root, "order", TE._p1_only(TE.good_records()), {k: v for k, v in TE.RUN.items() if k != "finished"})
     assert TE._p1(root)["verdict"] == "OK"
+
+
+def test_終わりの時刻を書いていない回でも_未来の記録は_OK_にならない(tmp_path):
+    root = TE.project(tmp_path)
+    recs = TE._p1_only(TE.good_records())
+    recs[0]["at"] = TIMES["未来"][0]
+    TE.run_dir(root, "order", recs, {k: v for k, v in TE.RUN.items() if k != "finished"})
+    assert TE._p1(root)["verdict"] == "未実施" and any("未来の時刻" in e for e in TE._errors(root)), TE._errors(root)
+
+
+def test_未来に始めた回は_記録の時刻ではなく回の頭の誤りとして言う(tmp_path):
+    root = TE.project(tmp_path)
+    TE.run_dir(root, "order", TE._p1_only(TE.good_records()), dict(TE.RUN, started="2099-01-01T00:00:00+09:00", finished="2099-01-01T01:00:00+09:00"))
+    assert any("回の頭の started" in e and "未来" in e for e in TE._errors(root)), TE._errors(root)
 
 
 def _utc(recs: list[dict]) -> list[dict]:

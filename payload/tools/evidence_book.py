@@ -1706,6 +1706,9 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     return ws.title
 
 
+FLAT = 0.75   # つぶした空きの行の高さ（pt）
+
+
 def _fix_breaks(ws, last: int) -> None:
     """高さで決まる頁の切れ目を、全部、手で入れた改頁にする。本物の Excel は見込みより少し多く入るので、
     自動に任せると切れ目が下にずれ、次の頁に置いたつもりの画面の写しが 2 つに切れた。"""
@@ -1713,6 +1716,9 @@ def _fix_breaks(ws, last: int) -> None:
     room = DL.page_room_pt(ws, PRINT_SCALE)
     have = {int(b.id) for b in ws.row_breaks.brk}
     for s in DL.page_starts(ws, last, room):
+        end = min((b for b in have if b >= s), default=last)
+        if all((ws.row_dimensions[r].height or DL.DEFAULT_ROW_PT) <= FLAT for r in range(s, end + 1)):
+            continue   # つぶした空きの行だけの頁（白紙）になる所では切らない
         if s > 1 and s - 1 not in have:
             ws.row_breaks.append(Break(id=s - 1))
 
@@ -1722,7 +1728,7 @@ def _break_before(ws, row: int, gap: int, room: float) -> None:
     from openpyxl.worksheet.pagebreak import Break
     if gap < row and DL.page_starts(ws, row - 1, room)[-1] >= gap:
         for y in range(gap, row):
-            ws.row_dimensions[y].height = 0.75
+            ws.row_dimensions[y].height = FLAT
     ws.row_breaks.append(Break(id=row - 1))
 
 

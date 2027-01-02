@@ -109,7 +109,7 @@ def test_ずれが無ければ_数えていないソースだけを出す(tmp_pa
 
 
 def test_数えていないソースと_分け方に無いソースは_両方の名前が出る(tmp_path):
-    root = project(tmp_path, {"files": [{"glob": "src/app/**", "area": "sales"}]})
+    root = project(tmp_path, {"files": [{"glob": "src/app/**", "area": "common"}]})
     put(root, {"scripts/run.sh": "echo 1\n", "src/web/odd.ts": "// a\nexport const a = 1;\n"})
     code, out = tool(root, "check")
     assert code == 2 and "scripts/run.sh" in out and "src/web/odd.ts: 分け方" in out, out

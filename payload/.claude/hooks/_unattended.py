@@ -644,7 +644,7 @@ def entry_reason(head: str, where: pathlib.Path, root: pathlib.Path) -> str | No
     return approved(root, head, lambda g: g.entry((where / head).resolve().relative_to(root.resolve()).as_posix()))
 
 
-def tool_reason(env: list[str], words: list[str], at: At) -> str | None:
+def tool_reason(words: list[str], at: At) -> str | None:
     """入口を走らせる道具（ENTRY_TOOLS）で、承認の前の入口を走らせる形なら、その理由。道具のファイルがあるかは見ず、書いた名前だけで決める。"""
     names = {pathlib.PurePosixPath(t).stem: t for t in ENTRY_TOOLS}
     runner = re.fullmatch(r"python[\d.]*", words[0].rpartition("/")[2])
@@ -661,8 +661,7 @@ def tool_reason(env: list[str], words: list[str], at: At) -> str | None:
             key, eq, value = a.partition("=")
             value = value if eq else args.pop(0) if args else ""
             roots += [value] * (len(key) > 2 and "--root".startswith(key))
-    later = any(e.startswith("@args=") for e in env)                       # xargs が後から足す
-    if not later and (len(given) == 1 and given[0] in ENTRY_TOOLS[tool] or words[i + 1:] in (["-h"], ["--help"])):
+    if len(given) == 1 and given[0] in ENTRY_TOOLS[tool] or words[i + 1:] in (["-h"], ["--help"]):
         return None
     for r in roots:
         if at.where is None or re.search(r"[$`~]", r) or (at.where / r).resolve() != at.root:
@@ -676,7 +675,7 @@ def head_reason(env: list[str], words: list[str], at: At) -> str | None:
     name = head.rpartition("/")[2]
     if head.startswith("$") or "{}" in head:
         return f"走らせる物の名前（{shown(head)}）が後から決まる形は読めない。コマンドをそのまま書く"
-    if reason := tool_reason(env, words, at):
+    if reason := tool_reason(words, at):
         return reason
     if "/" in head:
         if under(head, where, root / "tools"):

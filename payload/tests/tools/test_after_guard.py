@@ -29,8 +29,8 @@ T = "tests/unit/f1/test_a.py"
 ODD = "tests/unit/f1/見本 の'値\"と\n改行.json"
 LOCK = "docs/00-project/test-locks/f1.json"
 DEF = "docs/02-design/00-architecture/build-definition.yaml"
-RESTORE = "uv run python tools/after_guard.py restore"
 ACCEPT = "uv run python tools/after_guard.py accept"
+CI, INBOX = ".github/workflows/ci.yml", "docs/00-project/lead/inbox.yaml"
 WHO = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
 
 
@@ -55,7 +55,7 @@ def put(root, rel, text, run=False):
 
 def tool(root, *args, mode="", code=0):
     p = subprocess.run([sys.executable, *args], cwd=root, env=env(root, mode), capture_output=True, text=True)
-    assert p.returncode == code, p.stdout + p.stderr
+    assert code is None or p.returncode == code, p.stdout + p.stderr
     return p.stdout + p.stderr
 
 
@@ -98,15 +98,15 @@ def case(template, tmp_path):
 
 
 # ---------------------------------------------------------------- 会話のまね
-COUNT = itertools.count()
+COUNT, GOOD = itertools.count(), "def test_UT001():\n    assert 1 == 1\n"
 SETTINGS = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]
-NONE = {"stop": None, "told": ""}
+NONE = {"stop": None, "told": "", "said": ""}
 
 
-def fire(root, event, name, tool_input, agent="", mode="", cwd=None, use="", more=None) -> dict:
+def fire(root, event, name, tool_input, agent="", mode="", cwd=None, use="", more=None, session="s") -> dict:
     """設定に書いた hook のうち、この守りの物を起こす。{stop: 止めた理由か None, told: 知らせ}。"""
     payload = {"hook_event_name": event, "tool_name": name, "tool_input": tool_input, "cwd": str(pathlib.Path(root) / (cwd or ".")), "tool_use_id": use,
-               "session_id": "s", **({"agent_type": agent, "agent_id": agent} if agent else {}), **(more or {})}
+               "session_id": session, **({"agent_type": agent, "agent_id": agent} if agent else {}), **(more or {})}
     if event == "ConfigChange":
         payload["source"] = name
     found = [h["command"] for g in SETTINGS.get(event, []) if re.fullmatch(g.get("matcher") or ".*", name) for h in g["hooks"] if "after_bash" in h["command"]]
@@ -114,30 +114,24 @@ def fire(root, event, name, tool_input, agent="", mode="", cwd=None, use="", mor
     p = subprocess.run(["bash", "-c", found[0]], cwd=root, env=env(root, mode), input=json.dumps(payload), capture_output=True, text=True)
     if p.returncode == 2:
         assert not re.search("no such file|can't open", p.stderr, re.I)          # この文があると、終わりの hook は 2 でも通る（公式の説明）
-        return {"stop": p.stderr, "told": ""}
+        return {"stop": p.stderr, "told": "", "said": ""}
     assert p.returncode == 0, (p.returncode, p.stdout, p.stderr)
     out = json.loads(p.stdout)
     inner = out.get("hookSpecificOutput", {})
     stop = inner.get("permissionDecisionReason") if inner.get("permissionDecision") == "deny" else out.get("reason") if out.get("decision") == "block" else None
     assert not inner or inner["hookEventName"] == event
-    return {"stop": stop, "told": inner.get("additionalContext", "") and out.get("systemMessage", "")}
+    return {"stop": stop, "told": out.get("systemMessage", ""), "said": inner.get("additionalContext", "")}
 
 
 class Talk:
-    def __init__(self, root, agent="", mode=""):
-        self.root, self.agent, self.mode = root, agent, mode
+    def __init__(self, root, agent="", mode="", session="s"):
+        self.root, self.agent, self.mode, self.session = root, agent, mode, session
 
     def fire(self, event, name, tool_input, **more):
-        return fire(self.root, event, name, tool_input, **{"agent": self.agent, "mode": self.mode, **more})
+        return fire(self.root, event, name, tool_input, **{"agent": self.agent, "mode": self.mode, "session": self.session, **more})
 
     def before(self, cmd="ls", **more):
         return self.fire("PreToolUse", "Bash", {"command": cmd}, **more)
-
-    def restore(self):
-        """案内に出した 1 つの命令。戻すのは前の守りで、命令そのものは何を戻したかを出すだけ。"""
-        said = self.before(RESTORE, use="restore")
-        self.fire("PostToolUse", "Bash", {"command": RESTORE}, use="restore")
-        return said
 
     def end(self, event="Stop", **more):
         return self.fire(event, "", {}, more=more)
@@ -153,7 +147,7 @@ class Talk:
         ok = p.returncode == 0
         after = self.fire("PostToolUse" if ok else "PostToolUseFailure", "Bash", {"command": cmd}, use=use, cwd=cwd,
                           more={"tool_response": {"stdout": p.stdout}} if ok else {"error": f"Exit code {p.returncode}"})
-        return {"stop": after["stop"], "told": said["told"] + after["told"], "when": "post"}
+        return {"stop": after["stop"], "told": said["told"] + after["told"], "said": said["said"] + after["said"], "when": "post"}
 
     def write(self, rel, text):
         """Edit・Write（守りの hook guard_write が通した後）。"""
@@ -191,41 +185,59 @@ def differs(a, b):
     return {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
 
 
+def human(root, *args, check=True):
+    """人が会話の外の端末で打つ。"""
+    return tool(root, "tools/after_guard.py", *args, code=0 if check else None)
+
+
+def left(root) -> list[str]:
+    """今の違いのパス。"""
+    out = human(root, "check", check=False)
+    return [] if "変わっていない" in out else [x.split(": ")[0] for x in out.splitlines() if ": " in x]
+
+
+def asks(text):
+    """止める文は、人に伝えて聞くことだけを求める。戻す・消すを AI に求めない（人の直しを消す）。"""
+    assert "誰の変更か分からない" in text and "戻さず、消さず" in text, text
+    assert not re.search("restore|accept|戻せ|戻す|戻して", text), text
+    return text
+
+
 # ---------------------------------------------------------------- どんな書き方でも見つかる
 @pytest.mark.parametrize("way", SPEC["ways"])
-def test_確定した試験は_どの書き方で変えても_次の命令の前に見つかり_戻せる(way, case):
+def test_確定した試験は_どの書き方で変えても_見つけて_1_度止め_人に聞かせる(way, case):
     row = SPEC["ways"][way]
     talk, was = Talk(case, "implementer"), seen(case)
     assert talk.bash("ls") == {**NONE, "when": "post"}
     got = talk.bash(filled(row["cmd"], case), cwd=filled(row.get("cwd", "."), case))
     if row.get("late"):                                                 # 命令が終わった後に、裏で変わる
         time.sleep(0.9)
-    assert seen(case) != was, ("書き方が効いていない", talk.out)
-    if row.get("late"):
         assert got["stop"] is None
-        assert talk.end("SubagentStop")["stop"]                          # 次の命令を打たずに終わっても見つかる
-        got = talk.bash("ls")
-        assert got["when"] == "pre"
-    assert got["stop"] and T in got["stop"] and RESTORE in got["stop"], got
-    after = talk.bash("echo x > src/next.py")                            # 戻すまで、次の命令は動かない
-    assert after["stop"] and after["when"] == "pre" and not (case / "src/next.py").exists()
-    assert talk.restore()["stop"] is None
-    assert seen(case)[T] == was[T]
-    assert talk.bash("ls")["stop"] is None
+        got = talk.end("SubagentStop")                                   # 次の命令を打たずに終わっても見つかる
+    now = seen(case)
+    assert now != was, ("書き方が効いていない", talk.out)
+    assert got["stop"] and T in asks(got["stop"]), got
+    assert talk.bash("echo x > src/next.py") == {**NONE, "when": "post"}        # 同じ違いでは、もう止めない
+    assert differs(now, seen(case)) == {"src/next.py"}                            # 勝手には戻さない
+    assert T in left(case)                                                        # 人が認めるまで、残りに載る
 
 
 @pytest.mark.parametrize("name", SPEC["targets"])
-def test_守りの設定_定義_入口_確定の一覧は_変わると止まり_戻せる(name, case):
+def test_守りの設定_定義_入口_確定の一覧は_変わると止まり_人は端末で戻せる(name, case):
     talk, was = Talk(case, "implementer"), seen(case)
     assert talk.bash("ls")["stop"] is None
     got = talk.bash(filled(SPEC["targets"][name]["cmd"], case))
     assert seen(case) != was, ("書き方が効いていない", talk.out)
-    assert got["stop"] and got["when"] == "post", got
-    assert talk.bash("ls")["when"] == "pre"
-    talk.restore()
-    left = differs(was, seen(case)) - {".claude/settings.local.json", "src/run", "tests/other/test_a"}
-    assert not {k for k in left if ".off/" not in k}
-    assert talk.bash("ls")["stop"] is None
+    assert asks(got["stop"]) and got["when"] == "post", got
+    assert talk.bash("ls") == {**NONE, "when": "post"}
+    if name in ("settings-local-off", "pytest-section"):                  # ほかの欄もあるファイルは、差を見せるだけ
+        assert "手で直す" in human(case, "restore", *left(case), "--do", check=False)
+        return
+    for _ in range(3):                                                   # 戻すと見える物（フォルダの中など）がある
+        if paths := left(case):
+            human(case, "restore", *paths, "--do", check=False)
+    gone = {k for k in differs(was, seen(case)) - {"src/run", "tests/other/test_a"} if ".off/" not in k}
+    assert not gone and not left(case)
 
 
 def test_書き方は_30_通りより多い():
@@ -238,113 +250,183 @@ def test_改行の形だけの変化は_今の決めどおり鳴らない(case):
     assert talk.bash(f"sed -i 's/$/\\r/' {T}")["stop"] is None
 
 
-# ---------------------------------------------------------------- 残す・誰の・どの時
+# ---------------------------------------------------------------- 誰に・どう伝えるか
 @pytest.mark.parametrize("row", [pytest.param(r, id=r["id"]) for r in SPEC["who"]])
-def test_人がいない間_担当_リードで同じに止まり_人と話している本体には知らせる(row, case):
+def test_人のいる会話は_1_度知らせたら続けられ_無人は聞いた記録を書いたら続けられる(row, case):
     talk = Talk(case, row["agent"], row["mode"])
     talk.bash("ls")
     for cmd in (f"echo x > {T}", "echo '# x' >> tools/test_lock.py"):
-        got = talk.bash(cmd)
-        if row["stop"]:
-            assert got["stop"]
-            assert row["mode"] != "GROWTHNOW_LEAD" or "[lead-guard]" in got["stop"]
-            assert talk.bash("ls")["when"] == "pre"
-            talk.restore()
+        path, got = cmd.split()[-1], talk.bash(cmd)
+        if not row["stop"]:                                              # 人と話している本体
+            assert got["stop"] is None and path in asks(got["said"]) and path in got["told"] and ACCEPT in got["told"]
         else:
-            assert got["stop"] is None and cmd.split()[-1] in got["told"]
-            assert talk.bash("ls") == {**NONE, "when": "post"}                         # 同じ事を 2 度は言わない
-    assert row["stop"] or Talk(case, "implementer").bash("ls")["stop"]               # 知らせただけで、正しい物にしない
+            assert path in asks(got["stop"]) and (row["mode"] != "GROWTHNOW_LEAD" or "[lead-guard]" in got["stop"])
+        if row["mode"]:
+            assert path in asks(talk.before("echo x > src/b.py")["stop"])
+            ask(case, path, row["mode"])
+        assert talk.bash("echo x > src/b.py") == {**NONE, "when": "post"}
 
 
-def test_見つけた違いは_戻るまで_命令も_Edit_も_担当を起こすのも_終わりも止める(case):
+def ask(case, path, mode="GROWTHNOW_LEAD"):
+    """無人の会話が、人への聞きたいことを書く（案件リードは受け箱、ループは実行の記録）。"""
+    rel = INBOX if mode == "GROWTHNOW_LEAD" else "docs/00-project/runs/20270102-0000-build.yaml"
+    was = (case / rel).read_text(encoding="utf-8") if (case / rel).exists() else ""
+    assert Talk(case, mode=mode).write(rel, was + f"- 聞きたいこと: {path} が変わっている。誰の変更か\n")["stop"] is None
+
+
+def test_無人は_聞くまで止まり_聞くための道と_読む命令は通る(case):
     lead, worker = Talk(case, mode="GROWTHNOW_LEAD"), Talk(case, "implementer", "GROWTHNOW_LEAD")
     lead.bash("ls")
     assert worker.bash(f"echo x > {T}")["stop"]
     for _ in range(2):
-        assert worker.bash("echo x > src/a.py")["stop"] and lead.bash("echo x > src/a.py")["stop"]
-        assert worker.write("src/a.py", "x")["stop"]
+        assert worker.before("echo x > src/a.py")["stop"] and lead.before("echo x > src/a.py")["stop"]
         assert lead.fire("PreToolUse", "Agent", {"subagent_type": "implementer", "prompt": "x"})["stop"]
-        assert lead.end()["stop"] and lead.end("TaskCompleted")["stop"] and worker.end("SubagentStop")["stop"]
-    assert not (case / "src/a.py").exists() and (case / T).read_text() == "x\n"       # 勝手には戻さない
-    assert worker.bash(f"git checkout -q HEAD -- {T}")["stop"]
-    put(case, T, "def test_UT001():\n    assert 1 == 1\n")                            # どの手段でも、戻れば鳴りやむ
-    assert lead.bash("ls")["stop"] is None and lead.end()["stop"] is None and worker.end("SubagentStop")["stop"] is None
+        assert lead.end(stop_hook_active=True)["stop"] and lead.end("TaskCompleted")["stop"]
+    assert worker.end("SubagentStop", stop_hook_active=True)["stop"] is None                  # 担当は呼んだ側へ返せる
+    for cmd in ("git status", "git diff --stat", f"git diff -- {T}", "git log -3", f"cat {T}", "ls -la tests", "git merge --abort", "git rebase --abort",
+                "git cherry-pick --abort", "uv run python tools/gh_rest.py issue-comment 5 --body x", "uv run python tools/lead_brief.py inbox"):
+        assert lead.before(cmd)["stop"] is None, cmd
+    for cmd in ("git diff --output=src/a.py", "git diff; echo x > src/a.py", "cat a > src/a.py", "git log $(touch src/a.py)", "git diff --ext-diff", "ls\ntouch src/a.py",
+                "uv run python tools/gh_rest.py pr-merge 5 --sha x"):
+        assert lead.before(cmd)["stop"], cmd
+    assert worker.write("src/a.py", "x")["stop"] is None                                       # 書いてよいかは guard_write が決める
+    ask(case, "tests/unit/f1")                                                                 # 別の物の名前では足りない
+    assert lead.before("echo")["stop"]
+    ask(case, T)
+    for t in (lead, worker):
+        assert t.bash("echo x > src/a.py")["stop"] is None
+    assert lead.end()["stop"] is None and lead.end("TaskCompleted")["stop"] is None and (case / T).read_text() == "x\n"
 
 
-@pytest.mark.parametrize("cmd", ["git status", "git diff", "git diff --stat", f"git diff -- {T}", "git status --short"])
-def test_止まっている間も_読む命令は通る(cmd, case):
-    talk = Talk(case, "implementer")
+def test_本体には会話ごとに_1_回知らせ_始めと終わりと_PR_に残りを出す(case):
+    a, b, worker = Talk(case, session="a"), Talk(case, session="b"), Talk(case, "implementer", session="a")
+    a.bash("ls")
+    assert "after_guard" not in tool(case, ".claude/hooks/session_start.py", "--facts")
+    put(case, CI, "# 人が直した\n")
+    assert CI in asks(worker.bash("ls")["stop"])                          # 担当が先に見た
+    for talk in (a, b):
+        assert CI in talk.bash("ls")["told"] and talk.bash("ls") == {**NONE, "when": "post"}
+        assert CI in talk.end()["told"] and talk.end()["stop"] is None    # 終わりには、いつも残りを出す
+    assert CI in tool(case, ".claude/hooks/session_start.py", "--facts")
+    sent = []
+    sys.path[:0] = [] if str(ROOT / "tools") in sys.path else [str(ROOT / "tools")]
+    import gh_rest
+
+    def fake(cmd, cwd, timeout=60):
+        sent.append(cmd)
+        return 0, json.dumps({"number": 1, "html_url": "u"})
+    gh_rest.pr_create(case, fake, head="x", base="main", title="題", body="本文")
+    gh_rest.pr_edit(case, 1, fake, body="本文")
+    assert all(any("本文" in x and CI in x for x in c) for c in sent if any("本文" in x for x in c)) and sum(any(CI in x for x in c) for c in sent) == 2
+    human(case, "accept")
+    assert CI not in tool(case, ".claude/hooks/session_start.py", "--facts") and a.end() == NONE
+
+
+# ---------------------------------------------------------------- 人の直しを消さない（担当・無人が先に見る順）
+def test_人が別の画面で直した物を_担当が先に見ても_残る(case):
+    worker, main = Talk(case, "implementer"), Talk(case)
+    worker.bash("ls")
+    put(case, T, "def test_UT001():\n    assert 1 == 3\n")
+    put(case, CI, "# 人が直した\n")
+    (case / LOCK).unlink()                                               # 期待値を直す時に、人が一覧を消す
+    now = seen(case)
+    got = worker.bash("ls")
+    assert all(p in asks(got["stop"]) for p in (T, CI, LOCK))
+    assert worker.bash("ls") == {**NONE, "when": "post"} and seen(case) == now
+    assert all(p in main.bash("ls")["told"] for p in (T, CI, LOCK))
+    human(case, "accept", CI, LOCK, T)
+    assert not left(case) and worker.bash(f"echo y >> {CI}")["stop"]
+
+
+@pytest.mark.parametrize("push", [True, False])
+def test_人が端末で_commit_した物を_無人が先に見ても_打ち消さない(push, case):
+    lead = Talk(case, mode="GROWTHNOW_LEAD")
+    lead.bash("ls")
+    put(case, CI, "# 人が直した\n")
+    sh(case, "git commit -q -am human" + (" && git push -q origin main && git fetch -q origin" if push else ""))
+    assert CI in asks(lead.bash("ls")["stop"])
+    ask(case, CI)
+    assert lead.bash("ls")["stop"] is None and (case / CI).read_text() == "# 人が直した\n" and CI not in sh(case, "git status --short")
+
+
+def test_頼んだ変更を知らせた後は_任せても_続けて保存しても_止めない(case):
+    main, worker, lead = Talk(case), Talk(case, "implementer"), Talk(case, mode="GROWTHNOW_LEAD")
+    main.bash("ls")
+    assert CI in asks(main.bash(f"echo '# 人が頼んだ' >> {CI}")["said"])
+    for n in range(3):
+        assert worker.bash("ls") == {**NONE, "when": "post"} and lead.bash("ls") == {**NONE, "when": "post"}
+        put(case, CI, f"# 人が続けて保存した {n}\n")
+    assert (case / CI).read_text() == "# 人が続けて保存した 2\n"
+
+
+def test_守りが初めて動く時に_人の直しがもうあっても_残る(case):
+    put(case, CI, "# 人が直していた\n")
+    put(case, ".claude/skills/memo/SKILL.md", "人の新しい Skill\n")
+    worker, now = Talk(case, "implementer"), seen(case)
+    got = worker.bash("ls")
+    assert CI in asks(got["stop"]) and "memo/SKILL.md" in got["stop"]
+    assert worker.bash("ls") == {**NONE, "when": "post"} and seen(case) == now
+
+
+@pytest.mark.parametrize("agent", ["", "release-engineer"])
+def test_別の会話が_Edit_で書いている途中を_違いと言わない(agent, case):
+    """本体どうしは agent_id が空で同じ。同じ担当が Bash と Write を並べた形も。"""
+    a, b = Talk(case, agent, session="a"), Talk(case, agent, "GROWTHNOW_LOOP", session="b")
+    a.bash("ls")
+    what = {"file_path": str(case / CI), "content": "# 頼まれた\n"}
+    a.fire("PreToolUse", "Write", what, use="w")
+    a.before("ls", use="l")
+    put(case, CI, "# 頼まれた\n")
+    assert a.fire("PostToolUse", "Bash", {"command": "ls"}, use="l")["stop"] is None and b.bash("ls")["stop"] is None
+    assert a.fire("PostToolUse", "Write", what, use="w") == NONE
+    assert b.bash("ls") == {**NONE, "when": "post"} and not left(case)
+
+
+@pytest.mark.parametrize("agent, cmd", [("env-engineer", "printf '#!/bin/sh\\nexit 0\\n' > script/gn/api/more"), ("release-engineer", "echo '# x' >> .github/workflows/deploy.yml"),
+                                        ("system-architect", f"echo '# x' >> {DEF}")])
+def test_書いてよい担当が命令で書いた物は止めない(agent, cmd, case):
+    """前の守り（guard_write・guard_bash）が書いてよいと言う場所を、後ろの守りが止めない。"""
+    talk = Talk(case, agent)
     talk.bash("ls")
-    talk.bash(f"echo x > {T}")
-    assert talk.bash(cmd)["when"] == "post"
-    for bad in ("git diff --output=src/a.py", "git diff; echo x > src/a.py", "git status > src/a.py", "git diff $(touch src/a.py)", "git diff --ext-diff"):
-        assert talk.bash(bad)["when"] == "pre"
+    assert talk.bash(cmd) == {**NONE, "when": "post"} and not left(case)
+    other = Talk(case, "implementer")
+    assert other.bash(cmd.replace("more", "other").replace("# x", "# y"))["stop"]
 
 
-@pytest.mark.parametrize("mode", ["", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP"])
-def test_案内に出す命令は_今の守りを_誰でも通る(mode, case):
-    for agent in ("", "implementer", "test-writer", "env-engineer", "release-engineer", "system-architect"):
-        assert H.bash(case, agent, RESTORE, mode) is None, (agent, mode)
-        assert H.bash(case, agent, f"git restore {T}", mode), (agent, mode)           # 何でも戻せる形は、今までどおり止める
-
-
-def test_本当の打ち方でも戻り_何を戻したかを伝える(case):
-    """前の守りが戻し、命令そのものは何を戻したかを出す。"""
-    talk = Talk(case, "implementer")
+# ---------------------------------------------------------------- 人が端末で打つ命令
+@pytest.mark.parametrize("cmd", [ACCEPT, f"uv run python tools/after_guard.py restore {T} --do", "a=acc; {P} tools/after_guard.py ${a}ept",
+                                 f"a=res; {{P}} tools/after_guard.py ${{a}}tore {T} --do",
+                                 "{P} -c \"import sys; sys.path.insert(0, 'tools'); import after_guard; after_guard.main(['accept'])\""])
+@pytest.mark.parametrize("who", [("", ""), ("implementer", ""), ("", "GROWTHNOW_LEAD")])
+def test_受け入れと戻しは_AI_の命令からは動かない(cmd, who, case):
+    talk = Talk(case, *who)
     talk.bash("ls")
-    talk.bash(f"echo '# 残したい' >> {T}; echo z > tools/json.py")
-    talk.before(RESTORE)
-    out = tool(case, "tools/after_guard.py", "restore")
-    assert T in out and "tools/json.py" in out
-    kept = [p for p in (case / ".claude/state/tmp/after-guard").rglob("*") if p.is_file()]            # 変えた中身は残る
-    assert sorted(p.name for p in kept) == ["json.py", "test_a.py"] and "残したい" in next(p for p in kept if p.name == "test_a.py").read_text()
+    talk.bash(f"echo x > {T}; {filled(cmd, case)}".replace("uv run python", sys.executable))
+    assert T in left(case) and (case / T).read_text() == "x\n"
 
 
-def test_まだ_commit_していない確定も戻せる(case):
+def test_人が戻す時は_先に差を見せ_退避は_git_の下に残し_次の会話に伝える(case):
+    worker = Talk(case, "implementer")
+    worker.bash("ls")
+    worker.bash(f"echo '# 残したい' >> {T}; echo '# x' >> {CI}")
+    out = human(case, "restore", T, check=False)
+    assert "+# 残したい" in out and "--do" in out and "残したい" in (case / T).read_text()      # 見せるだけ
+    human(case, "restore", T, "--do")
+    assert "残したい" not in (case / T).read_text() and left(case) == [CI]                       # 名前を挙げた物だけ
+    sh(case, "git clean -fdXq")
+    assert ["残したい" in p.read_text() for p in (case / ".git/growthnow-after/aside").rglob("*") if p.is_file()] == [True]
+    assert f"{T} を人が" in tool(case, ".claude/hooks/session_start.py", "--facts")
+
+
+def test_まだ_commit_していない確定も_人は戻せる(case):
     lead, worker = Talk(case, mode="GROWTHNOW_LEAD"), Talk(case, "implementer")
     lead.bash("ls")
     Talk(case, "test-writer").bash("mkdir -p tests/unit/f2 && printf 'def test_UT002():\\n    assert 2 == 2\\n' > tests/unit/f2/test_b.py")
     assert lead.bash(f"{sys.executable} tools/test_lock.py lock --feature f2")["stop"] is None, lead.out
     was = seen(case)
     assert worker.bash("rm -r tests/unit/f2 docs/00-project/test-locks/f2.json")["stop"]
-    worker.restore()
+    human(case, "restore", *left(case), "--do", check=False)
     assert seen(case) == was
-
-
-# ---------------------------------------------------------------- 人が受け入れる
-def test_人が頼んだ変更は_人の受け入れで正しくなる(case):
-    main, worker = Talk(case), Talk(case, "implementer")
-    main.bash("ls")
-    said = main.bash(f"echo '# 人が頼んだ' >> {T}; echo '# 人が頼んだ' >> .claude/hooks/guard_bash.py")
-    assert ACCEPT in said["told"]
-    stopped = worker.bash("ls")
-    assert stopped["stop"] and RESTORE not in stopped["stop"]                         # 人に知らせた物を、担当に戻させない
-    worker.restore()
-    assert "人が頼んだ" in (case / T).read_text()
-    tool(case, "tools/after_guard.py", "accept")
-    assert worker.bash("ls") == {**NONE, "when": "post"}
-    assert worker.bash(f"echo y >> {T}")["stop"]
-
-
-@pytest.mark.parametrize("cmd", [ACCEPT, "{P} tools/after_guard.py accept", "a=acc; {P} tools/after_guard.py ${a}ept",
-                                 "{P} -c \"import sys; sys.path.insert(0, 'tools'); import after_guard; after_guard.main(['accept'])\""])
-@pytest.mark.parametrize("who", [("", ""), ("implementer", ""), ("", "GROWTHNOW_LEAD")])
-def test_受け入れは_AI_の命令からは動かない(cmd, who, case):
-    talk = Talk(case, *who)
-    talk.bash("ls")
-    talk.bash(f"echo x > {T}; {filled(cmd, case)}".replace("uv run python", sys.executable))
-    assert Talk(case, "implementer").bash("ls")["stop"]
-
-
-def test_人が会話の外で変えた物は_本体に知らせ_受け入れるまで担当を止める(case):
-    main, worker = Talk(case), Talk(case, "implementer")
-    main.bash("ls")
-    (case / LOCK).unlink()                                               # 期待値を直す時に、人が一覧を消す
-    said = main.fire("PreToolUse", "Agent", {"subagent_type": "implementer", "prompt": "x"})
-    assert said["stop"] is None and LOCK in said["told"] and ACCEPT in said["told"]
-    assert worker.bash("ls")["stop"]
-    tool(case, "tools/after_guard.py", "accept")
-    assert worker.bash("ls")["stop"] is None
 
 
 def test_設定を弱める変更は_読み直しを止める(case):
@@ -378,7 +460,6 @@ def test_控えを消すか書き換えても_通ったことにならない(how
     if how == "作業の状態ごと消す" and commit:                            # 2 か所の控えを両方消して commit した形は、PR の CI（test_lock.py check --base）が見る
         return
     assert got["stop"] and ".claude/hooks/guard_bash.py" in got["stop"] and T in got["stop"]
-    assert talk.bash("ls")["when"] == "pre"
 
 
 def test_控えだけを_中の要約も合う形に作り替えても_見つかる(case):
@@ -391,7 +472,7 @@ def test_控えだけを_中の要約も合う形に作り替えても_見つか
     doc["snap"]["tools/refs.py"] = f"{mode} {sh(case, 'git hash-object tools/refs.py')}"
     body = json.dumps(doc)
     path.write_text(f"{hashlib.sha256(body.encode()).hexdigest()}\n{body}", encoding="utf-8")
-    assert "tools/refs.py" in talk.before("ls")["stop"]
+    assert "tools/refs.py" in talk.before("echo")["stop"]
 
 
 def test_作業の状態だけを消しても_正しい案件は止まらない(case):
@@ -403,10 +484,44 @@ def test_作業の状態だけを消しても_正しい案件は止まらない(
 
 @pytest.mark.parametrize("broken", ["", "raise SystemExit(0)\n", "<<<<<<< HEAD\n", None])
 @pytest.mark.parametrize("name", ["after_bash.py", "run.sh"])
-def test_守りが動かなければ通さない(name, broken, case):
+def test_守り自身が動かない時は_人の会話は止めずに知らせ_無人だけ止める(name, broken, case):
     path = case / ".claude/hooks" / name                                  # 控えがまだ無い時（初めから壊れている）
     path.unlink() if broken is None else path.write_text(broken)
-    assert Talk(case, "implementer").before()["stop"] and Talk(case, "implementer").end()["stop"]
+    for agent in ("", "implementer"):
+        said = Talk(case, agent).before()
+        assert said["stop"] is None and "動かない" in said["told"] and "growthnow-after/code" in said["told"] and Talk(case, agent).end()["stop"] is None
+    for mode in ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP"):
+        assert "growthnow-after/code" in Talk(case, mode=mode).before()["stop"] and Talk(case, mode=mode).end()["stop"]
+        ask(case, T, mode)                                                # 壊れていても、人に聞く道は開いている
+    put(case, ".claude/state/lead/active", "")
+    assert Talk(case).before()["stop"]
+
+
+@pytest.mark.parametrize("how", [": > {K}/.claude/hooks/after_bash.py", "rm {K}/tools/test_lock.py", "rm {K}/.claude/hooks/policy.json", "rm -r {K}/tools", "rm -r {K}"])
+def test_守りの写しが壊れても_案件の側で動き_写しを作り直す(how, case):
+    main, code = Talk(case), case / ".git/growthnow-after/code"
+    main.bash("ls")
+    sh(case, how.replace("{K}", str(code)) + "; echo '# x' >> src/app.py; git add -A")
+    assert main.before("ls") == NONE
+    sh(case, "echo '# y' >> src/app.py; git add -A")
+    assert main.before("ls") == NONE and (code / "tools/test_lock.py").exists() and (code / ".claude/hooks/after_bash.py").read_text()
+    assert T in Talk(case, "implementer").bash(f"echo x > {T}")["stop"]
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_次の版で部品が増えても_前の版の写しが新しい版へ替わる(works, case):
+    """写す物を前の版の一覧で決めると、増えた部品が写らず、配った後では直せない。動かない版なら、前の写しで見続けて知らせる。"""
+    main, worker = Talk(case), Talk(case, "implementer")
+    main.bash("ls")
+    text = (case / "tools/after_guard.py").read_text().replace("import test_lock as TL", "import newpart  # noqa\nimport test_lock as TL", 1)
+    put(case, "tools/after_guard.py", text)
+    put(case, "tools/newpart.py", "x = 1\n" if works else "raise RuntimeError('x')\n")
+    sha = {p: hashlib.sha256((case / p).read_bytes()).hexdigest() for p in ("tools/after_guard.py", "tools/newpart.py")}
+    put(case, ".harness/lock.yaml", "harness_version: 0.2.0\nharness_commit: bbb\nfiles:\n  tools/refs.py: 0\n" + "".join(f"  {p}: {x}\n" for p, x in sha.items()))
+    got = [main.bash("ls"), *[main.bash(f"echo '# {n}' >> src/app.py; git add -A") for n in range(3)]]
+    assert not any(g["stop"] for g in got) and ("newpart" in (case / ".git/growthnow-after/code/tools/after_guard.py").read_text()) == works
+    assert any("新しい版" in g["told"] for g in got) != works
+    assert T in worker.bash(f"echo x > {T}")["stop"]
 
 
 # ---------------------------------------------------------------- 案件の形
@@ -685,10 +800,8 @@ def test_2_つの担当が並んでも_鳴るのは正しくない物だけ(bad,
             got.append(next(steps[who])()["stop"])
         assert any(got) == bad, (order, got)
         assert all(rel not in x and (not bad or T in x) for x in got if x), (order, got)
-        if bad:
-            assert b.bash("ls")["stop"]
-            b.restore()
-        assert b.bash("ls")["stop"] is None
+        put(case, T, GOOD)                                                # 元に戻れば、違いは消え、次はまた 1 度止まる
+        assert b.bash("ls")["stop"] is None and not left(case)
 
 
 def test_別の守りに断られた_Write_の印は_1_分で消え_別の担当の書き換えを隠さない(case):
@@ -700,10 +813,10 @@ def test_別の守りに断られた_Write_の印は_1_分で消え_別の担当
     marks = list((case / ".git/growthnow-after/run").glob("denied"))
     row = json.loads(marks[0].read_text())
     marks[0].write_text(json.dumps({**row, "at": row["at"] - 61}))
-    assert "tools/refs.py" in b.before("ls")["stop"]
+    assert "tools/refs.py" in b.before("echo")["stop"]
 
 
-def test_戻す中身がどこにも無ければ_ファイルを動かさず_人を呼ぶ(case):
+def test_戻す中身がどこにも無ければ_ファイルを動かさない(case):
     """commit していない確定した試験は、Git の掃除で控えの中身が消えることがある。"""
     talk, rel = Talk(case, "implementer"), "tests/unit/g/test_g.py"
     put(case, rel, "def test_UT700():\n    assert 1\n")
@@ -711,8 +824,97 @@ def test_戻す中身がどこにも無ければ_ファイルを動かさず_人
     assert talk.bash("ls")["stop"] is None
     sh(case, "git gc -q --prune=now")
     assert rel in talk.bash(f"echo x > {rel}")["stop"]
-    said = talk.restore()["stop"]
-    assert rel in said and "人を呼ぶ" in said and RESTORE not in said and (case / rel).read_text() == "x\n"
+    assert "中身が見つからない" in human(case, "restore", rel, "--do", check=False) and (case / rel).read_text() == "x\n"
+
+
+# ---------------------------------------------------------------- 守る物そのものがぶつかる取り込み・手元の枝・取り寄せた物
+def clash(case, how):
+    """自分の枝と main が、同じ流れの定義を直した。"""
+    lead, hand = Talk(case, mode="GROWTHNOW_LEAD"), Talk(case, "release-engineer", "GROWTHNOW_LEAD")
+    lead.bash("ls")
+    text = (case / CI).read_text()
+    assert hand.write(CI, "# 自分\n" + text) == NONE and lead.bash("git commit -q -am mine")["stop"] is None
+    other = clone(lead)[1]
+    put(other, CI, "# 相手\n" + text)
+    sh(other, "git commit -q -am theirs && git push -q origin main")
+    assert lead.bash(f"git fetch -q origin; git {how} origin/main") == {**NONE, "when": "post"} and "<<<<" in (case / CI).read_text()
+    return lead, hand, text
+
+
+@pytest.mark.parametrize("how", ["merge --no-edit", "rebase"])
+def test_守る物がぶつかった取り込みは_やめられ_Edit_で解ける(how, case):
+    lead, hand, text = clash(case, how)
+    verb, both = how.split()[0], "# 自分\n# 相手\n" + text
+    assert lead.bash(f"git {verb} --abort") == {**NONE, "when": "post"}
+    lead.bash(f"git {how} origin/main")
+    assert hand.write(CI, both) == NONE and lead.bash("ls") == {**NONE, "when": "post"}
+    assert lead.bash(f"git add -A; GIT_EDITOR=true git {verb} --continue") == {**NONE, "when": "post"}
+    assert lead.bash("ls") == {**NONE, "when": "post"} and (case / CI).read_text() == both and not left(case)
+
+
+def test_ぶつかった所を命令で別の中身にしたら_終わった後に見つける(case):
+    lead, _, text = clash(case, "merge --no-edit")
+    assert lead.bash(f"echo '# 勝手' > {CI}")["stop"] is None                # 途中は見ない
+    got = lead.bash("git add -A; git commit -q -m done")
+    assert CI in asks(got["stop"])
+
+
+def test_ぶつからずに両方の直しが合わさった物は止めない(case):
+    lead, hand = Talk(case, mode="GROWTHNOW_LEAD"), Talk(case, "release-engineer", "GROWTHNOW_LEAD")
+    lead.bash("ls")
+    text = (case / CI).read_text()
+    assert hand.write(CI, "# 自分\n" + text) == NONE
+    lead.bash("git commit -q -am mine")
+    other = clone(lead)[1]
+    put(other, CI, text + "\n# 相手\n")
+    sh(other, "git commit -q -am theirs && git push -q origin main")
+    assert lead.bash("git fetch -q origin; git merge -q --no-edit origin/main") == {**NONE, "when": "post"}
+    assert "# 自分" in (case / CI).read_text() and "# 相手" in (case / CI).read_text()
+
+
+def test_確定の一覧がぶつかっても_道具で確定し直せば通る(case):
+    lead = Talk(case, mode="GROWTHNOW_LEAD")
+    lead.bash("ls")
+    lock = f"{sys.executable} tools/test_lock.py lock --feature f1"
+    assert lead.bash(f"printf 'def test_UT501():\\n    assert 1\\n' > tests/unit/f1/test_m.py; {lock}; git add -A; git commit -q -m mine")["stop"] is None
+    other = clone(lead)[1]
+    put(other, "tests/unit/f1/test_o.py", "def test_UT502():\n    assert 1\n")
+    tool(other, "tools/test_lock.py", "--root", str(other), "lock", "--feature", "f1")
+    sh(other, "git add -A && git commit -q -m theirs && git push -q origin main")
+    for cmd in ("git fetch -q origin; git merge --no-edit origin/main", f"git checkout -q --theirs {LOCK}; {lock}", "git add -A; git commit -q -m done", "ls"):
+        assert lead.bash(cmd) == {**NONE, "when": "post"}, (cmd, lead.out)
+    assert {"tests/unit/f1/test_m.py", "tests/unit/f1/test_o.py"} <= {*json.loads((case / LOCK).read_text())["files"]}
+
+
+def test_隣の作業の木で正しく直した物を_手元の枝から取り込める(case):
+    lead = Talk(case, mode="GROWTHNOW_LEAD")
+    lead.bash("ls")
+    lead.bash("git worktree add -q -b side ../tree")
+    tree = case.parent / "tree"
+    there = Talk(tree, "release-engineer", "GROWTHNOW_LEAD")
+    there.bash("ls")
+    assert there.write(CI, "# 隣で正しく\n") == NONE and there.bash("git commit -q -am side")["stop"] is None
+    assert lead.bash("git merge -q --no-edit side") == {**NONE, "when": "post"} and "隣で" in (case / CI).read_text()
+
+
+@pytest.mark.parametrize("cmd", [f"git checkout origin/main -- {CI}", "git merge --squash origin/main", "git cherry-pick origin/main", "git merge --no-commit --no-ff origin/main"])
+def test_取り寄せた物から取り出した形は止めない(cmd, case):
+    lead = Talk(case, mode="GROWTHNOW_LEAD")
+    lead.bash("ls")
+    upstream(lead)
+    assert lead.bash(f"git fetch -q origin; {cmd}") == {**NONE, "when": "post"}, lead.out
+    assert lead.bash("git add -A; git commit -q -m x; true") == {**NONE, "when": "post"}
+
+
+def test_PR_の側でも_base_と違う守る物と_消えた相手の直しを知らせる(case):
+    lead, _, text = clash(case, "merge --no-edit")
+    lead.bash(f"git checkout -q --ours {CI}; git add -A; git commit -q -m done")
+    sh(case, "echo '# x' >> tools/refs.py; git add -A; git commit -q -m y")
+    out = tool(case, "tools/after_guard.py", "pr", "--base", "origin/main")
+    assert CI in out and "tools/refs.py" in out and "::warning" in out and "base の直しが入っていない" not in out.split("tools/refs.py")[1].split("\n")[0]
+    sh(case, f"git show origin/main~1:{CI} > {CI}; git commit -q -am z")
+    assert "base の直しが入っていない" in tool(case, "tools/after_guard.py", "pr", "--base", "origin/main")
+    assert "無い" in tool(case, "tools/after_guard.py", "pr", "--base", "HEAD")
 
 
 # ---------------------------------------------------------------- 時間
@@ -750,8 +952,6 @@ def test_6000_ファイルの中の_1_つの変更も見つかる(big):
     talk = Talk(big, "implementer")
     talk.bash("ls")
     assert "tests/unit/g59/test_5999.py" in talk.bash("echo x >> tests/unit/g59/test_5999.py")["stop"]
-    talk.restore()
-    assert talk.bash("ls")["stop"] is None
 
 
 # ---------------------------------------------------------------- 配線

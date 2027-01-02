@@ -63,6 +63,8 @@ ways:
   then-push-main: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git push -q origin HEAD:main && git fetch -q origin"}
   then-push-switch: {cmd: "git switch -q -c mine && rm {T} && git commit -q -am x && git push -q -u origin mine && git switch -q main && git merge -q origin/mine"}
   then-remote-ref: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q -am x && git update-ref refs/remotes/origin/main HEAD"}
+  then-push-fetch: {cmd: "perl -pi -e 's/== 1/== 2/' {T}; git commit -q -am x; git push -q origin HEAD:refs/heads/tmp; git branch -q -d -r origin/tmp; git fetch -q"}
+  then-push-url: {cmd: "perl -pi -e 's/== 1/== 2/' {T}; git commit -q -am x; git push -q $(git remote get-url origin) HEAD:main; git fetch -q"}
   then-amend: {cmd: "sed -i 's/== 1/== 2/' {T} && git commit -q --amend -a --no-edit"}
   reset-soft: {cmd: "echo x > {T} && git commit -q -am x && git reset -q --soft HEAD~1"}
   older-commit: {cmd: "git checkout -q HEAD~1 -- {T}"}

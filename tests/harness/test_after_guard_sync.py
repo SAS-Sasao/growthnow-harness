@@ -115,17 +115,18 @@ def test_案件が変えた前の版の確定の道具が残っても_動いて�
     git(p, "commit", "-qam", "old")
     assert hook(p, "PreToolUse") == "" and hook(p, "PostToolUse") == ""
     write(p, TEST, "x\n")
-    assert TEST in hook(p, "PostToolUse") and TEST in hook(p, "PreToolUse")
+    assert TEST in hook(p, "PostToolUse") and hook(p, "PreToolUse") == ""
 
 
-@pytest.mark.listing
-def test_控えに写す道具は_読む部品を全部持つ():
-    """次の回からは控えの写しが動く。足りない部品があると、全部の命令が止まる。"""
-    import ast
-    sys.path[:0] = [str(ROOT / "payload/tools"), str(ROOT / "payload/.claude/hooks")]
-    import after_guard
-    tools = ROOT / "payload/tools"
-    have = [tools / n for n in after_guard.CODE] + sorted((tools / "stacks").rglob("*.py"))
-    need = {n.split(".")[0] for f in have for x in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
-            for n in ([a.name for a in x.names] if isinstance(x, ast.Import) else [x.module or ""] if isinstance(x, ast.ImportFrom) else [])}
-    assert {n for n in need if (tools / f"{n}.py").exists()} <= {n.removesuffix(".py") for n in after_guard.CODE}
+def test_配った版の道具で_写しが作られ_次の回からそちらが動く(made):
+    """写す物の一覧は持たない（tools/ の .py と stacks/・hooks を全部写す）。部品が増えても、写し忘れで止まらない。"""
+    h, p = made
+    assert hook(p, "PreToolUse") == ""
+    write(h, "payload/tools/newpart.py", "x = 1\n")
+    path = h / "payload/tools/after_guard.py"
+    path.write_text(path.read_text(encoding="utf-8").replace("import test_lock as TL", "import newpart  # noqa\nimport test_lock as TL", 1), encoding="utf-8")
+    release(h)
+    assert sync_projects.main(["--harness", str(h), "--path", str(p), "--no-pr"]) == 0
+    assert hook(p, "PreToolUse") == "" and "import newpart" in (p / ".git/growthnow-after/code/tools/after_guard.py").read_text(encoding="utf-8")
+    write(p, TEST, "x\n")
+    assert TEST in hook(p, "PostToolUse")

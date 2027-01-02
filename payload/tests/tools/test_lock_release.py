@@ -301,6 +301,38 @@ def test_同じ枝で確定した試験も_承認が無ければ外せない(cas
     assert new in order(case)[0]["msg"]
 
 
+def test_マージのコミットの中で外しても止まる(case):
+    """マージのコミットには、どちらの親にも無い変更を入れられる。"""
+    new = "tests/unit/sales/test_c.py"
+    put(case, new, FAIL)
+    assert tool(case, "lock", "--feature", "sales").returncode == 0
+    commit(case, "test: 赤 UT-001")
+    git_in(case, "switch", "-q", "-c", "other", "origin/main")
+    put(case, "README.md", "x")
+    commit(case, "docs: x", "")
+    git_in(case, "switch", "-q", "fix/order")
+    git_in(case, "merge", "-q", "--no-commit", "--no-ff", "other")
+    (case / LOCKS / "sales.json").unlink()
+    commit(case, "Merge other", "")
+    assert new in order(case)[0]["msg"]
+
+
+def test_mainで確定し直した物を取り込むマージは止めない(case):
+    """main の側で人の承認で外して確定し直した一覧を、作業の枝に取り込む形。"""
+    put(case, "README.md", "x")
+    commit(case, "docs: x", "")
+    approve(case, row(case, A))
+    git_in(case, "switch", "-q", "-C", "fixed", "origin/main")
+    assert tool(case, "unlock", "--feature", "order").returncode == 0
+    put(case, A, PASSING + "# 直した\n")
+    assert tool(case, "lock", "--feature", "order").returncode == 0
+    commit(case, "test: 赤 UT-001")
+    to_main(case)
+    git_in(case, "switch", "-q", "fix/order")
+    git_in(case, "merge", "-q", "--no-edit", "origin/main")
+    assert order(case) == [] and pr_check(case).returncode == 0
+
+
 def test_誤って外した物を元に戻せば通る(case):
     """送った履歴は書き換えられないので、戻した後まで止め続けない。"""
     kept = (case / LOCKS / "order.json").read_text(encoding="utf-8")

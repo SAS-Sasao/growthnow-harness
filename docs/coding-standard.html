@@ -225,6 +225,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-作る物">作る物</a></li>
 <li><a href="#s-当てる技術の決まり方">当てる技術の決まり方</a></li>
 <li><a href="#s-案件で足し引きする">案件で足し引きする</a></li>
+<li><a href="#s-道具が見る決まりと-人が見る決まり">道具が見る決まりと、人が見る決まり</a></li>
 <li><a href="#s-検査が止める物と-止めない物">検査が止める物と、止めない物</a></li>
 <li><a href="#s-使う道具">使う道具</a></li>
 <li><a href="#s-できないこと">できないこと</a></li>
@@ -343,6 +344,37 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>知らない欄・元に無い番号・理由の無い行があると、何も作らずに止まる。</p>
+<h2 id="s-道具が見る決まりと-人が見る決まり">道具が見る決まりと、人が見る決まり</h2>
+<p>確かめ方は 3 つに分かれる。本・短い決まり・点検表のどれにも、同じ分け方で書く。</p>
+<div class="tbl stack">
+<table class="n1 n3">
+<thead>
+<tr>
+<th>確かめ方</th>
+<th>意味</th>
+<th>短い決まりの印</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="確かめ方">自動検査・自動整形</td>
+<td data-label="意味">決まりの文の全部を、案件の全部の言語で道具が見る</td>
+<td data-label="短い決まりの印">止（推奨は知）</td>
+</tr>
+<tr>
+<td data-label="確かめ方">自動検査とレビュー</td>
+<td data-label="意味">道具が見るのは一部だけ。残りを人が見る</td>
+<td data-label="短い決まりの印">止見（推奨は知見）</td>
+</tr>
+<tr>
+<td data-label="確かめ方">レビュー</td>
+<td data-label="意味">人だけが見る</td>
+<td data-label="短い決まりの印">見</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>「自動検査とレビュー」の決まりは、人が見る所を 1 行で書き、レビューの点検表に必ず載せる。検査が通っても、その決まりが守れたとは限らない。道具の検査が無い言語（Java など）が案件にあると、その決まりは自動で「自動検査とレビュー」になる。</p>
 <h2 id="s-検査が止める物と-止めない物">検査が止める物と、止めない物</h2>
 <div class="tbl stack">
 <table>
@@ -362,31 +394,52 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">件数だけ</div></td>
 </tr>
 <tr>
-<td><div class="cw">名前を変えただけ・整形しただけのファイル</div></td>
-<td><div class="cw">件数だけ</div></td>
+<td><div class="cw">名前を変えただけ・整形しただけのファイル（2 つを一緒にした物も）</div></td>
+<td><div class="cw">件数だけ。ただし、置き場所かファイル名で決まる決まり（層の向き・2 つの画面の間の読み込み・画面の部品と通信・ファイル名）は止める</div></td>
+</tr>
+<tr>
+<td><div class="cw">検査の対象でない場所（<code class="nw">poc/</code> など）や試験から、実装へ移したファイル</div></td>
+<td><div class="cw">新しいファイルとして止める</div></td>
+</tr>
+<tr>
+<td><div class="cw">番号か理由の無い外しの印、ファイルの全部を外す印</div></td>
+<td><div class="cw">止める</div></td>
+</tr>
+<tr>
+<td><div class="cw">作った規約を消す変更</div></td>
+<td><div class="cw">止める。消すと検査が全部外れるため</div></td>
 </tr>
 <tr>
 <td><div class="cw">確定した試験（<code class="nw">docs/00-project/test-locks/</code>）の違反</div></td>
-<td><div class="cw">件数だけ。直すと確定がやり直しになるため</div></td>
+<td><div class="cw">止めない。直すと確定がやり直しになるため。この変更で足した分は、件数と分けて並べる</div></td>
 </tr>
 <tr>
-<td><div class="cw">検査の道具が取れない</div></td>
+<td><div class="cw">検査の道具が取れない・答えが読めない</div></td>
 <td><div class="cw">「見ていない」と出す。見るはずのファイルを変えていれば不合格にする</div></td>
 </tr>
 <tr>
 <td><div class="cw">汎用版の決まりが新しくなった</div></td>
-<td><div class="cw">知らせるだけ。作り直すと入る</div></td>
+<td><div class="cw">知らせるだけ。作り直すと入る。案件の決めか技術も変えていれば、作り直すまで止める</div></td>
+</tr>
+<tr>
+<td><div class="cw">設計の層の上下が 1 つに決まらない</div></td>
+<td><div class="cw">層の向きは「見ていない」と出す。<code class="nw">modules.yaml</code> の <code class="nw">depends_on</code> を書くと見る</div></td>
+</tr>
+<tr>
+<td><div class="cw">型だけのファイル（<code class="nw">.d.ts</code>）</div></td>
+<td><div class="cw">見ない。雛形と、API の定義から作る物がほとんどのため。本数を知らせる</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>中身を変えたファイルは、変えた行だけでなくファイルの全体を見る。前からある違反が多いファイルを直すときは、先に整形と違反の直しを別の commit にすると、変更の中身が読みやすい。</p>
-<p>検査の見誤り（名前に「password」が入るだけの定数を秘密の値と読むなど）は、その行に <code class="nw"># noqa: S105  理由</code> の形で番号と理由を書いて外す。画面は <code class="nw">// biome-ignore lint/…: 理由</code> と書く。</p>
+<p>検査の見誤り（名前に「password」が入るだけの定数を秘密の値と読むなど）は、その行に <code class="nw"># noqa: S105  理由</code> の形で番号と理由を書いて外す。画面は <code>// biome-ignore lint/分類/番号: 理由</code> と書く。色と寸法・秘密の値の照合は、その行に <code class="nw">coding-ignore CS-504: 理由</code> と書く。外した数は毎回出る。</p>
 <p><code class="nw">format</code> は実装のファイルだけに当たる。試験・道具が作る物・確定の一覧にあるファイルは、名指ししても触らない。</p>
 <h2 id="s-使う道具">使う道具</h2>
 <p>Ruff（Python の書式と書き方）・Biome（画面の書式と書き方）・import-linter（層の向き）を、版を固定して検査のときに取ってくる。案件の依存には足さない。案件が自分の <code class="nw">biome.json</code> や <code class="nw">[tool.ruff]</code> を持っていても、この検査は規約の設定だけで見る。層の向きは、設計のモジュール構成（<code class="nw">modules.yaml</code>）から検査のたびに作る。</p>
 <h2 id="s-できないこと">できないこと</h2>
 <ul>
+<li>秘密の値の照合は、名前・鍵の形・接続先の中のパスワードで見つける。名前から分からない値は見つからないので、点検表で見る</li>
 <li>仕様と名前が合っているか、業務の言葉が正しいかは自動で見ない。レビューの点検表で見る</li>
 <li>Python と TypeScript・CSS のほかのファイルは、自動の検査の対象にならない</li>
 </ul>

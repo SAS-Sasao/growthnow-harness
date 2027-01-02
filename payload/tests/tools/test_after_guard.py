@@ -602,6 +602,24 @@ def test_戻った後に続けて話してから印を外しても_終わる(wor
     assert lead.bash("echo x > src/b.py")["stop"] is None and not left(case) and not H.write(case, "", "src/app.py")
 
 
+def test_Esc_で担当の命令を取り消した跡は_人の命令を断らせない(case):
+    lead, worker = entrusted(case), Talk(case, "implementer")
+    worker.before("sleep 99", use="cut")
+    lead.end(**ESC)
+    (case / ACTIVE).unlink()
+    put(case, CI, "# 人が直した\n")
+    human(case, "accept", CI)
+    assert not left(case)
+
+
+@pytest.mark.parametrize("sign", [ESC, BACK], ids=["Esc", "戻り"])
+def test_任せる前に人がいた跡は_任せた後には効かない(sign, case):
+    Talk(case).end(**sign)
+    lead = entrusted(case)
+    (case / ACTIVE).unlink()
+    assert ACTIVE in asks(lead.before("echo x")["stop"]) and H.bash(case, "", "gh pr merge 5")
+
+
 def test_人が止めた後に続きを頼んだら_任せたままに戻る(case):
     lead = entrusted(case)
     lead.end(**ESC)

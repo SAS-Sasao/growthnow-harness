@@ -652,7 +652,7 @@ def _box(c: Canvas, view: View, f: Figure, s: Layout, i, x: float, y: float, w: 
             c.text(x + 22, y + 25 + 13.5 * j, t, 10.5, room=w - 24)
         return
     r, far = view.by[i], i in f.near
-    c.rect(x, y, w, h, "#FBFBFB" if far else "white", RULE if far else INDIGO, 1.1 if far else 1.3, 4, far, key=i)
+    c.rect(x, y, w, h, "white", RULE if far else INDIGO, 1.1 if far else 1.3, 4, far, key=i)
     c.text(x + 7, y + 11, cut(file_name(i, f.twins), w - 12, TITLE, True), TITLE, True, GRAY if far else INK, room=w - 8)
     for j, t in enumerate(wrap(view.describe(r), w - 13, s.said, 10)):
         c.text(x + 7, y + 24.5 + 12.5 * j, t, 10, color=GRAY if far else INK, room=w - 8)

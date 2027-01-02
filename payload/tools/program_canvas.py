@@ -12,6 +12,7 @@ import re
 
 import doc_map
 import doc_style
+import line_breaks as LB
 
 ZOOM = 3                                                # 描くときの細かさ
 SAVED = 2                                               # 絵の細かさ（表に置く大きさの 2 倍）
@@ -70,7 +71,8 @@ def wrap(text: str, room: float, most: int, pt: float = 10.5) -> list[str]:
                 return out
             out.append("")
         out[-1] += x
-    return out
+    better = LB.mend("".join(out), out, room, lambda t: width(t, pt), f"program{pt}")       # 語の途中で折れていれば、文節の区切りで折り直す
+    return better if len(better) <= most else out
 
 
 class Canvas:
@@ -175,11 +177,15 @@ class Canvas:
     def _palette(self):
         """図に使った色と、それぞれが地に溶ける途中の色（字と線の縁）。似た色が 1 つにまとめられて、赤い線の色が変わるのを防ぐ。"""
         from PIL import Image, ImageColor
-        used = list(dict.fromkeys(c for s in self.shapes for c in s[1:] if isinstance(c, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}|white", c)))
-        steps = max(2, 250 // max(1, len(used)))
-        colors = [tuple(round(a + (255 - a) * i / steps) for a in ImageColor.getrgb(c)) for i in range(steps) for c in used][:250] + [(255, 255, 255)]
+        used = [ImageColor.getrgb(c) for c in dict.fromkeys(c for s in self.shapes for c in s[1:] if isinstance(c, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", c))]
+        colors = list(dict.fromkeys([(255, 255, 255), *used]))
+        for i in range(1, 9):                           # 近すぎる色は入れない（絵にするとき、地の白が隣の色に化ける）
+            for a in used:
+                c = tuple(round(v + (255 - v) * i / 9) for v in a)
+                if len(colors) < 256 and all(max(abs(x - y) for x, y in zip(c, z)) >= 10 for z in colors):
+                    colors.append(c)
         im = Image.new("P", (1, 1))
-        im.putpalette([v for c in (colors + [colors[-1]] * 256)[:256] for v in c])
+        im.putpalette([v for c in (colors + [colors[0]] * 256)[:256] for v in c])
         return im
 
     @staticmethod

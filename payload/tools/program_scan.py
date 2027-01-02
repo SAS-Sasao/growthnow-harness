@@ -27,6 +27,7 @@ READER_SECONDS = 300
 SYNC = ".harness/lock.yaml"                                          # 配ったファイルの記録
 NOT_WRITTEN = ("generated", "depends")                                # 作り方の定義の分類のうち、人が書かない物（道具の作る物・取り寄せた物）
 MADE = ("db/schema.sql", "db/migrations/")                            # 道具（gen_ddl.py）が原本から作る DDL
+SHEETS = ("読み方", "サマリ", "関連図", "関連の表", "設計とのずれ", "関連の表（ファイル）", "改版履歴")      # 本の決まったシート。業務機能の名前に使えない
 TEST_KINDS = ("単体", "シナリオ", "画面")
 ROLES = ("entry", "wiring", "store")                                   # 入口・組み立て・保存
 # 読み手の答えの欄 → (型, 意味)。blank・comment・code は必須で、ほかは無ければ空とみなす
@@ -112,7 +113,9 @@ class Plan:
         self.why += [f"tests.kinds[{i}].kind: {'・'.join(TEST_KINDS)} のどれかを書く" for i, r in enumerate(tests.get("kinds") or []) if r["kind"] not in TEST_KINDS]
         for what, values in (("areas", names["areas"]), ("layers", names["layers"]), ("figures", [f["id"] for f in d.get("figures") or []])):
             self.why += [f"{what}: {v} が 2 つある" for v, n in collections.Counter(values).items() if n > 1]
-        self.why += [f"areas: 名前 {a['name']} は、シートの名前にできない（31 字まで。\\ / ? * [ ] : を使わない）" for a in d["areas"] if re.search(r"[\\/?*\[\]:]", a["name"]) or len(a["name"]) > 26]
+        sheets = collections.Counter(a["name"].lower() for a in d["areas"])
+        self.why += [f"areas: 名前 {a['name']} は、本のシートの名前にできない（26 字まで。\\ / ? * [ ] : を使わない。ほかの業務機能やシートと同じ名前にしない）" for a in d["areas"]
+                     if re.search(r"[\\/?*\[\]:']", a["name"]) or len(a["name"]) > 26 or sheets[a["name"].lower()] > 1 or a["name"] in SHEETS]
 
     def _row(self, where: str, row, can: tuple, need: tuple) -> None:
         if not isinstance(row, dict):

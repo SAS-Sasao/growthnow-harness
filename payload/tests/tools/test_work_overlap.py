@@ -178,6 +178,26 @@ def test_片方が消して片方が直した_同じ名前で別々に足した_
     assert len(got.heavy[0].files) == 2
 
 
+EDITS = {
+    "改行だけの違い": (TEXT.replace("\n", "\r\n"), edit(3, "自分")), "両方が同じ直し": (edit(3, "同じ"), edit(3, "同じ")), "隣の行": (edit(3, "相手"), edit(4, "自分")),
+    "離れた行": (edit(2, "相手"), edit(17, "自分")), "末尾の改行": (TEXT.rstrip("\n"), edit(18, "自分")), "末尾に足す": (TEXT + "相手\n", TEXT + "自分\n"),
+    "空にする": ("", edit(3, "自分")), "片方は元のまま": (edit(3, "相手"), TEXT), "先頭に足す": ("相手\n" + TEXT, edit(18, "自分")),
+}
+
+
+@pytest.mark.parametrize("what", EDITS)
+def test_ぶつかるかの答えが_本物の_git_の取り込みと同じ(repo, what):
+    theirs, ours = EDITS[what]
+    git(repo, "config", "core.autocrlf", "false")
+    for name, text in (("aite", theirs), ("jibun", ours)):
+        git(repo, "switch", "-q", "-c", name, "origin/main")
+        (repo / CHANGE).write_bytes(text.encode())
+        git(repo, "commit", "-q", "--allow-empty", "-am", name)
+    got = WO.clash(repo, "origin/main", "aite", CHANGE)
+    real = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "merge", "-q", "--no-commit", "aite"], cwd=repo, capture_output=True)
+    assert got is (real.returncode != 0), what
+
+
 def test_自分の_PR_は数えない(repo):
     other(repo, 5, {CHANGE: edit(3, "x")}, ref="build/mine")
     mine(repo, {CHANGE: edit(3, "y")})

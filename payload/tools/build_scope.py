@@ -188,6 +188,8 @@ class Plan:
     unfrozen: list[str]                     # その版と違うシナリオのあるファイル
     changed: dict[str, list[str]]           # そのうち、版に入っているファイルで、中身が違うシナリオの名前
     way_out: list[str]                      # これを外せば始められる、という機能かファイル。無ければ空
+    left_tags: list[tuple[str, str]]        # 削除した機能のタグが残っているシナリオ → その機能と今の番号
+    notes: list[str] = dataclasses.field(default_factory=list)     # 引数と Issue が食い違い、どちらを使ったか
 
 
 def _items(root: pathlib.Path, rel: str) -> list[dict]:
@@ -200,12 +202,24 @@ def _items(root: pathlib.Path, rel: str) -> list[dict]:
     return [x for x in doc.get("items") or [] if isinstance(x, dict) and x.get("id")]
 
 
+def _deleted(rows: list[dict]) -> dict[str, list[str]]:
+    """削除した行（status: 削除。番号は使い回さないので、行は残る）の番号 → 今の番号。置き換え先も削除なら、その先までたどる。"""
+    to = {str(x["id"]): [str(v) for v in (x.get("replaced_by") if isinstance(x.get("replaced_by"), list) else [x.get("replaced_by")]) if v]
+          for x in rows if str(x.get("status") or "").strip() == "削除"}
+
+    def last(i: str, seen: frozenset[str]) -> list[str]:
+        return [i] if i not in to else [] if i in seen else [x for v in to[i] for x in last(v, seen | {i})]
+    return {i: list(dict.fromkeys(last(i, frozenset()))) for i in to}
+
+
 class Design:
     def __init__(self, root: pathlib.Path):
         self.root = root
-        self.modules = _items(root, MODULES)
-        self.functions = {str(x["id"]): str(x.get("name") or x["id"]) for x in _items(root, FUNCTIONS)}
-        self.function_screens = {str(x["id"]): [str(s) for s in x.get("screens") or []] for x in _items(root, FUNCTIONS)}
+        modules, functions = _items(root, MODULES), _items(root, FUNCTIONS)
+        self.gone, gone_modules = _deleted(functions), _deleted(modules)
+        self.modules = [m for m in modules if str(m["id"]) not in gone_modules]
+        self.functions = {str(x["id"]): str(x.get("name") or x["id"]) for x in functions if str(x["id"]) not in self.gone}
+        self.function_screens = {str(x["id"]): [str(s) for s in x.get("screens") or []] for x in functions}
         self.screens = {str(x["id"]): str(x.get("name") or x["id"]) for x in _items(root, SCREENS)}
         units = [m for m in self.modules if m.get("layer") == "domain" and str(m.get("label") or "").strip()]
         same = collections.Counter(plain(m["label"]) for m in units)     # 同じ名前が 2 つあれば、番号を添えて分ける
@@ -219,16 +233,27 @@ class Design:
         for i, name in self.functions.items():
             for word in {plain(i), plain(name)}:
                 self.words[word].append(("fns", i, f"機能 {i} {name}"))
+        # 削除した物を指す語 → 止める文。同じ名前の今の物があれば、そちらが先に当たる
+        self.dead = {plain(w): f"{x['id']} は削除した{kind}（{'今は ' + '・'.join(now[str(x['id'])]) if now[str(x['id'])] else '置き換え先は書かれていない'}）"
+                     for rows, now, kind, name in ((modules, gone_modules, "業務機能", "label"), (functions, self.gone, "機能", "name"))
+                     for x in rows if str(x["id"]) in now for w in (x["id"], x.get(name)) if w}
         # シナリオのファイル → [(シナリオの名前, 付いた機能)]
         self.scenarios = {
             p.relative_to(root).as_posix(): [(name, {t[1:] for t in tags if FN.fullmatch(t[1:])})
                                              for name, tags in loop_check.scenario_tags(p.read_text(encoding="utf-8"))]
             for p in sorted((root / freeze_scope.FEATURES_DIR).rglob("*.feature"))}
-        self.tags = {f: collections.Counter(t for _, ts in rows for t in ts) for f, rows in self.scenarios.items()}
+        self.tags = {f: collections.Counter(t for _, ts in rows for t in ts if t not in self.gone) for f, rows in self.scenarios.items()}
 
-    @staticmethod
-    def _fn(m: dict) -> set[str]:
-        return {str(x) for x in m.get("fn") or []}
+    def _fn(self, m: dict) -> set[str]:
+        return {str(x) for x in m.get("fn") or []} - self.gone.keys()
+
+    def left_tags(self, units: list[str], wide: set[str], features) -> list[tuple[str, set[str]]]:
+        """範囲に関わる、削除した機能のタグが残っているシナリオ。範囲のファイルにある物・範囲の業務が持っていた物・今の番号が範囲に入る物。"""
+        ids = {self.unit_ids[u] for u in units}
+        had = {str(x) for m in self.modules if str(m["id"]) in ids or self._fn(m) & wide and m.get("layer") == "application" for x in m.get("fn") or []}
+        near = {g for g, now in self.gone.items() if g in had or set(now) & wide}
+        return [(name, tags & self.gone.keys()) for f, rows in self.scenarios.items() for name, tags in rows
+                if tags & self.gone.keys() and (f in features or tags & near)]
 
     def _unit(self, m: dict) -> set[str]:
         """業務の機能と、その処理（application）が受け持つ機能。"""
@@ -256,6 +281,8 @@ class Design:
             raise ScopeError(f"「{clean(word)}」は {len(have)} つに当たる（{'・'.join(h[2] for h in have)}）。どれかを番号で書く")
         if have:
             return have[0][0], [have[0][1]]
+        if dead := self.dead.get(key) or self.dead.get(key.upper()):
+            raise ScopeError(f"{dead}。今の番号で書き直す")
         path = word.strip().removeprefix("./").removeprefix(freeze_scope.FEATURES_DIR + "/")
         if not path or path.startswith("/") or ".." in path.split("/"):
             return None
@@ -478,6 +505,10 @@ def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None 
     named = (set(call.fns) | set(more.fns)) - out                         # 名指しした機能は、シナリオがどこにあっても作る
     wide = spread(call) | spread(more)
     wanted = wide - out
+    def still(tags: set[str]) -> bool:
+        """削除した機能だけのシナリオでないか。"""
+        return not tags or bool(tags - d.gone.keys())
+
     for fn in sorted(named):
         if not d.owner(fn):
             raise ScopeError(f"{fn} {d.functions[fn]} のシナリオが無い。設計でシナリオを書いて凍結してから作る")
@@ -498,18 +529,19 @@ def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None 
 
     def part(f: str, tags: set[str]) -> bool:
         """そのシナリオが、範囲の機能の物か（外した機能は、まだ見ない）。"""
-        return features[f] is None or bool(tags & set(features[f]))
+        return still(tags) and (features[f] is None or bool(tags & set(features[f])))
 
     inside = {f: [part(f, tags) and not tags & out for _, tags in d.scenarios[f]] for f in features}
     chosen = {f: [x for x, ok in zip(d.scenarios[f], inside[f]) if ok] for f in sorted(features)}
     by_hand = {*call.features, *more.features}                            # 名指ししたファイルのほかは、範囲の機能のシナリオが残らなければ外れる
     chosen = {f: rows for f, rows in chosen.items() if rows and (f in by_hand or any(tags & wanted for _, tags in rows))}
     cut = [(name, sorted(tags & out)) for f in sorted(features) for name, tags in d.scenarios[f] if part(f, tags) and tags & out]
+    left_tags = [(name, "・".join(f"{t}。今は {'・'.join(d.gone[t]) or '無い'}" for t in sorted(tags))) for name, tags in d.left_tags(units, wide, features)]
     left_out = {f: [name for (name, _), ok in zip(d.scenarios[f], inside[f]) if not ok] for f in chosen}
     features = {f: features[f] for f in chosen}
     if not features or not make and (units or named):                     # シナリオのファイルで呼んだときは、機能のタグが無くても作れる
         raise ScopeError(f"作る機能が無い。外しすぎていないかを見る。{d.names()}")
-    count = collections.Counter(t for rows in chosen.values() for _, tags in rows for t in tags)
+    count = collections.Counter(t for rows in chosen.values() for _, tags in rows for t in tags if t not in d.gone)
     lost, make = {fn for fn in make if not count[fn]}, {fn for fn in make if count[fn]}
     if not make and (units or named):
         raise ScopeError(f"作る機能が無い。外しすぎていないかを見る。{d.names()}")
@@ -556,7 +588,7 @@ def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None 
              unit_ids=[d.unit_ids[u] for u in shown_units], paths=[g for x in sorted(stems) for g in (f"**/{x}/**", f"**/{x}.*")],
              scenarios={f: [n for n, _ in chosen[f]] for f in features}, left_out={f: rows for f, rows in left_out.items() if rows}, cut=cut,
              names={fn: d.functions.get(fn, "") for _, fns in cut for fn in fns},
-             missed=[n for n, hit in dropped if not hit], frozen=d.freeze[0], unfrozen=unfrozen, changed=changed, way_out=[])
+             missed=[n for n, hit in dropped if not hit], frozen=d.freeze[0], unfrozen=unfrozen, changed=changed, way_out=[], left_tags=left_tags)
     return dataclasses.replace(p, way_out=_way_out(root, d, p)) if p.frozen and unfrozen and advise else p
 
 
@@ -568,9 +600,9 @@ def _way_out(root: pathlib.Path, d: Design, p: Plan) -> list[str]:
         except ScopeError:
             return False
 
-    bad = [tags for f in p.unfrozen for name, tags in d.scenarios[f]
+    bad = [tags - d.gone.keys() for f in p.unfrozen for name, tags in d.scenarios[f]
            if name in p.scenarios[f] and (f not in p.changed or name in p.changed[f])]
-    bad += [tags for f, names in p.changed.items() for name, tags, _ in d.frozen_rows(f) or [] if name in names]
+    bad += [tags - d.gone.keys() for f, names in p.changed.items() for name, tags, _ in d.frozen_rows(f) or [] if name in names]
     drop: list[str] = []
     while rest := [tags for tags in bad if tags and not tags & set(drop)]:
         most = collections.Counter(t for tags in rest for t in tags)
@@ -603,11 +635,16 @@ def listing(p: Plan) -> str:
         why = "・".join(" ".join(x) for x in sorted({(fn, p.names.get(fn, "")) for _, fns in p.cut for fn in fns}))
         names = [n for n, _ in p.cut]
         out += ["", f"今回は作らないシナリオ: {len(names)} 本（理由: {why.strip()} を外した）: {'、'.join(names[:NAMES])}{f' ほか {len(names) - NAMES} 本' if len(names) > NAMES else ''}"]
-    cut = {n for n, _ in p.cut}
+    if p.left_tags:
+        out += ["", f"削除した機能のタグが残っているシナリオ: {len(p.left_tags)} 本（{'、'.join(f'{n}〔{t}〕' for n, t in p.left_tags[:NAMES])}"
+                    f"{f' ほか {len(p.left_tags) - NAMES} 本' if len(p.left_tags) > NAMES else ''}）。削除した機能だけの物は作らない。タグを直して凍結し直す"]
+    cut = {n for n, _ in [*p.cut, *p.left_tags]}
     if names := [n for rows in p.left_out.values() for n in rows if n not in cut]:
         out += ["", f"同じファイルの中で、範囲に無い機能のシナリオ: {len(names)} 本（{'、'.join(names[:5])}{' ほか' if len(names) > 5 else ''}）"]
     if blocked(p):
         out += ["", f"**{blocked(p)}**"]
+    if p.notes:
+        out += ["", "引数と Issue の違う所:", *[f"- {n}" for n in p.notes]]
     files = [pathlib.PurePosixPath(f).stem + (f"（{'・'.join(part)} の分だけ）" if part else "") for f, part in p.features.items()]
     return "\n".join([*out, "", f"シナリオのファイル: {'・'.join(files)}（1 本ずつ順に作る）", "", f"入口: {p.mode}／デプロイ先: {p.deploy}／指示の文: "
                       + (f"Issue の本文のとおり（{len(p.request)} 字）" if p.request else "無し"), "", f"確かめの番号: {p.seen}（ここまでの全部と、シナリオの中身に付く番号）"])
@@ -712,7 +749,7 @@ def record(root: pathlib.Path, path: pathlib.Path, p: Plan, by: str, seen: str) 
 def pack(p: Plan) -> dict:
     """答えた包み。作り直して照らすのに要る物と、作る側が読む物の全部。"""
     return {"call": p.call.words(), "add": p.added, "drop": p.dropped, "issue": p.call.issue, "mode": p.mode, "deploy": p.deploy, "request": p.request,
-            "fn": [r.id for r in p.make], "features": list(p.features), "parts": p.parts, "seen": p.seen}
+            "fn": [r.id for r in p.make], "features": list(p.features), "parts": p.parts, "seen": p.seen, "notes": p.notes}
 
 
 def approved(root: pathlib.Path, path: pathlib.Path) -> tuple[Plan, str]:
@@ -779,7 +816,7 @@ def todo_text(rows: list[dict]) -> str:
 
 def order_text(scope: dict) -> str:
     """答えた包みのうち、作る側が読む指示。Issue の本文の代わりに、これを読む。"""
-    head = f"入口: {scope.get('mode')}\nデプロイ先: {scope.get('deploy')}"
+    head = "\n".join([f"入口: {scope.get('mode')}", f"デプロイ先: {scope.get('deploy')}", *[f"指示の文と違う所: {n}" for n in scope.get("notes") or []]])
     return f"{head}\n指示の文（人が答えた時の Issue の本文。ここだけを読み、Issue は読み直さない）:\n\n{scope['request']}" if scope.get("request") else head
 
 
@@ -916,26 +953,44 @@ def _issue_body(root: pathlib.Path, number: int, run=None) -> str:
         raise ScopeError(f"Issue #{number} が読めない（{e}）。番号を外して、業務機能だけを引数に書いても始められる（Issue の指示の文は使わない）") from e
 
 
+def _both(design: Design, mine: list[str], theirs: list[str], say: str) -> tuple[list[str], list[str]]:
+    """(引数と食い違わない Issue の指定, 食い違いを知らせる文)。引数で逆の事を書いた物は、引数を使う。"""
+    def targets(words: list[str]) -> set[tuple[str, str]]:
+        c = Call()
+        _targets(design, words, c)
+        return {(k, x) for k in ("units", "fns", "features") for x in getattr(c, k)}
+
+    lost = [w for w in mine if targets([w]) & targets(theirs)]
+    against = targets(lost)
+    return [w for w in theirs if not targets([w]) & against], [say.format("・".join(clean(w) for w in lost))] if lost else []
+
+
 def resolve(root: pathlib.Path, words: list[str], add: list[str], drop: list[str], run=None) -> tuple[Call, Plan]:
-    """引数から一覧まで。範囲を書かず Issue の番号だけなら Issue の欄、続きだけなら前の記録の範囲を使う。Issue の番号があれば、本文を指示の文として答えに入れる。"""
+    """引数から一覧まで。続きだけなら前の記録の範囲を使う。Issue の番号があれば、範囲・足す・外す・入口・デプロイ先の欄と指示の文を使う。
+    引数と Issue が食い違えば引数を使い、どちらを使ったかを一覧に出す。"""
     design = Design(root)
-    call = parse(root, words, design)
+    call, by, notes = parse(root, words, design), "引数", []
     if not call.words() and not call.issue and call.mode == "続き":
         last = next((d["scope"] for _, d in _records(root)), None)
         if last:
+            by = "前の記録"
             _targets(design, [str(x) for x in last.get("call") or []], call)
             add, drop = [*map(str, last.get("add") or []), *add], [*map(str, last.get("drop") or []), *drop]
             call.issue = last.get("issue") if isinstance(last.get("issue"), int) else None
             call.deploy = call.deploy or (last.get("deploy") if last.get("deploy") in DEPLOYS else None)
     if call.issue:
-        body = _issue_body(root, call.issue, run)
-        if call.words():
-            call.deploy, call.request = call.deploy or _one(tidy(body), "デプロイ先", DEPLOYS), tidy(body)
-        else:
-            had, more, less = from_issue(root, body, design)
-            add, drop = [*more, *add], [*less, *drop]
-            call = dataclasses.replace(had, issue=call.issue, mode=call.mode or had.mode, deploy=call.deploy or had.deploy, limit=call.limit)
-    return call, plan(root, call, add, drop, design)
+        had, more, less = from_issue(root, _issue_body(root, call.issue, run), design)
+        same = lambda c: [sorted(x) for x in (c.units, c.fns, c.features)]  # noqa: E731
+        ours = call if call.words() else had
+        for what, mine, its in (("範囲", "・".join(call.words()), "・".join(had.words()) if same(ours) != same(had) else ""),
+                                ("入口", call.mode, had.mode), ("デプロイ先", call.deploy, had.deploy)):
+            if mine and its and mine != its:
+                notes.append(f"{what}は、{by}の「{mine}」を使う（Issue の「{its}」は使わない）")
+        less, said = _both(design, add, less, by + "で足す「{}」を使う（Issue の外す機能は使わない）")
+        more, said2 = _both(design, drop, more, by + "で外す「{}」を使う（Issue の足す機能は使わない）")
+        add, drop, notes = list(dict.fromkeys([*more, *add])), list(dict.fromkeys([*less, *drop])), [*notes, *said, *said2]
+        call = dataclasses.replace(ours, issue=call.issue, mode=call.mode or had.mode, deploy=call.deploy or had.deploy, limit=call.limit, request=had.request)
+    return call, dataclasses.replace(plan(root, call, add, drop, design), notes=notes)
 
 
 def main(argv: list[str] | None = None) -> int:

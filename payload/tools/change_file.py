@@ -44,6 +44,7 @@ import change_record as REC  # noqa: E402
 import customer_words  # noqa: E402
 import id_shapes  # noqa: E402
 import impact  # noqa: E402
+import master_values as MV  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 from change_record import FOLDER, SIDES, files, path_of  # noqa: E402,F401
 from change_replay import FR_NAME, KEPT, NEW, Gap, Source, View, _dicts, _flat, _list, keeps_of, lines_of, new_names, number_of, numbers, rows_of, texts  # noqa: E402,F401
@@ -118,9 +119,14 @@ def _ref(root: pathlib.Path, text) -> str | None:
     return ref if version_of(text) and _resolves(root, f"refs/tags/{ref}") else None
 
 
-def last_version(root: pathlib.Path) -> int:
-    """最新の設計の凍結の版の番号（無ければ 0）。"""
-    return max((int(x[6:]) for x in impact.git(root, "tag", "-l", "spec/v*").stdout.split() if x[6:].isdigit()), default=0)
+def last_version(root: pathlib.Path, stage: str = "spec") -> int:
+    """最新の設計（stage が req なら要件）の凍結の版の番号（無ければ 0）。"""
+    return max((int(x) for t in impact.git(root, "tag", "-l", f"{stage}/v*").stdout.split() if (x := t.partition("/v")[2]).isdigit()), default=0)
+
+
+def last_tag(root: pathlib.Path) -> str:
+    """変更の基準にする版のタグ。設計の凍結の版、無ければ要件の版。どちらも無ければ空。"""
+    return next((f"{stage}/v{n}" for stage in ("spec", "req") if (n := last_version(root, stage))), "")
 
 
 def _later(root: pathlib.Path, row: dict, gate_name: str | None) -> bool:
@@ -190,9 +196,34 @@ def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str
     return out
 
 
+def _unlinked(doc: dict, src: Source, peers: list[dict]) -> list[str]:
+    """残す先のデータが、そのマスタを指していない（外部キーとマスタの番号を、ほかのデータを通してたどっても着かない）残す値。
+    指す項目は後から足せるので、起票では知らせるだけにする。この件か別の件（peers）が、そのデータにマスタを指す項目を足すなら見ない。主キーの書かれていないマスタは、指しているかを判定できないので見ない。"""
+    adds = [(s(c.get("at")), s(c.get("after"))) for d in (doc, *peers) for c in _dicts(d.get("changes")) if s(c.get("field")) == "attributes"]
+    ents = {i: row for i, fs in src.recs.items() if i.startswith("EN-") for row in fs.values() if isinstance(row.get("attributes"), list)}
+    ids, out = {s(e.get("name")): i for i, e in ents.items()}, []
+    for i, m in enumerate(_dicts(doc.get("master_values")), 1):
+        at = s(m.get("at"))
+        keys = {n: [a for a in _dicts(ents[ids[n]].get("attributes")) if a.get("pk")] for n in s(m.get("fk")).split("・") if n in ids}
+        grows = lambda n: any(i == at and any(w and w in t for w in (n, *(s(a.get(k)) for a in keys[n] for k in ("name", "column")))) for i, t in adds)   # noqa: B023,E731
+        if _list(m.get("keep")) and at in ents:
+            out += [f"値 {i} の残す先「{src.name(at)}」は、マスタ「{n}」を指していない（外部キーをたどっても着かない）"
+                    for n in keys if keys[n] and not grows(n) and not MV.reaches(ents, at, ids[n])]
+    return out
+
+
+def _cut_values(root: pathlib.Path, cid: str) -> list[str]:
+    """変更の中身のファイルで、引用符の無い値が読点で切れた所（spec_check の Y5 と同じ見方）。切れた文は、承認の後は直せない。"""
+    import spec_check
+    p = root / path_of(cid)
+    return [f"{c.line} 行: {c.key or '値'}が「{c.head}」で切れている（書いた字は「{c.value}」）。読点のある値は、全体を引用符で囲む"
+            for c in (spec_check.flow_cuts(p.read_text(encoding="utf-8-sig", errors="replace")) if p.exists() else [])]
+
+
 def _nameless(doc: dict, src: Source) -> list[str]:
     """残す先の項目の名前（into）が無い、残す項目。候補の名前も言う。"""
-    out = []
+    sizes = [(len(_list(m.get("into"))), len(_list(m.get("keep")))) for m in _dicts(doc.get("master_values")) if _list(m.get("keep"))]
+    out = [f"残す先の項目の名前（into）が {n} 個で、残す項目（keep）の {k} 個と合わない。名前に読点があるなら、引用符で囲む" for n, k in sizes if n and n != k]
     for at, v, masters, name in keeps_of(doc):
         if not name:
             short = next((v[len(n) + 1:] for n in masters if v.startswith(f"{n}の")), v)
@@ -571,13 +602,15 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
         if k.here and not k.settled and not off:
             errors = _target_errors(doc, src, view)
             fixed = [f"やめる変更 {s(x) or '（空）'} が台帳に無い" for x in _list(doc.get("withdraws")) if s(x) not in book or s(x) == cid]
+            fixed += _cut_values(root, cid)
             fixed += [f"変更 {i} は、前と後が同じ文である。変わる所を書くか、この行を消す" for i, c in enumerate(_dicts(doc.get("changes")), 1)
                       if _flat(c.get("before")) and _flat(c.get("before")) == _flat(c.get("after"))]
             was = {*_target_errors(doc, view.main, view), *fixed} if errors + fixed and known else set()      # main に前からある誤りは、関係の無い依頼を止めない
             for msg in errors + fixed:
                 add("warn" if msg in was else "error", "CH10", at, cid, msg)
-            if errors + fixed:
-                continue
+            peers = [d for c, d in docs.items() if c != cid and book[c].decision != REC.REJECTED and not book[c].dropped]
+            for msg in _unlinked(doc, src, peers):      # 誤りや知らせの後も、下の検査を続ける（承認の無い文が入った CH11 を見落とさない）
+                add("warn", "CH10.残す先", at, cid, f"{msg}。残す先（at）を直すか、指す項目を足す変更（field: attributes）を書く")
         if not ok:
             early, old = {}, {}
             for d in (doc, k.draft):
@@ -803,7 +836,7 @@ def draft(root, cid: str, specs: list[str]) -> pathlib.Path:
     root = pathlib.Path(root)
     row = next((r for r in CL.load(root) if s(r.get("id")) == cid), None)
     if row is None:
-        raise ValueError(f"変更管理台帳に {cid} が無い。先に台帳に起こす")
+        raise ValueError(f"変更管理台帳に {cid} が無い。先に台帳に起こす（`tools/change_log.py add --title 件名 --by 依頼元 --content 中身 --reason 理由 --kind {'か'.join(CL.KINDS)}`）")
     p = root / path_of(cid)
     if p.exists():
         raise ValueError(f"{path_of(cid)} はもうある（上書きしない）")
@@ -812,14 +845,14 @@ def draft(root, cid: str, specs: list[str]) -> pathlib.Path:
                       if src.now({"at": s(i), "field": f})]
     if not specs:
         raise ValueError("どこを変えるかを --at で書く（例 --at FN-001:rules --at 新規:定期の注文）")
-    doc = {"id": cid, "base": impact.git(root, "rev-parse", "--short", "HEAD").stdout.strip(),
+    doc = {"id": cid, "base": last_tag(root) or impact.git(root, "rev-parse", "--short", "HEAD").stdout.strip(),
            "changes": [e for spec in specs for e in _entries(src, spec)], **{k: [] for k in KEYS[3:]}}
     doc["principles"] = _touched(doc["changes"], src)
     lines = [f"# {cid} の変更の中身。件名・理由・基準の版・費用・日程・承認は台帳（{CL.FILE}）にだけ書く。影響の一覧は道具が毎回出すので書かない"]
     for k in KEYS:
         if k in NOTES:
             lines.append(f"# {NOTES[k]}")
-        lines.append(CL._dump({k: doc[k]}).rstrip("\n") + ("   # 前の文を読んだ版" if k == "base" else ""))
+        lines.append(CL._dump({k: doc[k]}).rstrip("\n") + ("   # 基準にした版（凍結の版のタグ）" if k == "base" else ""))
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return p
@@ -927,9 +960,10 @@ def _assign(root: pathlib.Path, names: list[str]) -> list[str]:
 
 def _record(root: pathlib.Path, cid: str, fields: dict) -> dict:
     p = root / CL.FILE
-    text = set_fields(p.read_text(encoding="utf-8"), "items", cid, fields)
-    yaml.safe_load(text)
-    p.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    with CL.locked(root):
+        text = set_fields(p.read_text(encoding="utf-8"), "items", cid, fields)
+        yaml.safe_load(text)
+        CL.save(root, text)
     return fields
 
 
@@ -1004,6 +1038,23 @@ def _keeps(doc: dict) -> dict[str, list[str]]:
     return out
 
 
+def _holders(doc: dict) -> list[tuple[str, str, str]]:
+    """残す値ごとの (残す先の番号, マスタの名前, 項目)。"""
+    return [(s(m.get("at")), n, v) for m in _dicts(doc.get("master_values")) for n, vs in _keeps({"master_values": [m]}).items() for v in vs]
+
+
+def _near(at: set[str], src: Source) -> set[str]:
+    """そのデータか、それを外部キーで直に指すデータの名前。"""
+    return {s(row.get("name")) for i, fs in src.recs.items() if i.startswith("EN-") for row in fs.values()
+            if i in at or any(s(a.get("fk")).split(".")[0] in at for a in _dicts(row.get("attributes")))}
+
+
+def _api_doc(src: Source) -> dict:
+    """API の定義の全体（応答の共通の形 $ref をたどるため）。"""
+    doc = next((impact._load(t) for rel, t in sorted(src.snap.items()) if rel.startswith("specs/design/") and rel.endswith("/openapi.yaml")), None)
+    return doc if isinstance(doc, dict) else {}
+
+
 def _label(master: str, name: str) -> str:
     return name if name.startswith(master) else f"{master}の{name}"
 
@@ -1014,17 +1065,18 @@ def _live_from_master(doc: dict, src: Source) -> dict[str, list[str]]:
     if not keep:
         return {}
     at = {s(m.get("at")) for m in _dicts(doc.get("master_values")) if _list(m.get("keep"))}
-    near, masters = set(), set(keep)
-    for i, fs in src.recs.items():
-        for row in fs.values():
-            if i.startswith("EN-") and s(row.get("name")) not in masters and \
-                    (i in at or any(s(a.get("fk")).split(".")[0] in at for a in _dicts(row.get("attributes")))):
-                near.add(s(row.get("name")))
+    masters = set(keep)
+    holds = {(n, v): _near({a for a, n2, v2 in _holders(doc) if (n2, v2) == (n, v)}, src) for n, vs in keep.items() for v in vs}   # 書式の文は、その値を残すデータとつながる項目だけで読む
+    names = {i: s(row.get("name")) for i, fs in src.recs.items() if i.startswith("EN-") for row in fs.values()}
+    points = {(names[i], s(a.get("name"))): names.get(s(a.get("fk")).partition(".")[0]) for i, fs in src.recs.items() if i in names
+              for row in fs.values() for a in _dicts(row.get("attributes"))}      # 項目が直に指すマスタ
+    api = _api_doc(src)
+    near = _near(at, src) - masters
     out: dict[str, list[str]] = {}
     for i, fs in src.recs.items():
-        if not i.startswith(("SC-", "RP-", "IF-")):
+        if not i.startswith(("SC-", "RP-", "IF-", "API-")):
             continue
-        fields = [x for row in fs.values() for x in _maps(row)]
+        fields = [{"maps_to": r.to} for row in fs.values() for r in MV.answers(row, api)] if i.startswith("API-") else [x for row in fs.values() for x in _maps(row)]
         to = lambda x: s(x.get("maps_to") or x.get("to")).partition(".")   # noqa: E731
         if not any(to(x)[0] in near for x in fields):
             continue
@@ -1032,7 +1084,7 @@ def _live_from_master(doc: dict, src: Source) -> dict[str, list[str]]:
             t, _, c = to(x)
             for n, names in keep.items():
                 for name in names:
-                    if t == n and c == name or re.search(rf"コードと{re.escape(name)}|^{re.escape(name)}", s(x.get("format"))):
+                    if t == n and c == name or (t in holds[n, name] or n == points.get((t, c))) and re.search(rf"コードと{re.escape(name)}|^{re.escape(name)}", s(x.get("format"))):
                         if (label := _label(n, name)) not in out.setdefault(i, []):
                             out[i].append(label)
     return {i: v for i, v in out.items() if v}
@@ -1086,24 +1138,27 @@ def effects(root, doc: dict, src: Source | None = None, each: bool = False) -> l
     same = {s(x): s(u.get("reason")) for u in _dicts(doc.get("unchanged")) for x in _list(u.get("at"))}
     shown, linked = _live_from_master(doc, src), _linked(ids, src)
     order = [_label(n, name) for n, names in _keeps(doc).items() for name in names]
+    title = lambda i: next((s(row.get("summary")) for row in src.recs[i].values() if i.startswith("API-") and s(row.get("summary"))), "") or src.name(i)   # noqa: E731
+    outs = (*KINDS, ("API", API))      # API は、残す値を返す操作だけを出す（機能の番号だけでつながる操作は多すぎるので、最後の行でまとめて言う）
+    ways = {"IF": "送る", "API": "返す"}
     out: list[tuple[str, list[str], str]] = []
 
     def put(kind: str, by: dict[str, list[str]]) -> None:
         for what, names in by.items():
             out.append((kind, names, what))
 
-    for prefix, kind in KINDS:
+    for prefix, kind in outs:
         by: dict[str, list[str]] = {}
         mine = [i for i in sorted(set(shown) | set(linked)) if i.startswith(f"{prefix}-") and i not in same]
         values, links = [i for i in mine if i in shown], [i for i in mine if i not in shown]
         for group in ([[i] for i in values] if each else [values] if values else []):
             seen = {x for i in group for x in shown[i]}
-            by.setdefault("・".join(x for x in order if x in seen) + ("を、残した値から送る" if prefix == "IF" else "を、残した値から出す"), []).extend(map(src.name, group))
+            by.setdefault("・".join(x for x in order if x in seen) + f"を、残した値から{ways.get(prefix, '出す')}", []).extend(map(title, group))
         for group in ([[i] for i in links] if each else [links] if links else []):
             nos = sorted({n for i in group for n in linked[i]})
             by.setdefault(f"変更 {'・'.join(map(str, nos))} に合わせて変わる可能性がある。設計で確かめ、変わる物を知らせる", []).extend(map(src.name, group))
         put(kind, by)
-    known, rest = {x for _, names, _ in out for x in names} | {src.name(i) for i in [*ids, *same]}, {}
+    known, rest = {x for _, names, _ in out for x in names} | {title(i) for i in [*ids, *same] if i in src.recs}, {}
     for word, places in leftovers(doc, src, words=False).items():
         for kind, _, name in places:
             if name not in known and kind in (*dict(KINDS).values(), "データ", "結合テスト", API):
@@ -1124,11 +1179,11 @@ def effects(root, doc: dict, src: Source | None = None, each: bool = False) -> l
     names = [src.name(i) for i in kept if re.search(rf"entity: {i}\b", moved)]
     if names:
         out.append(("移行", names, "足した項目に入れる値を、移行の対応表に書く"))
-    for prefix, kind in KINDS:
+    for prefix, kind in outs:
         by = {}
         for i in sorted(same):
             if i.startswith(f"{prefix}-"):
-                by.setdefault(same[i], []).append(src.name(i))
+                by.setdefault(same[i], []).append(title(i) if i in src.recs else i)
         put(f"{kind}（変わらない）", by)
     if stop := [s(x) for x in _list(doc.get("withdraws"))]:
         titles = {s(r.get("id")): s(r.get("title")) for r in CL.load(root)}

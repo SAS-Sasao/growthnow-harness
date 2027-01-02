@@ -70,6 +70,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          { echo "### spec-check"; echo; cat report.md; } > body.md
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md --edit-last \
-            || gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md
+          { echo "### spec-check"; echo; cat report.md; } > full.md
+          # 長すぎるコメントは断られ、知らせそのものが出ない。省いて書き、断られたらもっと短くして書き直す（上限の根拠は fit_comment の頭にある）
+          for max in 200000 60000; do
+            uv run python tools/fit_comment.py full.md --max "$max" > body.md || head -c "$max" full.md | iconv -c -f UTF-8 -t UTF-8 > body.md
+            if gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md --edit-last \
+              || gh pr comment "${{ github.event.pull_request.number }}" --body-file body.md; then exit 0; fi
+          done
+          echo "::error::検査の結果を PR に書けなかった。結果は「検査」の段の記録にある"
+          exit 1

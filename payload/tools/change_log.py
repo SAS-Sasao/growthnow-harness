@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """change_log — 変更管理台帳（DOC-P18。原本は docs/00-project/changes.yaml）。管理の台帳の設計 2026-12-24 の 2 章。
 
+  uv run python tools/change_log.py add --title 件名 --by 依頼元 --content 中身 --reason 理由 --kind 変更   # 依頼 1 件を台帳に起こす（番号と基準の版は道具が入れる）
   uv run python tools/change_log.py check            # 記入の欠け・判断の記録の欠け・起票の漏れを一覧にする（エラーがあれば終了コード 1）
   uv run python tools/change_log.py draft            # レビュー指摘表の「要望」と、範囲・費用を変える問合せの回答から、起票の案を出す
   uv run python tools/change_log.py draft --apply    # 案を台帳に足し、問合せの原本に変更管理の番号（cr）を書く
@@ -27,10 +28,18 @@ guard は CI が打つ: 承認の欄が変わる依頼を、承認の workflow �
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import os
 import pathlib
 import re
 import sys
+import time
+
+try:
+    import fcntl
+except ImportError:     # Windows
+    fcntl = None
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
@@ -276,25 +285,115 @@ def _dump(d: dict) -> str:
     return yaml.safe_dump(d, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=False)
 
 
+STATE = ".claude/state/changes"     # 鍵と書きかけの置き場（Git に入らない）
+STALE = 60                          # 秒。OS の鍵が無い機械で、落ちた処理が残した鍵とみなす古さ
+
+
+@contextlib.contextmanager
+def locked(root: pathlib.Path, wait: float = 20):
+    """台帳を読んでから書き終わるまで、ほかの書き込みを待たせる。同時に起こした依頼を、後の書き込みが消さない。
+    OS の鍵（flock）なので、途中で落ちても外れる。鍵のファイルは残るが、次の処理を止めない。"""
+    lock, end = root / STATE / "lock", time.monotonic() + wait
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    (lock.parent / ".gitignore").write_text("*\n", encoding="utf-8")      # 案件の .gitignore に頼らず、この場所ごと Git に入れない
+    fd = None
+    while fd is None:
+        try:
+            if fcntl:
+                fd = os.open(lock, os.O_CREAT | os.O_RDWR)
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                with contextlib.suppress(FileNotFoundError):
+                    if time.time() - lock.stat().st_mtime > STALE:
+                        lock.unlink()
+                fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_RDWR)
+        except (BlockingIOError, FileExistsError):
+            if fd is not None:
+                os.close(fd)
+                fd = None
+            if time.monotonic() > end:
+                raise ValueError("台帳をほかの処理が書いている。終わるのを待ってやり直す") from None
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        os.close(fd)
+        if not fcntl:
+            lock.unlink(missing_ok=True)
+
+
+def save(root: pathlib.Path, text: str) -> None:
+    """台帳を、別の所に書いてから入れ替える（書きかけの台帳を残さない）。locked の中で呼ぶ。"""
+    tmp, path = root / STATE / "writing.yaml", root / FILE
+    tmp.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(tmp, path)
+
+
+def _append(root: pathlib.Path, rows: list[dict]) -> None:
+    """台帳の終わりに行を足す（台帳が無ければ作る）。locked の中で呼ぶ。読めない形の台帳は、書き換えずに断る。"""
+    path = root / FILE
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    doc = yaml.safe_load(text)
+    have = doc.get("items") if isinstance(doc, dict) else None
+    if doc is None:
+        new = text.rstrip("\n") + "\n" + _dump({"meta": META, "items": rows}) if text.strip() else HEAD + _dump({"meta": META, "items": rows})
+    elif not isinstance(doc, dict) or "items" not in doc or have is not None and not (isinstance(have, list) and all(isinstance(x, dict) for x in have)):
+        raise ValueError(f"台帳の形が違うので、書き換えない（{FILE}。items に、1 件ずつ項目の組を並べる）")
+    elif have:
+        new = append_rows(text, "items", rows)
+    else:            # 件がまだ無い。items の値だけを替え、注記とほかの欄は残す
+        new, n = re.subn(r"(?m)^items:[ \t]*(?:\[\s*\]|null|~)?(?P<rest>[ \t]*(?:#.*)?)$", lambda m: ("items:" + m["rest"]).rstrip() + "\n" + _dump({"items": rows}).partition("\n")[2].rstrip("\n"), text, count=1)
+        if not n:
+            raise ValueError(f"台帳の形が違うので、書き換えない（{FILE}。件の無い items は「items: []」と書く）")
+    got = yaml.safe_load(new)   # 前の件とほかの欄が、そのまま残っているか
+    if got["items"][:len(have or [])] != (have or []) or len(got["items"]) != len(have or []) + len(rows) or any(got.get(k) != v for k, v in (doc or {}).items() if k != "items"):
+        raise ValueError(f"台帳の前の件かほかの欄が変わるので、書かなかった（{FILE}）")
+    save(root, new)
+
+
+def add(root: pathlib.Path, title, by, content, reason, kind, on=None) -> dict:
+    """依頼 1 件を台帳に起こす（発注元か社内から直に受けた物）。影響・判断・契約の扱いは書かない。"""
+    import change_file as CF
+    lack = [lab for v, lab in ((title, "件名（--title）"), (by, "依頼元（--by）"), (content, "中身（--content）")) if not _s(v)]
+    if lack:
+        raise ValueError(f"{'・'.join(lack)} が要る")
+    if _s(kind) not in KINDS:
+        raise ValueError(f"種類（--kind）は {'・'.join(KINDS)} のどれかを書く")
+    day_ = _date(on) if _s(on) else dt.date.today()
+    if day_ is None:
+        raise ValueError(f"起票日（--on）「{_s(on)}」が日付（2027-01-08 の形）でない")
+    with locked(root):
+        row = _row(next_id([*load(root), *_files(root)]), {"raised_on": day_.isoformat(), "requested_by": _s(by), "title": _s(title), "content": _s(content), "documents": [], "source": "依頼"})
+        row |= {"reason": _s(reason), "kind": _s(kind), "baseline": version_text(CF.last_tag(root))}
+        _append(root, [row])
+    return row
+
+
+def _files(root: pathlib.Path) -> list[dict]:
+    """変更の中身のファイルの番号。台帳に行が無くても、その番号を別の依頼に使うと、他人の中身が付く。"""
+    return [{"id": p.stem} for p in (root / FILE).with_suffix("").glob("*.yaml")]
+
+
 def draft(root: pathlib.Path, apply: bool, today: dt.date | None = None) -> list[dict]:
     """起票の案（番号を振った行）。apply なら台帳に足し、問合せの原本に番号を書く。"""
-    items = load(root)
+    if apply:
+        with locked(root):
+            return _draft(root, True, today)
+    return _draft(root, False, today)
+
+
+def _draft(root: pathlib.Path, apply: bool, today: dt.date | None) -> list[dict]:
+    items, files = load(root), _files(root)
     rows, links = [], []
     for c in candidates(root, today):
-        cid = c["cr"] if c["cr"] and not any(_s(r.get("id")) == c["cr"] for r in items + rows) else next_id(items + rows)
+        cid = c["cr"] if c["cr"] and not any(_s(r.get("id")) == c["cr"] for r in items + rows) else next_id(items + files + rows)
         rows.append(_row(cid, c))
         if c["inquiry"]:
             links.append((c["inquiry"], cid))
     if not apply or not rows:
         return rows
-    path = root / FILE
-    if items:
-        text = append_rows(path.read_text(encoding="utf-8"), "items", rows)
-    else:
-        text = HEAD + _dump({"meta": META, "items": rows})
-    yaml.safe_load(text)   # 壊していないか
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    _append(root, rows)
     if links:
         q = root / INQUIRIES
         t = q.read_text(encoding="utf-8")
@@ -486,21 +585,25 @@ def _one(a, root: pathlib.Path) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "draft", "show", "approve", "reviewed", "guard"])
+    ap.add_argument("cmd", choices=["check", "add", "draft", "show", "approve", "reviewed", "guard"])
     ap.add_argument("id", nargs="?", help="変更管理の番号（show・approve・reviewed）")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--cr", help="draft: この番号の、変更の中身のファイルの雛形を作る")
     ap.add_argument("--at", action="append", default=[], help="draft --cr: 変える所。番号:欄 / 番号:欄:何番目の文 / 番号:欄:+（足す） / 新規:名前")
+    ap.add_argument("--title", help="add: 件名")
+    ap.add_argument("--content", help="add: 依頼の中身")
+    ap.add_argument("--reason", default="", help="add: 理由")
+    ap.add_argument("--kind", help="add: 追加 / 変更 / 削除")
     ap.add_argument("--side", help="approve: 受託側 か 発注元")
     ap.add_argument("--verdict", default="承認", choices=["承認", "却下"], help="approve: 承認か却下")
-    ap.add_argument("--by", help="approve: 承認した人 / reviewed: 確かめた担当")
+    ap.add_argument("--by", help="add: 依頼元 / approve: 承認した人 / reviewed: 確かめた担当")
     ap.add_argument("--note", default="", help="reviewed: 確かめた結果")
     ap.add_argument("--base", default="origin/main", help="guard: 比べる元")
     ap.add_argument("--head", default="", help="guard: 依頼の枝の名前")
     ap.add_argument("--author", default="", help="guard: 依頼を出した人の GitHub の名前")
     ap.add_argument("--sha", default="HEAD", help="guard: 依頼の枝の先端の commit")
-    ap.add_argument("--on", help="approve: 承認した日（YYYY-MM-DD）")
+    ap.add_argument("--on", help="add: 起票日（書かなければ今日） / approve: 承認した日（YYYY-MM-DD）")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
     if a.cmd == "guard":
@@ -508,6 +611,16 @@ def main() -> int:
         bad = REC.guard(root, a.base, a.head, a.author, a.sha)
         print("\n".join(f"エラー CH13 {x}" for x in bad) or "guard: 承認の欄の変わり方に問題は無い")
         return 1 if bad else 0
+    if a.cmd == "add":
+        try:
+            r = add(root, a.title, a.by, a.content, a.reason, a.kind, a.on)
+        except ValueError as e:
+            print(f"change_log: {e}", file=sys.stderr)
+            return 2
+        print(f"add: {r['id']}「{r['title']}」を台帳に起こした（基準にした版: {r['baseline'] or 'まだ無い。人が書く'}）。優先度と影響は人が書く。"
+              + ("" if r["reason"] else "理由が無いので、台帳の reason に書く（承認の前に要る）。") +
+              f"決まり・原則・データの残し方が変わる件は、続けて `draft --cr {r['id']} --at 番号:欄` で中身の雛形を作る")
+        return 0
     if a.cmd in ("show", "approve", "reviewed") or a.cr:
         return _one(a, root)
     if a.cmd == "check":
@@ -517,7 +630,11 @@ def main() -> int:
             print(f"{ {'error': 'エラー', 'warn': '警告'}.get(lv, '情報') } {code} {msg}")
         print(f"check: {len(load(root))} 件。エラー {sum(1 for x in res if x[0] == 'error')}・警告 {sum(1 for x in res if x[0] == 'warn')}")
         return 1 if any(x[0] == "error" for x in res) else 0
-    rows = draft(root, a.apply)
+    try:
+        rows = draft(root, a.apply)
+    except ValueError as e:
+        print(f"change_log: {e}", file=sys.stderr)
+        return 2
     if not rows:
         print("draft: 起票の案は無い")
         return 0

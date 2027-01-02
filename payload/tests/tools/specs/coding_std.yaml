@@ -340,6 +340,11 @@ changes:
     after: {src/app/a.py: "X = [1,2]  # fmt: skip # 表の形のまま読む\n", src/web/shared/a.ts: "// biome-ignore format: 表の形のまま読む\nexport const a = [1,2];\n"}
     code: 0
     waived: {CS-301: 2}
+  - id: CD-UT-181
+    title: 画面に書いた短いパスワードを止める
+    after: {src/web/shared/a.ts: "export const password = \"hunter2\";\n"}
+    code: 1
+    stop: [[CS-305, src/web/shared/a.ts]]
 layers:      # 層の向き。modules は設計のモジュール構成、files は置いてあるプログラム。stop は出る番号
   modules: |
     items:

@@ -188,7 +188,7 @@ layout:
     04-plan: [plan.yaml, risks.yaml, estimate.yaml, test-plan.yaml, migration-plan.yaml, migration-runbook.yaml, infra-policy.yaml, compare-policy.yaml]
     shared: [inquiries.yaml, glossary.yaml]
   docs/02-design:
-    00-architecture: [architecture.yaml, tech-stack.yaml, build-definition.yaml]   # build-definition.yaml は道具が読む定義で、文書にしない
+    00-architecture: [architecture.yaml, tech-stack.yaml, build-definition.yaml, coding-standard.yaml]   # 後ろの 2 つは道具が読む定義で、文書にしない
     01-functions: [functions.yaml, batches.yaml, function-specs.yaml, system-flows.yaml]
     02-screens: [screens.yaml, reports.yaml, ui-parts.yaml]
     03-interfaces: [interfaces.yaml]

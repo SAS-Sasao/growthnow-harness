@@ -443,10 +443,10 @@ cp testruns/testResults.xml "$out/" || exit 2
 
 | 順 | 置く物 | 打つ命令 | コミットの題 |
 |---|---|---|---|
-| 1 | 骨組み（`apps/api/src/`）。例は `.claude/skills/build-loop/references/skeleton.md` | なし | `feat: 骨組み fee` |
-| 2 | シナリオの手順（`tests/steps/fee/test_fee.py`） | `uv run python tools/red_check.py tests/steps/fee --trailer` | `test: 赤 シナリオ fee`。命令の最後の行を本文に貼る |
+| 1 | 骨組み（`apps/api/src/`）。例は `.claude/skills/build-loop/references/skeleton.md` | なし | `feat: 骨組み locker/fee` |
+| 2 | シナリオの手順（`tests/steps/locker/fee/test_fee.py`） | `uv run python tools/red_check.py tests/steps/locker/fee --trailer` | `test: 赤 シナリオ locker/fee`。命令の最後の行を本文に貼る |
 | 3 | 単体の試験（`apps/api/test/fee.test.ts`） | `uv run python tools/red_check.py apps/api/test/fee.test.ts --trailer` | `test: 赤 UT-001・UT-002・UT-003`。同じ |
-| 4 | 確定の一覧 | `uv run python tools/test_lock.py lock --feature fee` | `test: 確定 fee` |
+| 4 | 確定の一覧 | `uv run python tools/test_lock.py lock --feature locker/fee` | `test: 確定 locker/fee` |
 | 5 | 実装（`apps/api/src/fee.ts` の中身）と、プログラム一覧 | `uv run python tools/program_list.py write` | `feat: 緑 UT-001・UT-002・UT-003` |
 
 - タグ `spec/v1` を打っていない間、単体テストの抜け（U3）は「見ていない」の知らせのまま通る
@@ -522,14 +522,14 @@ tests:
 figures: []
 ```
 
-```yaml specs/unit/fee.yaml
+```yaml specs/unit/locker/fee.yaml
 items:
   - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}
   - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}
   - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}
 ```
 
-```gherkin specs/features/fee.feature
+```gherkin specs/features/locker/fee.feature
 # language: ja
 機能: 貸しロッカーの料金
 
@@ -544,11 +544,11 @@ items:
     ならば 料金は 1000 円になる
 ```
 
-```python tests/steps/fee/test_fee.py
+```python tests/steps/locker/fee/test_fee.py
 """貸しロッカーの料金のシナリオを、起動したアプリに外から問い合わせて確かめる。"""
 from pytest_bdd import parsers, scenarios, then, when
 
-scenarios("fee.feature")
+scenarios("locker/fee.feature")
 
 
 @when(parsers.parse("{hours:d} 時間預けた料金を問い合わせる"), target_fixture="reply")

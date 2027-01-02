@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin"))
 import ci_defined  # noqa: E402
 
-UNIT, STEPS, CODE = "apps/api/test/fee.test.ts", "tests/steps/fee/test_fee.py", "apps/api/src/fee.ts"
+UNIT, STEPS, CODE = "apps/api/test/fee.test.ts", "tests/steps/locker/fee/test_fee.py", "apps/api/src/fee.ts"
 MARK = "GN_NOT_IMPLEMENTED"
 REAL = '''/** 預けた時間から料金を出す。 */
 export function fee(hours: number): number {
@@ -31,10 +31,10 @@ export function fee(hours: number): number {
 def test_最小の案件に要る物が_手引きにそろっている():
     texts = ci_defined.texts()
     assert {UNIT, STEPS, CODE, "apps/api/src/main.ts", "docs/02-design/05-modules/program-map.yaml", "docs/02-design/00-architecture/tech-stack.yaml",
-            "docs/01-requirements/03-system/functional-requirements.yaml", "specs/unit/fee.yaml", "specs/features/fee.feature"} <= set(texts)
+            "docs/01-requirements/03-system/functional-requirements.yaml", "specs/unit/locker/fee.yaml", "specs/features/locker/fee.feature"} <= set(texts)
     assert set(examples()[NODE]) <= set(texts)
     assert MARK in texts[CODE] and MARK not in texts["apps/api/src/main.ts"]
-    assert set(re.findall(r"UT-\d+", texts["specs/unit/fee.yaml"])) == set(re.findall(r"UT-\d+", texts[UNIT]))
+    assert set(re.findall(r"UT-\d+", texts["specs/unit/locker/fee.yaml"])) == set(re.findall(r"UT-\d+", texts[UNIT]))
 
 
 def test_骨組みの例は_実装の担当と決まりから引ける():
@@ -87,13 +87,13 @@ def test_手引きのとおりに_骨組みから緑まで通る(tmp_path, pytho
     case.ok(case.step("parts", "道具と依存・組み立て"))
 
     case.put(bones)
-    case.commit("feat: 骨組み fee")
-    for at, title in ((STEPS, "test: 赤 シナリオ fee"), (UNIT, "test: 赤 UT-001・UT-002・UT-003")):
+    case.commit("feat: 骨組み locker/fee")
+    for at, title in ((STEPS, "test: 赤 シナリオ locker/fee"), (UNIT, "test: 赤 UT-001・UT-002・UT-003")):
         case.put({at: texts[at]})
         got = case.ok(case.tool("red_check.py", str(pathlib.PurePosixPath(at).parent) if at == STEPS else at, "--trailer"))
         case.commit(title, got.strip().splitlines()[-1])
-    case.ok(case.tool("test_lock.py", "lock", "--feature", "fee"))
-    case.commit("test: 確定 fee")
+    case.ok(case.tool("test_lock.py", "lock", "--feature", "locker/fee"))
+    case.commit("test: 確定 locker/fee")
     case.put({CODE: REAL})
     case.ok(case.tool("program_list.py", "write"))
     case.commit("feat: 緑 UT-001・UT-002・UT-003")

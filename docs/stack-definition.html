@@ -1247,13 +1247,13 @@ def _(box, state):
 <td data-label="順">1</td>
 <td data-label="置く物"><div class="cw">骨組み（<code class="nw">apps/api/src/</code>）。例は <code>.claude/skills/build-loop/references/skeleton.md</code></div></td>
 <td data-label="打つ命令"><div class="cw">なし</div></td>
-<td data-label="コミットの題"><div class="cw"><code class="nw">feat: 骨組み fee</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">feat: 骨組み locker/fee</code></div></td>
 </tr>
 <tr>
 <td data-label="順">2</td>
-<td data-label="置く物"><div class="cw">シナリオの手順（<code class="nw">tests/steps/fee/test_fee.py</code>）</div></td>
-<td data-label="打つ命令"><div class="cw"><code>uv run python tools/red_check.py tests/steps/fee --trailer</code></div></td>
-<td data-label="コミットの題"><div class="cw"><code class="nw">test: 赤 シナリオ fee</code>。命令の最後の行を本文に貼る</div></td>
+<td data-label="置く物"><div class="cw">シナリオの手順（<code>tests/steps/locker/fee/test_fee.py</code>）</div></td>
+<td data-label="打つ命令"><div class="cw"><code>uv run python tools/red_check.py tests/steps/locker/fee --trailer</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">test: 赤 シナリオ locker/fee</code>。命令の最後の行を本文に貼る</div></td>
 </tr>
 <tr>
 <td data-label="順">3</td>
@@ -1264,8 +1264,8 @@ def _(box, state):
 <tr>
 <td data-label="順">4</td>
 <td data-label="置く物"><div class="cw">確定の一覧</div></td>
-<td data-label="打つ命令"><div class="cw"><code>uv run python tools/test_lock.py lock --feature fee</code></div></td>
-<td data-label="コミットの題"><div class="cw"><code class="nw">test: 確定 fee</code></div></td>
+<td data-label="打つ命令"><div class="cw"><code>uv run python tools/test_lock.py lock --feature locker/fee</code></div></td>
+<td data-label="コミットの題"><div class="cw"><code class="nw">test: 確定 locker/fee</code></div></td>
 </tr>
 <tr>
 <td data-label="順">5</td>
@@ -1296,9 +1296,9 @@ def _(box, state):
 
 <figure class="file"><div class="file-bar"><span>docs/02-design/05-modules/program-map.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="roots: [apps, script]">roots: [apps, script]</span><span class="ln" data-text="trim: [apps/]">trim: [apps/]</span><span class="ln" data-text="skip:">skip:</span><span class="ln" data-text="  - {glob: &quot;script/gn/**&quot;, reason: 開発の道具の入口}">  - {glob: &quot;script/gn/**&quot;, reason: 開発の道具の入口}</span><span class="ln" data-text="layers:">layers:</span><span class="ln" data-text="  - {name: 外とのつなぎ, column: API}">  - {name: 外とのつなぎ, column: API}</span><span class="ln" data-text="  - {name: 業務の中心, column: 業務の中心}">  - {name: 業務の中心, column: 業務の中心}</span><span class="ln" data-text="areas:">areas:</span><span class="ln" data-text="  - {id: fee, name: 料金, about: 預けた時間から料金を出す}">  - {id: fee, name: 料金, about: 預けた時間から料金を出す}</span><span class="ln" data-text="  - {id: common, name: 共通, about: 起動と受け口, common: true}">  - {id: common, name: 共通, about: 起動と受け口, common: true}</span><span class="ln" data-text="files:">files:</span><span class="ln" data-text="  - {glob: &quot;apps/api/**/*fee*&quot;, area: fee}">  - {glob: &quot;apps/api/**/*fee*&quot;, area: fee}</span><span class="ln" data-text="  - {glob: &quot;apps/**&quot;, area: common}">  - {glob: &quot;apps/**&quot;, area: common}</span><span class="ln" data-text="modules:">modules:</span><span class="ln" data-text="  - {glob: &quot;apps/api/src/main.ts&quot;, key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}">  - {glob: &quot;apps/api/src/main.ts&quot;, key: main, name: 起動と受け口, layer: 外とのつなぎ, role: entry}</span><span class="ln" data-text="  - {glob: &quot;apps/api/src/fee.ts&quot;, key: fee, name: 料金, layer: 業務の中心, md: MD-01}">  - {glob: &quot;apps/api/src/fee.ts&quot;, key: fee, name: 料金, layer: 業務の中心, md: MD-01}</span><span class="ln" data-text="  - {glob: &quot;apps/**&quot;, key: null, reason: 図に出さない物}">  - {glob: &quot;apps/**&quot;, key: null, reason: 図に出さない物}</span><span class="ln" data-text="kinds:">kinds:</span><span class="ln" data-text="  - {glob: &quot;**/*.{json,txt}&quot;, kind: データ, count: false}">  - {glob: &quot;**/*.{json,txt}&quot;, kind: データ, count: false}</span><span class="ln" data-text="  - {glob: &quot;**&quot;, kind: プログラム, count: true}">  - {glob: &quot;**&quot;, kind: プログラム, count: true}</span><span class="ln" data-text="tests:">tests:</span><span class="ln" data-text="  kinds:">  kinds:</span><span class="ln" data-text="    - {glob: &quot;tests/steps/**&quot;, kind: シナリオ}">    - {glob: &quot;tests/steps/**&quot;, kind: シナリオ}</span><span class="ln" data-text="    - {glob: &quot;apps/**&quot;, kind: 単体}">    - {glob: &quot;apps/**&quot;, kind: 単体}</span><span class="ln" data-text="  areas:">  areas:</span><span class="ln" data-text="    - {glob: &quot;tests/**&quot;, area: common}">    - {glob: &quot;tests/**&quot;, area: common}</span><span class="ln" data-text="figures: []">figures: []</span></code></pre></figure>
 
-<figure class="file"><div class="file-bar"><span>specs/unit/fee.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}">  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}</span><span class="ln" data-text="  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}">  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}</span><span class="ln" data-text="  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}">  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>specs/unit/locker/fee.yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}">  - {id: UT-001, name: 3 時間ちょうどは基本の料金, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 3}, expected: 300}</span><span class="ln" data-text="  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}">  - {id: UT-002, name: 3 時間を 1 時間超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 4}, expected: 400}</span><span class="ln" data-text="  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}">  - {id: UT-003, name: 上限を超える, fn: [FN-001], target: {module: MD-01, function: fee}, input: {時間: 11}, expected: 1000}</span></code></pre></figure>
 
-<p>```gherkin specs/features/fee.feature</p>
+<p>```gherkin specs/features/locker/fee.feature</p>
 <h1 id="s-language-ja">language: ja</h1>
 <p>機能: 貸しロッカーの料金</p>
 <p>@FN-001
@@ -1310,11 +1310,11 @@ def _(box, state):
     もし 11 時間預けた料金を問い合わせる
     ならば 料金は 1000 円になる</p>
 <pre><code>
-```python tests/steps/fee/test_fee.py
+```python tests/steps/locker/fee/test_fee.py
 &quot;&quot;&quot;貸しロッカーの料金のシナリオを、起動したアプリに外から問い合わせて確かめる。&quot;&quot;&quot;
 from pytest_bdd import parsers, scenarios, then, when
 
-scenarios(&quot;fee.feature&quot;)
+scenarios(&quot;locker/fee.feature&quot;)
 
 
 @when(parsers.parse(&quot;{hours:d} 時間預けた料金を問い合わせる&quot;), target_fixture=&quot;reply&quot;)

@@ -38,6 +38,7 @@ def tool(case: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, *args], cwd=case, capture_output=True, text=True)
 
 
+@pytest.mark.listing
 def test_守りを打つ試験は_全部選ばれる():
     """名前の一覧を手で持たない。守りを打つ試験を足したら、次から一緒に回る。"""
     picked = set(ci_defined.files())

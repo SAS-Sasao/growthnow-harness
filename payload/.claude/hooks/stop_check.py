@@ -5,10 +5,8 @@
 公式の決まりで、続けさせるのは連続 8 回で打ち切られる。"""
 import json
 import os
-import pathlib
 import subprocess
 import sys
-import tempfile
 import time
 
 from _common import HOOKS, lead_session, read_input, root, test_locks
@@ -65,10 +63,9 @@ for name, cmd, limit in [*([("単体テスト", ["-m", "pytest", "-q", "tests/un
         rows = "\n".join(x for x in out.splitlines() if x.startswith("| エラー"))[:1500]   # 表は後ろを切ると重い行が落ちる
         fails.append(f"{name} が落ちている:\n{rows or out[-1500:]}")
 if g:
+    from stacks import results            # 結果のファイルを読み、確定した UT と照らす（0 件・飛ばし・失敗の印・壊れた結果・前の結果を通さない）
     locked = g.locked_parts(f for lock in test_locks().load(base)[0].values() for f in lock["files"])
     (base / ".claude/state/tmp").mkdir(parents=True, exist_ok=True)
-    from stacks import launch            # 入口を起こすのは、ここだけ（渡す環境変数・止め方・承認の照らし）
-    parts = {c.id: c.data for c in g.d.components}
     ran = {c.id for c in [g.component("tests/unit/a/test_a.py")] if c and g.given("tests/unit/a/test_a.py")}      # 上の pytest で走らせた部品
     suites = g.suites()
     if left := sorted(locked - ran - {part for part, _, _ in suites}):
@@ -82,12 +79,9 @@ if g:
         if limit < 1:
             fails.append(f"{name} を走らせる時間が残っていない（全部で {WHOLE} 秒まで）")
             continue
-        with tempfile.TemporaryDirectory(dir=base / ".claude/state/tmp", ignore_cleanup_errors=True) as out:
-            got = launch.run(base, {"id": part, **parts[part]}, "test", [out], seconds=limit)
-            if not got.ok:
-                fails.append(f"{name} が落ちている: {got.why}\n{got.out[-1500:]}")
-            elif part in locked and not any(pathlib.Path(out).rglob("*.xml")):
-                fails.append(f"{name} が結果のファイル（渡したフォルダの *.xml）を書かずに終わった。走っていない試験は通ったと見ない")
+        found, _ = results.check(base, g, part, limit)
+        if found:
+            fails.append(f"{name}が通っていない:\n{results.report(found)}")
 if fails:
     block("\n\n".join(fails + tell) + "\n\n直してから終える。テストと仕様は直さない（直したくなったら loop:blocked で人を呼ぶ）")
 if tell:

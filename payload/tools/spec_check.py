@@ -1298,6 +1298,17 @@ def check_unit_tests(repo: Repo, rep: Report):
             for i in ids - spec_ids:
                 rep.err("U3", str(p.relative_to(repo.root)), f"{m.group(1)} の {i} が単体テスト仕様に無い")
             found |= ids
+    import test_lock
+    if g := test_lock.own(repo.root):          # 作り方の定義のある案件は、定義の契約の試験からも読む
+        from stacks import stack
+        names = stack.units(repo.root, g.d)[2]
+        for f in g.files():
+            if g.kind(f) != "test" or f.startswith("tests/unit/"):
+                continue
+            for n, _ in sorted(g.units(f, (repo.root / f).read_text(encoding="utf-8", errors="replace"))):
+                if n not in names:
+                    rep.err("U3", f, f"UT-{n:03} が単体テスト仕様に無い")
+                found.add(names.get(n, f"UT-{n:03}"))
     if not repo.units:
         return
     for i, why in sorted(unit_test_scope(repo, rep, found).items()):
@@ -1434,6 +1445,11 @@ def check_contract_tests(repo: Repo, rep: Report):
         report("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
                                  f"期待値が決まったら test_lock.py lock --feature <名前>{old}")
     bad = contract_tests.run(repo.root)
+    if g := test_lock.own(repo.root):
+        mine = [c.id for c in g.d.components if "bundle" not in c.data and c.globs["test"]]
+        if mine:
+            rep.add("info", "U4", "tests/", f"部品 {'・'.join(mine)} の試験は、ここでは走らせない（結果の照らしは、CI の parts の組と終わりの守りがする。"
+                                            "手元では uv run python tools/stacks/parts.py test --all）")
     for where, msg in bad[:20]:
         rep.err("U4", where, msg)
     if len(bad) > 20:

@@ -613,7 +613,7 @@ def check(root: pathlib.Path, base: str) -> dict:
     for sha, b in bones.items():
         if b["rows"]:
             items.append({"code": "DL8", "where": sha[:7], "kind": NOTICE, "msg": f"{sha[:7]} は試験の確定より前に置いた骨組み（部品 {'・'.join(r['component'] for r in b['rows'])}。実装の {b['lines']} 行を足した）。"
-                          "印と後の確定だけを見ており、確定した試験を骨組みの上で走らせ直していない。答えを書いていないかを差分で読む"})
+                          "ここでは印と後の確定だけを見ており、骨組みの上で試験を走らせ直していない（CI の parts の「赤の見直し」が走らせる）。試験の無い所に答えを書いていないかを差分で読む"})
     return {"ok": not any(i["kind"] == ERROR for i in items), "commits": len(cs), "items": items, "pending_system": pend,
             **({"skeletons": [r for b in bones.values() for r in b["rows"]]} if g else {})}
 

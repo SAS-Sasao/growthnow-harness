@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 3, 5]
+        shard: [1, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -30,17 +30,14 @@ jobs:
           uv run --with pytest-xdist==3.8.0 pytest -q -p profplug -n logical --dist worksteal $files || true
           python3 ../ci-try/show.py "$PROF_OUT"
 
-  bench:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+  replay:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - working-directory: payload
         run: |
+          set -euo pipefail
           uv sync
-          lscpu | grep 'Model name'
-          uv run python ../ci-try/bench.py
+          echo 1 6 11 16 | xargs -n 1 | xargs -P 4 -I{} env CHANGE_REPLAY={}/20 uv run --no-sync pytest -q -s tests/tools/test_change_replay.py

@@ -419,3 +419,53 @@ def test_字体が無くて作れない見本は_止めずに_置いてある物
     made = B.own_blanks({"documents": [d]}, ROOT, tmp_path / "work", tmp_path / "out", kept)
     assert [p.read_bytes() for p in made["DOC-B10"]] == ([at.read_bytes()] if placed else [])
     assert kept == ([at.name] if placed else [])
+
+
+# ---------------------------------------------------------------- 公的な様式から引き継ぐ、元の機関の印
+LABEL_XML = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><clbl:labelList xmlns:clbl="http://schemas.microsoft.com/office/2020/mipLabelMetadata">'
+             '<clbl:label id="{00000000-0000-0000-0000-000000000000}" enabled="1" method="Standard" siteId="{00000000-0000-0000-0000-000000000000}"/></clbl:labelList>')
+CUSTOM_XML = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+              'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" '
+              'name="MSIP_Label_x_Enabled"><vt:lpwstr>true</vt:lpwstr></property></Properties>')
+
+
+def _labelled(path):
+    """機密ラベルの情報を足した Office のファイル（公的な様式の形）。"""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    items["docMetadata/LabelInfo.xml"] = LABEL_XML.encode()
+    items["docProps/custom.xml"] = CUSTOM_XML.encode()
+    items["_rels/.rels"] = items["_rels/.rels"].replace(b"</Relationships>", (
+        b'<Relationship Id="rId98" Type="http://schemas.microsoft.com/office/2020/02/relationships/classificationlabels" Target="docMetadata/LabelInfo.xml"/>'
+        b'<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/></Relationships>'))
+    items["[Content_Types].xml"] = items["[Content_Types].xml"].replace(b"</Types>", (
+        b'<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/></Types>'))
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in items.items():
+            z.writestr(name, data)
+    return path
+
+
+def _parts(path) -> bytes:
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return b"".join(n.encode() + z.read(n) for n in z.namelist())
+
+
+def test_空の見本からは_元の機関の機密ラベルと印刷の_Confidential_を落とす(tmp_path):
+    from docx import Document
+    from openpyxl import load_workbook
+
+    def footer(ws):
+        ws.oddFooter.left.text = "Confidential"
+        ws.oddFooter.center.text = "&P/&N"
+
+    for path in (_labelled(_docx(tmp_path / "a.docx")), _labelled(_xlsx(tmp_path / "b.xlsx", footer))):
+        B.strip_marks(path)
+        left = _parts(path)
+        for word in (b"LabelInfo", b"MSIP_Label", b"Confidential"):
+            assert word not in left, (path.name, word)
+    assert Document(str(tmp_path / "a.docx")).paragraphs[0].text == "ここに本文を書く"
+    ws = load_workbook(tmp_path / "b.xlsx").active
+    assert ws["A1"].value == "項目" and ws.oddFooter.center.text == "&P/&N" and not ws.oddFooter.left.text

@@ -21,14 +21,20 @@ from _lead_bash import PUSH_VALUE, located, moved, parse_git
 BLOCK = ("DL1", "DL2", "DL3", "DL4", "DL6")
 WATCHED = ("src/", "tests/")
 BASE = "origin/main"
+# 今の枝を聞く書き方。送る枝に書かれていれば HEAD と読む（送る前は中で走らせられない）
+ASK = r"git\s+(?:branch\s+--show-current|rev-parse\s+--abbrev-ref\s+HEAD|symbolic-ref\s+--short\s+HEAD)"
+CURRENT = re.compile(rf"\$\(\s*{ASK}\s*\)|`\s*{ASK}\s*`")
+ASKED = "$CURRENT_BRANCH"
 
 
 def git_calls(command: str, cwd: pathlib.Path) -> list[tuple[str, list[str], pathlib.Path | None]]:
     """命令の中の git の呼び出し: [(副コマンド, 引数, 働く場所)]。場所が読めないときは None。cd・前置き・bash -c の読み方は guard_bash と同じ部品。"""
     out = []
-    for env, words, at in located(command.replace("`", ";"), cwd):
+    for env, words, at in located(CURRENT.sub(lambda _: ASKED, command).replace("`", ";"), cwd):
         if words and words[0].rpartition("/")[2] == "git":
             sub, args, where = parse_git(words, moved(env, at))
+            if "-C" not in words[:len(words) - len(args)]:   # git -C は、聞いた場所と送る場所が違うので読まない
+                args = [a.replace(ASKED, "HEAD") for a in args]
             out.append((sub, args, None if any(w.startswith(("--git-dir", "--work-tree")) for w in words) else where))
     return out
 

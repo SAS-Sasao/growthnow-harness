@@ -1787,7 +1787,6 @@ def _open_rows(ws, at: int, n: int) -> None:
 
 def _more_head(ws, at: int, title: int, head: int | None) -> int:
     """続きの頁の頭に、題（title 行の文に「（続き）」）と、表なら見出しの行（head 行の写し）を足す。返すのは足した行の数。"""
-    from copy import copy
     n, ncol = 2 if head else 1, len(PAT_COLS)
     _open_rows(ws, at, n)
     text = "".join(str(ws.cell(row=title, column=1).value).split("\n"))
@@ -1798,13 +1797,10 @@ def _more_head(ws, at: int, title: int, head: int | None) -> int:
         for c in range(1, ncol + 1):
             a, b = ws.cell(row=head, column=c), ws.cell(row=at + 1, column=c)
             if c <= 4:
-                b.value = a.value
-            b._style = copy(a._style)
-            up = ws.cell(row=at - 1, column=c)   # 前の頁の最後の行の下にも、表の終わりの線を引く
-            if ST.in_own_table(up):
-                line = copy(up.border)
-                line.bottom = copy(a.border.top)
-                up.border = line
+                _cell(ws, at + 1, c, a.value)
+            ST.excel_same(a, b)
+            if ST.in_own_table(up := ws.cell(row=at - 1, column=c)):   # 前の頁の最後の行の下にも、表の終わりの線を引く
+                ST.excel_close(up, a)
         ws.merge_cells(start_row=at + 1, end_row=at + 1, start_column=4, end_column=ncol)
         ws.row_dimensions[at + 1].height = ws.row_dimensions[head].height
     return n

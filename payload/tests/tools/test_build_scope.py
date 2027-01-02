@@ -448,6 +448,13 @@ def test_答えは_始める物の全部に結び付く(case):
     assert "デプロイ先: poc" in text and "入口: 初回" in text
 
 
+def test_シナリオの中身だけが変わっても_番号が変わる(case):
+    before = plan(case, "受注")
+    put(case, "specs/features/sales/order.feature", feature("order", FEATURES["order"]).replace("前提 何かがある", "前提 直した", 1))      # 版は同じまま
+    after = plan(case, "受注")
+    assert [k for k in before.parts if before.parts[k] != after.parts[k]] == ["シナリオ"] and before.seen != after.seen
+
+
 @pytest.mark.parametrize("words, kw, say", [
     (["受注", "--deploy", "aws"], {}, "デプロイ先（local → aws）"), (["受注"], {"request": "認証は外す"}, "指示の文"), (["受注", "在庫"], {}, "作る機能"),
 ])
@@ -513,6 +520,14 @@ def test_記録の中に空行や注記があっても_YAML_を壊さない(case
     with pytest.raises(BS.ScopeError, match="読めない"):
         BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
     assert (case / RUN).read_text(encoding="utf-8") == "run_id: [壊れた\n"
+
+
+def test_記録のほかの欄が変わってしまう形なら_書かずに止める(case):
+    p, odd = plan(case, "受注"), 'note: "前\nscope: 文の中の字\n後"\n'
+    put(case, RUN, odd)
+    with pytest.raises(BS.ScopeError, match="書き直せない"):
+        BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
+    assert (case / RUN).read_text(encoding="utf-8") == odd
 
 
 @pytest.mark.parametrize("by", ["Claude", "claude opus", "AI", "ＡＩ", "案件リード", "github-actions[bot]", "implementer", "オーケストレーター"])

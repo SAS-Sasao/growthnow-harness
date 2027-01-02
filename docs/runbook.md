@@ -690,6 +690,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 承認した人が空・見本のまま・未定・道具や AI の名前・役割の名前（PM・担当 など） | 同じ |
 | 理由か日付が無い | 同じ |
 | 一覧のファイルを消した・名前を変えた・別の一覧へ移した・中の値（版など）を書き換えた | PR の CI |
+| 一覧だけを先に commit し、実装の後に試験を入れた（承認では直らない。CI の表示の手順で、AI に枝を作り直させる） | 同じ |
 
 <details class="note" markdown="1">
 <summary>補足: 機械で見分けられないこと</summary>

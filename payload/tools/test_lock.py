@@ -247,7 +247,7 @@ def owned(root: pathlib.Path, g, feature: str, files: list[str], locks: dict, na
         raise SystemExit(f"どの機能のテストか読めないので確定しない: {', '.join(stop)}。フォルダの名前（tests/unit/<機能>/）にも、シナリオの結び付けにも、UT の番号の受け持ちにも当たらない。次のどれかを打つ\n"
                          f"  {feature} のために書いた物: {lock_by}{quoted(feature)}{rest}\n"
                          f"  ほかの機能の物: {lock_by}<その機能>{rest}（その後で、もう一度 {feature} を確定する）\n"
-                         f"  どの機能の物でもない共通の試験: {lock_by}shared{rest}（同じく）")
+                         f"  どの機能の物でもない共通の試験: {lock_by}shared-parts{rest}（同じく）")
     told = "".join(f"\n載せなかった（{n} のテスト）: {', '.join(fs)}。確定するときは test_lock.py lock --feature {quoted(n)}" for n, fs in sorted(got.others.items()))
     if got.unknown:
         told += (f"\nどの機能の物か決まらないので、この一覧に載せた: {', '.join(got.unknown)}。ほかの機能の物と分かっていれば、commit の前に一覧を元に戻し、"

@@ -29,7 +29,8 @@
   DL8 骨組みの見直し（作り方の定義のある案件だけ）: 題が `feat: 骨組み …` のコミットは、定義で骨組みを使う部品（red.skeleton と entry.test）に
       限り、試験の確定より前に置ける。未実装の印（red.marker）を足していないか、後に同じ部品の確定が無ければ止める
   DL9 確定した試験を外せるのは人だけ: 範囲の中のコミットが、確定の一覧から試験を外した・指紋を変えた・一覧を消した・名前を変えた・別の一覧へ移したのに、
-      仕様の改訂でも、比べる元（main）に入った人の承認の記録（docs/00-project/test-unlocks.yaml。tools/lock_release.py）でもない。一覧に足した指紋が、そのコミットにある試験の中身と違う。
+      仕様の改訂でも、比べる元（main）に入った人の承認の記録（docs/00-project/test-unlocks.yaml。tools/lock_release.py）でもない。一覧に足した指紋が、そのコミットにある試験の中身と違い、
+      実装より前に同じ中身の試験も入っていない（これだけは、枝を作り直さないと消えない）。
       記録の形の誤りも言う。元に戻せば消える。下の loop_allow では許さない（AI が書ける記録なので）
   DL10 読まれない実装（知らせるだけで止めない）: 範囲で足した実装のファイルの名前が、確定した試験にも、そこからたどれる実装にも出てこない
 
@@ -547,7 +548,7 @@ def check(root: pathlib.Path, base: str) -> dict:
 
     # DL9 確定した試験を外せるのは、仕様の改訂か、main に入った人の承認だけ。loop_allow（AI が書ける記録）では許さない
     touched = [(i, c["sha"]) for i, c in enumerate(cs) if any(p.startswith(LOCKS) for p in c["files"])]
-    errors, free = lock_release.history(root, touched, base)
+    errors, free = lock_release.history(root, touched, base, [c["sha"] for c in src_commits])
     items += [{"code": "DL9", "where": sha[:7], "msg": f"{sha[:7]} が、{msg}", "kind": ERROR} for sha, msg in errors]
     items += [{"code": "DL9", "where": lock_release.FILE, "msg": bad, "kind": ERROR} for bad in lock_release.working(root)[1]]
     early = {i["where"] for i in items if i["code"] == "DL2"}
@@ -599,7 +600,7 @@ def check(root: pathlib.Path, base: str) -> dict:
                     if not _grep_tree(root, f"{c['sha']}^", UNIT, rf"def test_UT_0*{int(n)}(_|\()") and not (g and order.red_before(c["sha"], int(n))):
                         add("DL6", short(c), f"{short(c)}「{c['title']}」: UT-{n} の赤のテスト（test_UT_{n}_…）が、このコミットより前に無い", c["sha"])
                 told = any(x["code"] == "DL2" and x["where"] == short(c) for x in items)           # 確定より前に足したと言った物は、重ねて言わない
-                if not told and (more := loop_fresh.again(root, base, cs, cs.index(c), [int(n) for n in ids], impl, is_case)):
+                if not told and (more := loop_fresh.again(root, cs, cs.index(c), [int(n) for n in ids], impl, is_case)):
                     add("DL6", short(c), f"{short(c)}「{c['title']}」が、もう緑の番号だけを題に書いて、新しい実装のファイル（{more[0]}{' ほか' if len(more) > 1 else ''}）を足した。"
                         "新しい動きなら、先に試験を書いて「test: 赤 …」の commit を置く。動きを変えずに分けただけなら、題を「refactor: …」にする", c["sha"])
         elif red_files and not RED_TITLE.match(c["title"]):

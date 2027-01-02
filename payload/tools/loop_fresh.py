@@ -32,8 +32,8 @@ def _has(text: str, n: int) -> bool:
 
 @functools.lru_cache(maxsize=8)
 def _greens(root: pathlib.Path, rev: str) -> list[tuple[str, str]]:
-    """rev までの緑のコミット（新しい順）の (番号, 題)。"""
-    return [(sha, title) for line in _git(root, "log", "-E", "--format=%H%x09%s", "--grep=^(feat|fix): 緑", rev).splitlines()
+    """rev からたどれる緑のコミット（新しい順）の (番号, 題)。まとめて main に入れたコミットは、枝の緑からはたどれない。"""
+    return [(sha, title) for line in _git(root, "log", "--topo-order", "-E", "--format=%H%x09%s", "--grep=^(feat|fix): 緑", rev).splitlines()
             for sha, _, title in [line.partition("\t")] if GREEN.match(title)]
 
 
@@ -44,7 +44,7 @@ def _tests(root: pathlib.Path, rev: str, n: int, is_test) -> dict[str, str]:
             if (f := x.partition(":")[2]) and is_test(f) and _has(_git(root, "show", f"{rev}:{f}"), n)}
 
 
-def again(root: pathlib.Path, base: str, cs: list[dict], i: int, ids: list[int], impl, is_test) -> list[str]:
+def again(root: pathlib.Path, cs: list[dict], i: int, ids: list[int], impl, is_test) -> list[str]:
     """i 番目の緑のコミットが足した実装のファイル。題の番号のどれかが初めての緑か、直前の緑の後に試験が変わっていれば空。
     赤のコミットの数でなく、緑の時と今の試験の中身を比べる（変えて元に戻しただけの赤を、新しい赤に数えない）。"""
     sha = cs[i]["sha"]
@@ -53,8 +53,7 @@ def again(root: pathlib.Path, base: str, cs: list[dict], i: int, ids: list[int],
     if not new or not ids:
         return []
     for n in ids:
-        before = [(c["sha"], c["title"]) for c in reversed(cs[:i]) if GREEN.match(c["title"])] + _greens(root, _git(root, "rev-parse", base).strip())
-        green = next((s for s, title in before if _has(title, n)), None)
+        green = next((s for s, title in _greens(root, f"{sha}^") if _has(title, n)), None)
         if not green or _tests(root, f"{sha}^", n, is_test) != _tests(root, green, n, is_test):
             return []
     return new

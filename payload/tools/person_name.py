@@ -22,8 +22,8 @@ TABLE = {
     "決まっていない": (r"tbd|todo|n/a|na|none|null|ok|yes|done|auto|system|未定|未記入|未確認|保留|な?無?し|承認(済み?)?|済み?|はい|自動.*|だれか|誰か|自分|私|someone|anyone", None),
     "道具か AI の名前": (r"claude.*|devin|bot|assistant|lead|loop-main|(案件)?リード|担当|統括|オーケストレーター",
                   rf"(?<![A-Za-z])(AI|{_TOOLS})(?![a-z])|\[bot\]|[-_]bot$|エージェント|人工知能"),
-    "役割の名前": (rf".*(({_WORK})者|担当|リーダー|リード|オーナー|統括|マネー?ジャー?|レビュー?アー?|レビュワー|エンジニア|デザイナー|プログラマー?|発注元|発注側|受注側|開発側|客先|顧客|お客様)|(.*の)?({_TITLE})"
-              r"|p[mlo]|pmo|人|本人|人間|承認した人|human|person|user|owner|admin|manager|leader|engineer|developer|tester|customer|client|reviewer|approver|root", None),
+    "役割の名前": (rf".*(({_WORK})者|担当|リーダー|リード|オーナー|統括|マネー?ジャー?|レビュー?アー?|レビュワー|エンジニア|デザイナー|プログラマー?|発注元|発注側|受注側|開発側|客先|顧客|お客様|チーム)|(.*の)?({_TITLE})"
+              r"|p[mlo]|pmo|人|本人|人間|承認した人|human|person|user|owner|admin|manager|leader|engineer|developer|tester|customer|client|reviewer|approver|root|team", None),
 }
 ROLE = "役割の名前"
 

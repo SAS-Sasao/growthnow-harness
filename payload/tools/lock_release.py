@@ -283,29 +283,48 @@ def lost(root: pathlib.Path, real: str | None, name: str, gone: dict[str, str], 
     return gone
 
 
-def history(root: pathlib.Path, commits: list[tuple[int, str]], base: str) -> tuple[list[tuple[str, str]], list[tuple[int, str, set[str]]]]:
+def history(root: pathlib.Path, commits: list[tuple[int, str]], base: str, code: list[str]) -> tuple[list[tuple[str, str]], list[tuple[int, str, set[str]]]]:
     """確定の一覧を変えたコミット [(何番目, sha)]（古い順）ごとに、確定から外した物を見る。返すのは (承認の無い外し方 [(sha, 中身)], 人の承認で外した物 [(何番目, 一覧, ファイル)])。"""
     rows = approvals(root, base)
     taken, free = removals(root, commits, base, rows)
     errors = [(sha, f"確定の一覧 {name} で、" + reason_of(root, rows, name, left)) for sha, name, left in taken]
-    errors += planted(root, base)
+    errors += planted(root, base, code)
     for name, doc in locks_at(root, "HEAD").items():
         if doc and (why := stale(root, base, name, doc)):
             errors.append((test_lock.git(root, "log", "-1", "--format=%H", "--", f"{test_lock.LOCKS}/{name}.json").stdout.strip(), why))
     return errors, free
 
 
-def planted(root: pathlib.Path, base: str) -> list[tuple[str, str]]:
-    """一覧に足した指紋が、そのコミットにある試験の中身と違い、その指紋が今も残る物。先に緩めた中身の指紋を書き、後から中身を合わせると、一覧どうしの比べでは見えない。"""
+def planted(root: pathlib.Path, base: str, code: list[str]) -> list[tuple[str, str]]:
+    """一覧に足した指紋が、そのコミットにある試験の中身と違い、その指紋が今も残る物。先に緩めた中身の指紋を書き、後から中身を合わせると、一覧どうしの比べでは見えない。
+    一覧だけを先にコミットし、実装（code は範囲の実装のコミット）より前に同じ中身の試験を入れた形は言わない。"""
     head, out = locks_at(root, "HEAD"), []
     for sha in test_lock.git(root, "rev-list", "--reverse", "--full-history", f"{base}..HEAD", "--", test_lock.LOCKS).stdout.split():
         before = [locks_at(root, p) for p in test_lock.git(root, "rev-parse", f"{sha}^@").stdout.split()]
         for name, doc in locks_at(root, sha).items():
             new = {f: s for f, s in ((doc or {}).get("files") or {}).items() if _holds(head.get(name), f, s) and not any(s == ((b.get(name) or {}).get("files") or {}).get(f) for b in before)}
-            if bad := [f for f, s in new.items() if _print_at(root, sha, f) not in (s, None)]:
-                out.append((sha, f"確定の一覧 {name} に、このコミットにある試験の中身と違う指紋を書いた: {names(bad)}。指紋は手で書かない。"
-                            f"試験を赤を見た中身に戻し、確定し直す: uv run python tools/test_lock.py lock --feature {quoted(name)}"))
+            if bad := [f for f, s in new.items() if _print_at(root, sha, f) not in (s, None) and not _landed(root, base, sha, f, s, code)]:
+                out.append((sha, f"確定の一覧 {name} に、このコミットにある試験の中身と違う指紋を書いた: {names(bad)}。{_rebuild(root, name)}"))
     return out
+
+
+def _landed(root: pathlib.Path, base: str, sha: str, path: str, want: str, code: list[str]) -> bool:
+    """sha が一覧に先に書いた指紋の中身が、その後、実装のコミットより前に入ったか。前にあった試験を消してから書いた形は、入ったと見ない。"""
+    lines = lambda *args: test_lock.git(root, "rev-list", *args).stdout.split()  # noqa: E731
+    if not _print_at(root, sha, path) and lines("-1", "--full-history", sha, "--", path):
+        return False
+    later = lines("--reverse", "--topo-order", "--full-history", "--ancestry-path", f"{sha}..HEAD", f"^{base}", "--", path)
+    came = next((c for c in later if _print_at(root, c, path) == want), None)
+    return bool(came) and not set(code) - set(lines(f"{sha}^@")) - set(lines("--ancestry-path", f"{came}..HEAD"))
+
+
+def _rebuild(root: pathlib.Path, name: str) -> str:
+    """指紋の食い違いから進む手順。コミットの並びの食い違いなので、後のコミットでは直せない。"""
+    now = test_lock.git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    now = quoted(now) if now not in ("", "HEAD") else "<今の枝>"
+    return ("試験と一覧は同じコミットに入れる（指紋は手で書かない）。この枝の上では直せないので、main から枝を作り直し、赤を見直す: "
+            f"git switch -c {now}-2 origin/main → git checkout {now} -- tests（実装の隣に置いた試験は、そのファイルも）→ uv run python tools/red_check.py <試験> --trailer で赤を見て"
+            f"「test: 赤 …」で commit → uv run python tools/test_lock.py lock --feature {quoted(name)} の一覧を commit → git checkout {now} -- . で残りを戻し「feat: 緑 UT-…」で commit")
 
 
 def _print_at(root: pathlib.Path, rev: str, path: str) -> str | None:

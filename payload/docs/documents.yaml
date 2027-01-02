@@ -2582,8 +2582,7 @@ documents:
     due: [リリース, 移行]
     feeds: [{to: DOC-O11, what: 引き渡すソースの全件と規模, late: true}]
     file_name: プログラム一覧
-    stage: 実装
-    wbs_phase: 詳細設計
+    stage: 運用保守   # WBS では、引継ぎ一覧と同じく稼働の前に作る 1 行にする
     formats: [xlsx]
     template: 自前の様式（業務機能ごとの一覧と関連図）   # tools/program_book.py
     xlsx: programs

@@ -106,3 +106,6 @@ def test_外した物は_理由ごとの本数を_check_がいつも出す(tmp_p
     line = next((x for x in out.splitlines() if "外すと決めた物の理由" in x), "")
     assert code == 0 and "開発の道具として配った物 2" in line, out
     assert all(f"{w} {sum(1 for v in why.values() if v == w)}" in line for w in set(why.values())), (line, why)
+    put(root, {"src/app/domain/order.py": '"""受注。"""\nLIMIT = 1\nMORE = 2\n'})               # ずれて止まるときも出す
+    code, out = tool(root, "check")
+    assert code == 1 and "開発の道具として配った物 2" in out, out

@@ -46,7 +46,7 @@ COMPILED = DEFINITION.replace(".yaml", ".json")
 SYNC = ".harness/lock.yaml"
 LOCAL, PYTEST = ".claude/settings.local.json", "pyproject.toml"                  # 守りに効く欄だけを見る
 OWN = (".claude/commands/*", "script/gn/*", ".mcp.json", "CODEOWNERS", DEFINITION, DEFINITION.replace(".yaml", ".yml"), COMPILED, SYNC)        # そこに無い物
-EXECUTES = ("tools/", ".claude/hooks/", ".claude/settings", "docker/", ".devcontainer/", "Dockerfile", "compose.yaml", "script/gn/", "docs/02-design/")      # 走る物を決める所
+EXECUTES = ("tools/", ".claude/hooks/", ".claude/settings", "docker/", ".devcontainer/", "Dockerfile", "compose.yaml", "script/gn/", "docs/02-design/", quick.ACTIVE)      # 走る物と、走らせてよいかを決める所
 QUIET = frozenset("git echo printf cat ls head tail grep wc mkdir touch cp mv sort uniq diff cd pwd date true test stat basename dirname".split())      # ほかのコードを走らせない命令
 PARENTS = (".", ".claude", ".harness", "script", "docs", "docs/00-project", TL.LOCKS, "docs/02-design", "docs/02-design/00-architecture",
            "templates", "templates/standards", "src", "tests")

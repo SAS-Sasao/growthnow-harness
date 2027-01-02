@@ -1229,9 +1229,10 @@ def shared_part_ids(repo: Repo) -> set[str]:
 def own_screens(root: pathlib.Path) -> list[str]:
     """作り方の定義で、案件が自分で書いた画面の部品（共有の部品の置き場所を持つ物）。使えない定義は stack.py check が言う。"""
     import own_definition
+    from stacks import definition
     try:
         g = own_definition.own(root)
-    except Exception:
+    except definition.DefinitionError:
         return []
     return [c.id for c in g.d.components if "bundle" not in c.data and (c.data.get("screens") or {}).get("shared")] if g else []
 

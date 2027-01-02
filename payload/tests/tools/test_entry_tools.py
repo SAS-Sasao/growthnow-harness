@@ -163,7 +163,7 @@ def test_対話で任せた間も見る(full):
 def test_照らす物が無ければ起こさない(full, tmp_path):
     """hook のファイル・main の記録・この案件の外の入口。"""
     other = tmp_path / "other"
-    shutil.copytree(full, other, symlinks=True)
+    shutil.copytree(full, other, symlinks=True, ignore=shutil.ignore_patterns("ran"))
     mode = {"GROWTHNOW_LOOP": "1"}
     assert not real(full, f"{PY} {TOOL} --root '{other}' prepare", **mode)[0] and not (other / "ran").exists()
     assert not real(full, f"{PY} tools/stacks/launch.py hold 1 '{other}/script/gn/api/setup'", **mode)[0] and not (other / "ran").exists()

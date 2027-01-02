@@ -35,6 +35,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import partner_mock as PM  # noqa: E402
 
 READY = 90        # 起きるまで待つ秒
+STOP = 120        # 1 組を止めるのを待つ秒
 SLOW_MS = 1500    # 足す遅延
 SHORT = 3.0       # 時間切れの見本を待つ秒（見本の 60 秒より短い）
 HOLE = re.compile(r"\{[^}]+\}")
@@ -55,7 +56,7 @@ class Group:
 
     def compose(self, *args: str, timeout: int = 300) -> subprocess.CompletedProcess:
         return subprocess.run(["docker", "compose", "-f", str(self.root / PM.COMPOSE), *args], env=os.environ | self.env,
-                              capture_output=True, text=True, timeout=timeout)
+                              capture_output=True, text=True, timeout=timeout, start_new_session=True)      # Ctrl+C で、止める命令まで止めない
 
 
 def free_ports(n: int) -> list[int]:
@@ -304,6 +305,33 @@ class Try:
         return {f.relative_to(out).as_posix() for f in out.rglob("*")}
 
 
+def stop(up: list[Group]) -> list[str]:
+    """起こした組を全部止める。1 組の失敗・時間切れで抜けずに次へ進み、残った組の名前を、止める命令と一緒に出して返す。"""
+    left, told = [], []
+    for g in up:
+        why = ""
+        try:
+            r = g.compose("down", "--volumes", "--remove-orphans", timeout=STOP)
+            why = r.stderr[-400:] or f"終わりの値 {r.returncode}" if r.returncode else ""
+        except (OSError, subprocess.SubprocessError) as e:
+            why = f"{type(e).__name__}（{STOP} 秒まで待った）"
+        try:
+            p = subprocess.run(["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={g.name}"], capture_output=True, text=True, timeout=30)
+            why = why or (f"残った物 {' '.join(p.stdout.split())}" if p.stdout.strip() else "" if p.returncode == 0 else "残った物があるかを確かめられない")
+        except (OSError, subprocess.SubprocessError):
+            why = why or "残った物があるかを確かめられない"
+        if why:
+            left.append(g.name)
+            told.append(f"違った  {g.name}: 止められなかった → {why}\n  手で止める: docker compose -p {g.name} down --volumes --remove-orphans")
+        else:
+            told.append(f"合った  {g.name}: 止めた")
+    try:
+        print("\n".join(told), flush=True)      # 全部を止めてから出す（端末を閉じた後は、出す所で誤りになる）
+    except OSError:
+        pass
+    return left
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".")
@@ -312,8 +340,11 @@ def main(argv=None) -> int:
     if lacks:
         print(f"partner_mock_try: {'・'.join(lacks)} が無いので始められない")
         return 2
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))      # 途中で止められても、下の finally で自分の組を止める
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    for s in signals:      # 途中で止められても・端末を閉じられても、下の finally で自分の組を止める
+        signal.signal(s, lambda n, _: sys.exit(128 + n))
     up: list[Group] = []
+    left: list[str] = []
     with tempfile.TemporaryDirectory(prefix="partner-mock-", ignore_cleanup_errors=True) as tmp:
         work = pathlib.Path(tmp)
         pair = groups(pathlib.Path(a.root), work)
@@ -324,11 +355,11 @@ def main(argv=None) -> int:
         try:
             t.run(*pair, up)
         finally:
-            for g in up:
-                r = g.compose("down", "--volumes", "--remove-orphans")
-                t.see(f"{g.name}: 止めた", r.returncode == 0, r.stderr[-400:])
-    print(f"partner_mock_try: {t.n} 件のうち 違った {t.bad} 件")
-    return 1 if t.bad else 0
+            for s in signals:      # 止めている間は、もう 1 度の合図で抜けない
+                signal.signal(s, lambda *_: None)
+            left = stop(up)
+    print(f"partner_mock_try: {t.n} 件のうち 違った {t.bad} 件" + (f"。止められなかった組: {'・'.join(left)}" if left else ""))
+    return 1 if t.bad or left else 0
 
 
 if __name__ == "__main__":

@@ -88,6 +88,11 @@ KNOWN = re.compile(r"1\s*(?:回|ファイル)(?:\s*あたり)?|ファイル形�
                    r"|呼び出される|呼び出す|呼ばれる|呼ぶ|届く|照会する|照会|問い合わせる|経由|口|です|とする|する|から|[のはがをでにと]|[\s「」:/]", re.I)
 
 
+FIELDS = {"direction", "method", "format", "frequency", "note", "fields", "retry", "path"}      # 読む欄
+SKIPPED = {"id", "name", "partner", "fn", "inquiry", "decided_by", "apis", "rerun", "status",   # 模擬の中身に効かない欄
+           "errors"}                                                                             # 要る観点にだけ使う（中の数は読まない）
+
+
 def readings(itf: dict) -> list[dict]:
     """原本の文（方式・形式・頻度・備考）を句に分けて読む。[{field, text, hits: [(項目, 値)], clean}]。
     clean は、知らない語が残らず、欄に未定・仮・候補の語も無い句。"""
@@ -308,6 +313,9 @@ def judged(itf: dict, needs: list[str]) -> tuple[list[dict], list[dict]]:
     label = "ファイルの受け渡し" if kind == "sftp" else "API"
     put(kind_ok, "模擬の種類", label, "方式（method）が、ファイルか API のどちらか 1 つに読めない", method)
     put(way in DIRECTIONS, "向き", "受ける" if "受" in way else "送る", f"向き（direction）が {'・'.join(DIRECTIONS)} のどちらでもない", way)
+    named = ("key", "path") if kind == "sftp" else ()      # ファイルの IF で、置き場とファイルの名前を書く欄
+    if left := [k for k, v in itf.items() if v and k not in FIELDS | SKIPPED | set(named)]:
+        put(False, "読めない欄", "模擬に入れていない", f"道具が読まない欄（{'・'.join(left)}）に書いてある")
     enc, enc_ok = encoding_of(itf)
     (codecs, _, codec_text), (boms, _, bom_text) = said(rows, "codec"), said(rows, "bom")
     enc_text = "／".join(dict.fromkeys(x for x in (codec_text, bom_text) if x))
@@ -315,6 +323,8 @@ def judged(itf: dict, needs: list[str]) -> tuple[list[dict], list[dict]]:
         used.add("way")
         vals, ok, text = said(rows, "way")
         put(ok, "受け渡しの手段", "SFTP（相手の側の置き場）", "受け渡しの手段が SFTP と読めない（FTP・共有フォルダなどの模擬は作らない）", text or method)
+        names = "／".join(_s(itf.get(k)) for k in named if itf.get(k))
+        put(not names, "置き場とファイルの名前", f"/{_s(itf.get('id'))} の下。受ける見本は normal.csv など", "置き場とファイルの名前は、模擬の決まった名前を使う", names)
         put(enc_ok, "文字コード", enc, "文字コードが 1 つに決まらないか、UTF-8 の BOM の有無が書いていないか、この道具で作れない", enc_text)
         if "受" not in way:
             return read, out   # 送る IF は置き場を空けて待つだけで、中身を作らない
@@ -421,7 +431,7 @@ def plan(items: list[dict]) -> list[dict]:
             cases.append({"aspect": a, "name": f"{iid} {a}", "how": how or "（起こし方を決めて README に足す）"})
         out.append({"id": iid, "name": _s(itf.get("name")), "mock": mock, "direction": _s(itf.get("direction")),
                     "encoding": enc, "encoding_decided": decided, "port": port, "cases": cases, "itf": itf, "needs": needs, "read": read, "assumed": assumed,
-                    "unused": [r["text"] for r in readings(itf) if r["field"] == "note" and not r["clean"]]})
+                    "unused": [r["text"] for r in readings(itf) if r["field"] in ("note", "frequency") and not r["clean"]]})
     for p in (apis := [p for p in out if p["mock"] == "wiremock"]):
         if same := [q["id"] for q in apis if q is not p and _same_request(p["itf"], q["itf"])]:
             p["assumed"].append({"item": "要求の見分け", "value": "後から読んだ対応が当たる", "why": f"{'・'.join(same)} と同じ要求になり、どちらの応答が返るか決まらない"})
@@ -548,7 +558,7 @@ def _readme(plans: list[dict]) -> str:
                   "| 観点 | 起こし方 |", "|---|---|", *[f"| {c['aspect']} | {c['how']} |" for c in p["cases"]], "",
                   "原本から読んだ値（読み違いが無いか、元の文と見比べる）:", "", "| 項目 | 読んだ値 | 元の文 |", "|---|---|---|",
                   *[f"| {a['item']} | {_cell(a['value'])} | {_cell(a['source'])} |" for a in p["read"]], "",
-                  *([f"備考のうち、模擬に入れていない文: {'／'.join(p['unused'])}", ""] if p["unused"] else [])]
+                  *([f"備考と頻度のうち、模擬に入れていない文: {'／'.join(p['unused'])}", ""] if p["unused"] else [])]
     return "\n".join(lines)
 
 
@@ -597,12 +607,12 @@ def build(out: pathlib.Path, items: list[dict], compose: pathlib.Path, project: 
     tox = [{"name": p["id"], "listen": f"0.0.0.0:{p['port']}", "upstream": "sftp:22" if p["mock"] == "sftp" else "wiremock:8080",
             "enabled": True} for p in plans if p["mock"] != "caller"]
     doc = {"name": project_name(project), "services": services}
-    sent = [p["id"] for p in sftp if "受" not in p["direction"]]
+    keep = {p["id"]: sorted(f.name for f in files if f.parent == out / p["id"]) for p in sftp}
     files |= {compose: ("# tools/partner_mock.py が作った（手で直さない）\n" + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)).encode("utf-8"),
               out / "toxiproxy.json": _json(tox), out / "README.md": (_readme(plans) + "\n").encode("utf-8"), out / "wiremock/mappings/.keep": b"",
               out / "wiremock/__files/.keep": b"",        # 無いと、起こした WireMock が自分で作り、Git に入る置き場に余計な物が残る
               out / ".gitattributes": b"* -text\n",      # 改行も見本の中身なので、Git に変えさせない
-              out / ".gitignore": "".join(["# 送る IF の置き場に、こちらのアプリが置いた物は入れない\n", *(f"/{i}/*\n!/{i}/.keep\n" for i in sent)]).encode("utf-8")}
+              out / ".gitignore": "".join(["# 置き場にアプリが置いた物と、取り込んで移した見本は入れない\n", *(f"/{i}/*\n" + "".join(f"!/{i}/{n}\n" for n in ns) for i, ns in keep.items())]).encode("utf-8")}
     names = {f.relative_to(out).as_posix() for f in files if f.is_relative_to(out)}
     return plans, files | {out / MADE: ("\n".join(sorted(names)) + "\n").encode("utf-8")}
 
@@ -623,26 +633,36 @@ def _rows_of(repo) -> list[dict]:
 
 
 def drift(repo) -> list[tuple[str, str]]:
-    """[(場所, 中身)]。作ってある模擬が、今の原本から作り直した物と違う所。模擬を作っていない案件は空。
-    作った物は試験の確定の指紋から外れるので、手で期待に合わせて書き換えた模擬をここで止める。
-    受ける IF の見本は、アプリが取り込んで消すので、無いことは食い違いにしない。"""
+    """[(場所, 中身)]。模擬の置き場の中身が、今の原本から作り直した物と、ファイルの集まりごと同じか。模擬を作っていない案件は空。
+    作った物は試験の確定の指紋から外れるので、手で期待に合わせて書き換えた・足した模擬をここで止める。通すのは、アプリが動いて変わる所だけ:
+    受けるファイルの IF の見本を取り込んで消した・移した（中身が作った見本と同じ物だけ）・送るファイルの IF の置き場に置いた。"""
     out, compose = repo.root / OUT, repo.root / COMPOSE
-    if not (out / MADE).exists() and not compose.exists() and not (out / "README.md").exists():
-        return []
+    now = {f for f in out.rglob("*") if f.is_symlink() or f.is_file()}
+    dirs = {"wiremock", *(_s(x.get("id")) for x in _rows_of(repo))}
+    if not compose.exists() and not any(f.relative_to(out).parts[0] in dirs or re.match(r"IF-\d", f.relative_to(out).parts[0]) or f.name in (MADE, "toxiproxy.json") for f in now):
+        return []      # 手で README だけを置いた案件も、作っていないと見る
     again = "原本（interfaces.yaml）から作り直した物と違う模擬。手で直さず、原本を直して uv run python tools/partner_mock.py write で作り直す"
     try:
         plans, files = build(out, _rows_of(repo), compose, repo.project)
     except SystemExit as e:
         return [(OUT, f"{e}。模擬を作り直せない")]
-    used = {out / p["id"] for p in plans}
-    bad = []
+    sent = {out / p["id"] for p in plans if p["mock"] == "sftp" and "受" not in p["direction"]}
+    taken = {out / p["id"]: {body for f, body in files.items() if f.parent == out / p["id"]} for p in plans if p["mock"] == "sftp" and "受" in p["direction"]}
+    bad: dict[str, list[pathlib.Path]] = {"中身が違う": [], "足りない": [], "道具が作っていない（人の見本は tests/external/ の試験の側に置く）": []}
+    differ, lack, extra = bad.values()
     for f, body in files.items():
-        now = f.read_bytes() if f.is_file() else None
-        if f == compose and now is not None:
-            now = now.replace(b"\r\n", b"\n")
-        if now != body and not (now is None and f.parent in used):
-            bad.append(f.relative_to(repo.root).as_posix())
-    return [(bad[0], f"{again}: {', '.join(bad[:5])}{f' ほか {len(bad) - 5} 件' if len(bad) > 5 else ''}")] if bad else []
+        if not f.is_file():
+            if f.parent not in taken:
+                lack.append(f)
+        elif f.is_symlink() or (f.read_bytes().replace(b"\r\n", b"\n") if f == compose else f.read_bytes()) != body:
+            differ.append(f)
+    for f in sorted(now - set(files)):
+        home = out / f.relative_to(out).parts[0]
+        if f.is_symlink() or not (home in sent or home in taken and f.read_bytes() in taken[home]):
+            extra.append(f)
+    rows = [f"{why}: {', '.join(f.relative_to(repo.root).as_posix() for f in fs[:5])}{f' ほか {len(fs) - 5} 件' if len(fs) > 5 else ''}" for why, fs in bad.items() if fs]
+    first = next((fs[0] for fs in bad.values() if fs), None)
+    return [(first.relative_to(repo.root).as_posix(), f"{again}。{'。'.join(rows)}")] if first else []
 
 
 def main(argv=None) -> int:
@@ -672,7 +692,7 @@ def main(argv=None) -> int:
             for x in p["read"]:
                 print(f"  - 読んだ: {x['item']} = {x['value']}（元の文「{x['source']}」）")
             for x in p["unused"]:
-                print(f"  - 備考のうち模擬に入れていない文: {x}")
+                print(f"  - 備考と頻度のうち、模擬に入れていない文: {x}")
         for x in p["assumed"]:
             print(f"  - 仮: {x['item']} = {x['value']}（{x['why']}）")
     if a.cmd == "write":

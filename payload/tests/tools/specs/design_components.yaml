@@ -64,3 +64,4 @@ check:
   - {id: DC-UT-49, what: キューの要素も数える, case: kind_queue, code: D26, level: info, says: まとまり2}
   - {id: DC-UT-50, what: 短い名前で書いた container は構成要素に当たる, case: by_label, code: null}
   - {id: DC-UT-51, what: 削除のモジュールは書き忘れに数えない, case: removed_module, code: null}
+  - {id: DC-UT-52, what: 欄の名前 agreement の打ち間違いは知らせる（2 行が黙って抜けるため）, case: misspelled_key, code: D5, level: info, says: agreemnt}

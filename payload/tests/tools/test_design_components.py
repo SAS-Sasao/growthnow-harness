@@ -190,6 +190,7 @@ def check_files(name) -> dict:
         "kind_queue": lambda: project(containers=two, modules=[None, None], kinds=("api", "queue")),
         "by_label": lambda: project(containers=[{"name": "api", "label": "業務の API"}, {"name": "job", "label": "夜間の処理"}], modules=two, kinds=places),
         "removed_module": lambda: project(containers=two, modules=["業務の API", "夜間の処理", "削除"], kinds=places),
+        "misspelled_key": lambda: {**project(interface={"method": "gRPC", "agreemnt": grpc["agreement"]}), **proto},
     }[name]()
 
 
@@ -224,6 +225,40 @@ def test_取り決めのファイルの場所が絶対パスなら知らせる(t
 def test_知らせるだけの指摘は設計の承認でも止めない(tmp_path, name):
     got = findings(make(tmp_path, check_files(name)), "spec")
     assert [(i["code"], i["level"]) for i in got] == [("D26", "info")], got
+
+
+# 欄の名前の打ち間違いは、名前の形から推し量る。答えの分かっている入力を機械で作って照らす
+def one_typo(word: str) -> set[str]:
+    """1 字の抜け・余り・書き違いと、隣の 2 字の入れ替え。"""
+    chars = "abcdefghijklmnopqrstuvwxyz_-"
+    out = {word[:k] + word[k + 1:] for k in range(len(word))}
+    out |= {word[:k] + c + word[k:] for k in range(len(word) + 1) for c in chars}
+    out |= {word[:k] + c + word[k + 1:] for k in range(len(word)) for c in chars}
+    out |= {word[:k] + word[k + 1] + word[k] + word[k + 2:] for k in range(len(word) - 1)}
+    return out - {word}
+
+
+def misspelled(tmp_path, row: dict) -> list[str]:
+    """row の欄を 1 つのつなぎの行に足して検査し、打ち間違いとして知らされた名前を返す。設計の承認でも止めないことも見る。"""
+    root = make(tmp_path, project(interface=row))
+    got = [i for i in spec_check.run(root, "spec", False).items if i["rule"] == "D5.打ち間違い"]
+    assert {i["level"] for i in got} <= {"info"}
+    return sorted(re.search(r"欄「(.*?)」", i["msg"]).group(1) for i in got)
+
+
+def test_agreement_の_1_字の打ち間違いは_どれも知らせる(tmp_path):
+    typos = one_typo("agreement") | {"Agreement", "AGREEMENT", "agrement_", "aggreements"}
+    assert misspelled(tmp_path, dict.fromkeys(typos, "x")) == sorted(typos)
+
+
+def test_今ある欄と似た語の欄は_打ち間違いにしない(tmp_path):
+    base = pathlib.Path(__file__).resolve().parents[2]
+    blank = yaml.safe_load((base / "templates/blank/原本/docs/02-design/03-interfaces/interfaces.yaml").read_text(encoding="utf-8"))
+    row = {k: v for k, v in blank["items"][0].items() if k != "id"}
+    assert "agreement" in row and len(row) > 10
+    similar = {"agreement_id", "agreement_file", "agreed_on", "agreed_with", "argument", "arrangement", "amendment",
+             "management", "assignment", "attachment", "acknowledgement", "environment", "payment", "取り決め"}
+    assert misspelled(tmp_path, {**dict.fromkeys(similar, "x"), **row}) == []
 
 
 def test_空の見本は_構成要素の列が出る形で_名前が方式と合う():

@@ -78,15 +78,16 @@ model: opus
 
 ### 任せる
 
-1. 任せる範囲（どのチーム・どこまで）と止める条件（`lead_authority.py show` の下の上限）を復唱し、人の同意を得る
-2. 回し方を選んでもらう
+1. `uv run python tools/after_guard.py check` を打つ。違いが残っていれば、任せる前に人に見せ、正しければ人に会話の外の端末で `uv run python tools/after_guard.py accept パス` を打ってもらう（残したまま任せると、その間は試験が 1 度も走らない）
+2. 任せる範囲（どのチーム・どこまで）と止める条件（`lead_authority.py show` の下の上限）を復唱し、人の同意を得る
+3. 回し方を選んでもらう
    - **推す: 別の作業の木で道具が回す**: `git worktree add ../<リポジトリ名>-lead -b lead/tree origin/main` → そのフォルダで `uv sync` → `uv run python tools/lead_run.py`。時間・費用・失敗の回数はモデルの外で止まる。打つのは人
    - このセッションで続ける: 変更中の記録をコミットし、`git rev-parse HEAD` の値を `.claude/state/lead/base` に書く（ここより後の答えは、承認者の PR のコメントで確かめる）。次に `.claude/state/lead/active` を作る（守りの hooks が効き始める）。`references/tick.md` を 1 作業ずつ繰り返す。上限は外から強制されないと伝える
-3. 記録の PR（枝 `lead/records`）が無ければ、`references/tick.md`「記録の枝」のとおりに開く
+4. 記録の PR（枝 `lead/records`）が無ければ、`references/tick.md`「記録の枝」のとおりに開く
 
 ### 戻り
 
-1. `.claude/state/lead/active` があれば、人に `! rm .claude/state/lead/active` と打ってもらう（案件リードの命令が動いていない時に。案件リードは消せず、命令で消えたときは `after_bash` が止めて人に聞く。印が残っている間は守りが効き続け、答えも PR のコメントでしか書けない）。別の作業の木で回っているなら、そこに `.claude/state/lead/stop` を作って止める
+1. `.claude/state/lead/active` があれば、人に `! rm .claude/state/lead/active` と打ってもらう（案件リードの命令が動いていない時に。案件リードは消せず、人が戻ったと分からないまま消えたときは `after_bash` が止めて人に聞く。人が言葉だけで「戻った」と言ったときは、先に `/lead 戻り` と打ってもらう。印が残っている間は守りが効き続け、答えも PR のコメントでしか書けない）。別の作業の木で回っているなら、そこに `.claude/state/lead/stop` を作って止める
 2. 記録の枝を取り込み、`uv run python tools/lead_brief.py inbox` を見る。記録の PR があれば `uv run python tools/lead_brief.py collect --pr <番号>`
 3. 「聞きたいこと」を AskUserQuestion で 4 件ずつ聞く。「決めたこと」は一覧で見せて、覆すものだけ選んでもらう
 4. 答えを受け箱に書く（`status: 回答済`・`answer`・`answered_by: 対話`）。案件の決定は `decisions.yaml` に書き写し（`basis` に IB の ID）、`反映済` にする。覆すと言われた判断は `undo` の手順を次の作業に積む

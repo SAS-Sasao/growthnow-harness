@@ -14,6 +14,7 @@ Edit・Write・読む命令・取り込みをやめる命令は、いつも通�
 Git の取り込みと切り替え（取り寄せた物・前からあった物と一致）・stash にある物・書いてよい担当の書き込み・実行の印を足す。
 違いはパスで数え、元に戻るか、上のどれかで説明が付くか、人が accept するまで残る。
 控えは .git/growthnow-after/（消えた・壊れたら、前に見た commit から作り直して比べる）。
+docker の類（policy.json で環境の担当だけが書く所と、根の compose）は止めない。人がいない間に変わった物の名前を、終わりと PR の本文に出す。
 限り: 控えと印（.claude/state/）をそろえて作り替える動き・控えの速い道（quick）だけを合う形に作り替える動き・1 つの命令の中で変えて走らせて元に戻す動き・
 別の写しで書いて遠隔に送ってから取り寄せた物・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
 案件が test_lock.py や _common.py を変えていると、同期は前の版を残す。ここでは新しい名前を求めない。
@@ -26,6 +27,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -46,7 +48,8 @@ COMPILED = DEFINITION.replace(".yaml", ".json")
 SYNC = ".harness/lock.yaml"
 LOCAL, PYTEST = ".claude/settings.local.json", "pyproject.toml"                  # 守りに効く欄だけを見る
 OWN = (".claude/commands/*", "script/gn/*", ".mcp.json", "CODEOWNERS", DEFINITION, DEFINITION.replace(".yaml", ".yml"), COMPILED, SYNC)        # そこに無い物
-EXECUTES = ("tools/", ".claude/hooks/", ".claude/settings", "docker/", ".devcontainer/", "Dockerfile", "compose.yaml", "script/gn/", "docs/02-design/", quick.ACTIVE)      # 走る物と、走らせてよいかを決める所
+COMPOSE = (":(glob)compose*.y*ml", ":(glob)docker-compose*.y*ml")          # 根の compose の別名（docker compose が自動で重ねる物）
+EXECUTES = ("tools/", ".claude/", "script/gn/", "docs/02-design/", quick.ACTIVE)      # 走る物と、走らせてよいかを決める所
 QUIET = frozenset("git echo printf cat ls head tail grep wc mkdir touch cp mv sort uniq diff cd pwd date true test stat basename dirname".split())      # ほかのコードを走らせない命令
 PARENTS = (".", ".claude", ".harness", "script", "docs", "docs/00-project", TL.LOCKS, "docs/02-design", "docs/02-design/00-architecture",
            "templates", "templates/standards", "src", "tests")
@@ -212,9 +215,11 @@ class Guard:
             own = [a.split() for a, _, msg in (r.partition("\t") for r in rows[-500:]) if MADE.match(msg)]
             for c in [a[1] for a in own if int(a[-2]) >= self.was["since"] and a[1] not in self.was["heads"]][-50:]:
                 names = [os.fsdecode(n) for n in (self.git("diff-tree", "-r", "-c", "-z", "--root", "--no-commit-id", "--name-only", c) or b"").split(b"\0")]
+                held = tuple(n for n in names if n in self.held)
+                at = self.tree(c) | (self.tree(c, held) if held else {})          # 1 本ずつ聞かない
                 for n in names:
                     if n in self.held or n == PYTEST or self.watched(n):
-                        fp = self.tree(c, (n,) if n in self.held else ()).get(n)
+                        fp = at.get(n)
                         if fp not in self.was["seen"].get(n, []) and fp != self.was["good"].get(n, ["", ""])[1]:
                             self._made.setdefault(n, set()).add(fp)
         return self._made
@@ -346,17 +351,25 @@ class Guard:
         self.was["area"] = globs
 
     def area(self) -> list[str]:
-        """見る範囲。人がいない間に書く道具を止めている所（権限の表の W11 と、policy.json の環境の担当だけが書く所）と、この守りだけの物。権限の表は、認めた版で読む。"""
+        """見る範囲。人がいない間に書く道具を止めている所（権限の表の W11）と、この守りだけの物。環境の担当だけが書く所（policy.json。docker の類）は、止めずに知らせる（notes）。権限の表は、認めた版で読む。"""
         fp = self.was["snap"].get(AUTHORITY)
         if not self.was["rows"] or self.was["rows"][0] != fp:
             text = os.fsdecode((self.git("cat-file", "blob", fp.split()[1]) if fp else None) or (self.root / AUTHORITY).read_bytes())
             self.was["rows"] = [fp, re.findall(r"(?m)^\s+- (\S+)", re.search(r"(?ms)^  W11:.*?^      write:\n(.*?)^      bash:", text).group(1))]
         pol = json.loads((HERE.parent / POLICY).read_text(encoding="utf-8"))
         env = [g for g in pol["agents"]["env-engineer"] if not g.startswith("src/") and g not in pol["dependencies"]["paths"]]
-        globs = [g for g in dict.fromkeys([*OWN, *self.was["rows"][1], *env]) if g != LOCAL]
+        globs = [g for g in dict.fromkeys([*OWN, *self.was["rows"][1]]) if g != LOCAL]
+        self.notice = (*[g.removesuffix("/*") for g in env if g not in globs], *COMPOSE)
         self.trees_in, self.files_in = [g[:-2] for g in globs if g.endswith("/*")], {g for g in globs if not g.endswith("/*")}
         self.under = tuple(t + "/" for t in self.trees_in)
         return globs
+
+    def notes(self, base: str = "") -> list[str]:
+        """この枝で変わった docker の類（止めずに、名前だけを知らせる）。比べる相手は、取り込み先と分かれた所。"""
+        base = base or self.line("rev-parse", "-q", "--verify", "origin/HEAD") or self.line("rev-parse", "-q", "--verify", "origin/main")
+        base = base and self.line("merge-base", base, "HEAD") or "HEAD"
+        rows = [self.git(*a, "-z", *more, "--", *self.notice) or b"" for a, more in ((("diff", "--name-only"), (base,)), (("ls-files", "-o"), ("--exclude-standard",)))]
+        return sorted({os.fsdecode(x) for x in b"".join(rows).split(b"\0") if x})
 
     def names(self, folder: str) -> list[str]:
         try:
@@ -624,14 +637,17 @@ class Guard:
             self.was["open"][p] = {**row, "what": b["what"]}
         self.was["open"] |= {p: row for p, row in was.items() if p in wait}
 
-    def entrust(self, began: dict) -> None:
-        """人がいない間の印が、命令の間に消えた・変わったか。命令が動く前の印と比べる。命令の外で外れたのなら、人が終えた。"""
-        w, now = self.was, quick.sign()
-        before = next((r["active"] for r in [began, *self.running()] if r.get("active") and r["active"] != now), "")
-        if before and not w["lost"]:
-            w["lost"] = before
-        elif w["active"] and not now and not w["lost"]:
-            self.news.append(f"人がいない間の印（{quick.ACTIVE}）が外れた。ここからは、人がいる会話として見る。外した覚えがなければ、印を作り直す")
+    def entrust(self) -> None:
+        """人がいない間の印が消えた・変わったか。誰が外したかは分からないので、人が戻った跡（hook の turn）が無ければ、無人のまま止めて聞く。"""
+        w, now, back = self.was, quick.sign(), self.kept / quick.BACK
+        if now and not w["active"]:                             # 任せ始めた。前に戻った跡は、もう使わない
+            back.unlink(missing_ok=True)
+        if w["active"] not in ("", now) and not w["lost"]:
+            w["lost"] = w["active"]
+        if w["lost"] and not now and back.exists():
+            w["lost"] = ""
+            back.unlink()
+            self.news.append(f"人がいない間の印（{quick.ACTIVE}）が外れた。ここからは、人がいる会話として見る")
         w["active"] = now
 
     def named(self, path: str) -> int:
@@ -639,12 +655,12 @@ class Guard:
         files = [self.root / INBOX, *(self.root / RECORDS).glob("*.*")]
         return sum(path in x for f in files if f.is_file() for x in f.read_text(encoding="utf-8", errors="replace").splitlines())
 
-    def rights(self, agent: str) -> bool:
-        """書いてよい担当が、命令で書いた物を認める。書いてよいかは guard_write に聞く。認めた物があれば True。"""
-        rows = [b["path"] for b in self.bad if b["how"] == "file" and not b["path"].startswith(TL.LOCKS) and not self.was["open"][b["path"]]["stopped"]
+    def rights(self, agent: str, before: list[str]) -> bool:
+        """書いてよい担当が、命令で書いた物（その命令の前に無く、後に在る違い）を認める。書いてよいかは guard_write に聞く。認めた物があれば True。"""
+        rows = [b["path"] for b in self.bad if b["how"] == "file" and b["path"] not in before and not b["path"].startswith(TL.LOCKS) and not self.was["open"][b["path"]]["stopped"]
                 and not self.was["open"][b["path"]]["told"] and self.now.get(b["path"], "").startswith("100")]
         ok = []
-        for p in rows[:SHOWN]:
+        for p in rows:
             inp = {"hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": str(self.root), "agent_type": agent, "agent_id": agent,
                    "tool_input": {"file_path": str(self.root / p), "content": (self.root / p).read_text(encoding="utf-8", errors="replace")}}
             got = subprocess.run(["bash", ".claude/hooks/run.sh", "guard_write.py"], cwd=HERE.parent, input=json.dumps(inp), capture_output=True, text=True)
@@ -974,17 +990,20 @@ def handle(inp: dict, root: str | None = None, kept: str | None = None) -> dict:
     worker = agent in json.loads((HERE.parent / ".claude/hooks/policy.json").read_text(encoding="utf-8"))["agents"]
     with Turn(g.kept):
         g.load()
-        g.entrust(inp.get("began") or {})
-        alone = lead or os.environ.get("GROWTHNOW_LOOP") == "1" or bool(quick.sign() or g.was["lost"])          # 命令の前の印で決める
+        g.entrust()
+        alone = quick.alone(root) or bool(g.was["lost"])
         if event == "ConfigChange" and not alone:
             return {}
         quick.clear(str(g.kept), inp)
         if event == "PostToolUse" and name in EDITS:
             g.edited = os.path.relpath(os.path.realpath(ti.get("file_path") or ti.get("notebook_path") or "."), root)
         g.look()
-        if event in ("PostToolUse", "PostToolUseFailure") and name == "Bash" and (worker or alone) and g.bad and g.rights(agent):
+        if event in ("PostToolUse", "PostToolUseFailure") and name == "Bash" and (worker or alone) and g.bad and "bad" in inp["began"] and g.rights(agent, inp["began"]["bad"]):
             g.look()
         out = answer(g, event, name, str(ti.get("command") or ""), worker, alone, lead, str(inp.get("session_id")), bool(inp.get("stop_hook_active")))
+        inp["bad"] = [b["path"] for b in g.bad]                 # 命令の前からあった違い。後で、この命令が書いた物と分ける
+        if event == "Stop" and alone and (rows := g.notes()):
+            g.news.append("人がいない間の枝で、docker の類が変わっている（止めてはいない。人が差を見る）:\n" + "\n".join(f"- {clean(p)}" for p in rows))
         g.save()
     return out | ({"systemMessage": "\n".join([*g.news, *([out["systemMessage"]] if "systemMessage" in out else [])])} if g.news else {})
 
@@ -1000,10 +1019,10 @@ def answer(g: Guard, event: str, name: str, cmd: str, worker: bool, alone: bool,
         if not show:
             return {}
         text = f"守る物に違いがある:\n{listed(show)}"
-        cli = f"uv run python {g.kept}/code/tools/after_guard.py" if any(p.startswith(("tools", ".claude/hooks")) for p in show) else CLI         # 道具そのものが違えば、写しの側
-        out = {"systemMessage": f"{text}\n正しい変更なら、会話の外の端末で {cli} accept パス を打つ。戻すなら {cli} restore パス（先に差が出る）"}
+        out = {"systemMessage": f"{text}\n{hand(g.root, show)}"}
         return out if event == "Stop" else out | {"hookSpecificOutput": {"hookEventName": event, "additionalContext": f"{text}\n{ASK}同じ違いでは、もう知らせない"}}
-    free = name in EDITS or name == "Bash" and OPEN.fullmatch(cmd)          # いつも通す
+    own = {p: r for p, r in rows.items() if p in parts(cmd)} if alone and rows and name == "Bash" else {}          # 変わった道具そのものを打つ命令
+    free = name in EDITS or name == "Bash" and OPEN.fullmatch(cmd) and not own          # いつも通す
     for p, r in rows.items() if alone else ():
         if not r["told"] and g.named(p) > r["asked"]:
             r["told"].append("(聞いた)")
@@ -1011,8 +1030,8 @@ def answer(g: Guard, event: str, name: str, cmd: str, worker: bool, alone: bool,
     if event == "ConfigChange":
         ask = {p: r for p, r in ask.items() if p.startswith(".claude/")}
     once = not pre and event not in ("Stop", "TaskCompleted", "ConfigChange")                   # 後ろの知らせは、初めの 1 度だけ
-    if alone and pre and name == "Bash" and not free and not (ask or quiet(cmd)) and (run := {p: r for p, r in rows.items() if p.startswith(EXECUTES)}):
-        return deny(event, lead, f"実行の後の守り: 守りの道具が変わったまま:\n{listed(run)}\n人が認めるまで、試験・部品の入口・道具など、コードを走らせる命令は打たない。git・読む・書くは続けられる。{ASK}")
+    if alone and pre and name == "Bash" and not free and not ask and (run := own or not quiet(cmd) and {p: r for p, r in rows.items() if p.startswith(EXECUTES)}):
+        return deny(event, lead, f"実行の後の守り: 守りの道具が変わったまま:\n{listed(run)}\n人が認めるまで、試験・部品の入口・道具など、コードを走らせる命令は打たない。git・読む・Edit と Write（受け箱も）は続けられる。{ASK}", hand(g.root, run))
     if not ask or pre and free or once and all(r["stopped"] for r in ask.values()) or event == "SubagentStop" and active:
         return {}
     for r in ask.values():
@@ -1020,13 +1039,34 @@ def answer(g: Guard, event: str, name: str, cmd: str, worker: bool, alone: bool,
     where = f"受け箱（{INBOX}）" if lead or not os.environ.get("GROWTHNOW_LOOP") else f"実行の記録（{RECORDS}/ の自分の記録）"
     text = f"実行の後の守り: 守る物に違いがある（命令の書き方に関わらず、結果で見ている）。\n{listed(ask)}\n{ASK}" + (
         f"{where}に、パスの名前を書いて聞くと続けられる（担当は、パスと一緒に呼んだ側へ返す。Edit・Write と読む命令は、今も通る）" if alone else "呼んだ側へ、パスと一緒に返す。同じ違いでは、もう止めない")
+    human = hand(g.root, ask) if alone else ""
     if pre:
-        return deny(event, lead, text)
-    return {"decision": "block", "reason": ("[lead-guard] " if lead else "") + text}
+        return deny(event, lead, text, human)
+    return ({"systemMessage": human} if human else {}) | {"decision": "block", "reason": ("[lead-guard] " if lead else "") + text}
 
 
-def deny(event: str, lead: bool, text: str) -> dict:
-    return {"hookSpecificOutput": {"hookEventName": event, "permissionDecision": "deny", "permissionDecisionReason": ("[lead-guard] " if lead else "") + text}}
+def hand(root: pathlib.Path, rows: dict) -> str:
+    """人に見せる所（知らせ・会話の始め・受け箱・PR）に出す、人が打つ命令。AI に見せる止めた理由には入れない。"""
+    at = os.path.relpath(quick.place(str(root)), root)
+    cli = f"uv run python {at}/code/tools/after_guard.py" if any(p.startswith(("tools", ".claude/hooks")) for p in rows) else CLI          # 道具そのものが違えば、写しの側
+    names = " ".join(shlex.quote(clean(p)) for p in [*rows][:SHOWN])
+    return f"正しい変更なら、人が会話の外の端末で打つ: {cli} accept {names}\n戻すなら: {cli} restore パス（先に差が出る）" + (
+        "\n人が任せるのを終えたのなら、会話で /lead 戻り と打つ" if quick.ACTIVE in rows else "")
+
+
+def parts(cmd: str) -> set[str]:
+    """命令の中の道具と、それが読む部品（import をたどる）のパス。"""
+    out, todo = set(), re.findall(r"tools/\w+\.py", cmd)
+    while todo:
+        if (p := todo.pop()) not in out:
+            out.add(p)
+            text = pathlib.Path(p).read_text(encoding="utf-8", errors="replace") if os.path.isfile(p) else ""
+            todo += [f"{d}/{m}.py" for m in re.findall(r"(?m)^\s*(?:import|from) (\w+)", text) for d in ("tools", ".claude/hooks")]
+    return out
+
+
+def deny(event: str, lead: bool, text: str, human: str = "") -> dict:
+    return ({"systemMessage": human} if human else {}) | {"hookSpecificOutput": {"hookEventName": event, "permissionDecision": "deny", "permissionDecisionReason": ("[lead-guard] " if lead else "") + text}}
 
 
 def quiet(cmd: str) -> bool:
@@ -1051,12 +1091,12 @@ def quiet(cmd: str) -> bool:
     return True
 
 
-def remaining(root: pathlib.Path) -> tuple[dict, list]:
-    """(残っている違い, 人が戻した記録)。守りがまだ動いていない案件では、空。"""
+def remaining(root: pathlib.Path) -> tuple[dict, list, list]:
+    """(残っている違い, 人が戻した記録, 無人の枝で変わった docker の類)。守りがまだ動いていない案件では、空。"""
     root, here = os.path.realpath(root), os.getcwd()
     g = Guard(root, quick.place(root))
     if not (g.kept / "state.json").exists():
-        return {}, []
+        return {}, [], []
     os.chdir(root)
     try:
         with Turn(g.kept):
@@ -1064,7 +1104,7 @@ def remaining(root: pathlib.Path) -> tuple[dict, list]:
             g.look()
     finally:
         os.chdir(here)
-    return g.was["open"], g.was["undone"]
+    return g.was["open"], g.was["undone"], g.notes() if quick.alone(root) else []
 
 
 def session_lines(root: pathlib.Path) -> list[str]:
@@ -1075,9 +1115,9 @@ def session_lines(root: pathlib.Path) -> list[str]:
         text = ""
     out = [] if "after_bash" in text else ["- 注意: 実行の後の守り（after_bash）が .claude/settings.json に登録されていないので動いていない。"
                                            "同期の衝突（.harness/conflicts/）の settings.json から、hooks の after_bash の行を人が写す"]
-    rows, undone = remaining(root)
+    rows, undone, _ = remaining(root)
     if rows:
-        out.append(f"- 守る物に、人の答えを待っている違いがある。{ASK}\n" + re.sub("(?m)^", "  ", listed(rows)))
+        out.append(f"- 守る物に、人の答えを待っている違いがある。{ASK}\n" + re.sub("(?m)^", "  ", f"{listed(rows)}\n{hand(root, rows)}"))
     return out + [f"- {clean(p)} を人が前の中身に戻した（{time.strftime('%m-%d %H:%M', time.localtime(at))}。変えた中身は {top}）"
                   for p, at, top in undone if time.time() - at < 86400]
 
@@ -1086,19 +1126,21 @@ PR_HEAD = "<!-- after-guard -->"
 
 
 def pr_body(root: pathlib.Path, body: str) -> str:
-    """PR の本文の終わりに、残っている違いを付ける。"""
-    rows, _ = remaining(root)
-    if not rows and PR_HEAD not in body:
+    """PR の本文の終わりに、残っている違いと、無人の枝で変わった docker の類を付ける。"""
+    rows, _, notes = remaining(root)
+    if not rows and not notes and PR_HEAD not in body:
         return body
-    return body.partition(PR_HEAD)[0].rstrip("\n") + (f"\n\n{PR_HEAD}\n## 人の確かめを待っている、守る物の違い\n\n{listed(rows)}\n" if rows else "")
+    return body.partition(PR_HEAD)[0].rstrip("\n") + (f"\n\n{PR_HEAD}" if rows or notes else "") + (
+        f"\n## 人の確かめを待っている、守る物の違い\n\n{listed(rows)}\n\n{hand(root, rows)}\n" if rows else "") + (
+        "\n## 人がいない間に変わった docker の類（人が差を見る）\n\n" + "\n".join(f"- {clean(p)}" for p in notes) + "\n" if notes else "")
 
 
 def pr(g: Guard, base: str) -> list[str]:
     """base と違う守る物。base の最後の直しが 1 行も入っていない物は、取り込みで消えた恐れがあると示す。"""
     g.scan()
-    out = []
+    out, also = [], g.notes(base)
     for p in map(os.fsdecode, (g.git("diff", "--name-only", "-z", f"{base}...HEAD") or b"").split(b"\0")):
-        if not p or not (p in g.held or g.watched(p)):
+        if not p or not (p in g.held or g.watched(p) or p in also):
             continue
         last = g.line("log", "-1", "--format=%H", base, "--", p)
         rows = [x[1:].strip() for x in g.line("diff-tree", "-p", "--root", "--no-commit-id", last, "--", p).splitlines() if x[:1] == "+" and x[:3] != "+++"] if last else []
@@ -1130,9 +1172,11 @@ def main(argv: list[str] | None = None) -> int:
         if verb == "check":
             print("\n".join(f"{clean(b['path'])}: {b['what']}" for b in g.bad) or "守る物は変わっていない")
             return 1 if g.bad else 0
-        if any(r["tool"] == "Bash" for r in g.running()) or quick.sign() or any(
-                os.environ.get(k) for k in ("CLAUDECODE", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP")):
-            print("after_guard: 打てるのは人だけ。会話の外の端末で、会話の命令が動いていない時に打つ（/lead 任せる の間は、先に /lead 戻り）", file=sys.stderr)
+        why = ("打てるのは人だけ。会話の外の端末で打つ" if any(os.environ.get(k) for k in ("CLAUDECODE", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP"))
+               else "人がいない間の印が残っている。先に会話で /lead 戻り と打ち、その手順で印を外してから打つ" if quick.sign()
+               else "会話の命令が動いている。終わってから打つ（取り消した命令の跡なら、会話で何か打つか、10 分待つと消える）" if any(r["tool"] == "Bash" for r in g.running()) else "")
+        if why:
+            print(f"after_guard: {why}", file=sys.stderr)
             return 2
         done = g.accept(paths) if verb == "accept" else g.restore(paths, "--do" in rest)
         print("\n".join((["認めた:"] if verb == "accept" else []) + done) if done else "当たる違いは無い")

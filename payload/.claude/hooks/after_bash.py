@@ -3,7 +3,7 @@
 
 命令の書き方は読まず、守る物の指紋で見る。本体は tools/after_guard.py。
 
-動く時: Bash の後（失敗した命令の後も）・次の Bash と Edit と担当を起こす前・終わる時・設定の読み直し。
+動く時: Bash の後（失敗した命令の後も）・次の Bash と Edit と担当を起こす前・終わる時・設定の読み直し・人の入力と Esc（人が戻ったかを見るだけ）。
 ここは速い道だけを持つ: 前に見た時から、守る物の stat（ctime を含む）が 1 つも変わっていなければ、中身を読まずに通す。
 落ちたとき・何も出さずに終わったときは、settings.json の文が案件の側の物で見直し、それも動かなければ人に知らせる（無人なら止める）。通すときも必ず {} を出す。"""
 import json
@@ -14,8 +14,10 @@ import time
 
 KEPT = "growthnow-after"                     # 控えの置き場（.git の下。担当が書く場所の外）
 SEAL = 680
+TURNS = ("UserPromptSubmit", "Interrupt")     # 番の初めと、止められた時。見るのは、人が戻ったかだけ
 ACTIVE = ".claude/state/lead/active"         # 会話の中で任せている（人がいない）間の印
-LOST = "unattended"                          # 控えの側の跡。命令が印を消した・変えたら置き、人が認めるまで無人のままとみなす
+LOST = "unattended"                          # 控えの側の跡。印が消えた・変わったら置き、人が戻るか認めるまで、無人のままとみなす
+BACK = "back"                                # 控えの側の跡。人が会話に戻った
 
 
 def place(root: str) -> str:
@@ -36,6 +38,11 @@ def place(root: str) -> str:
 def entrusted(root: str) -> bool:
     """人がいない間か（印か、印が命令で消えた跡がある）。環境変数で始めた分は、呼ぶ側が見る。"""
     return os.path.lexists(os.path.join(root, ACTIVE)) or os.path.exists(os.path.join(place(root), LOST))
+
+
+def alone(root: str) -> bool:
+    """聞いても答える人がいないか。"""
+    return bool(os.environ.get("GROWTHNOW_LEAD") == "1" or os.environ.get("GROWTHNOW_LOOP") == "1" or entrusted(root))
 
 
 def sign(path: str = ACTIVE) -> str:
@@ -90,23 +97,41 @@ def note(kept: str, inp: dict, start: bool) -> dict:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         row = {"agent": inp.get("agent_id") or "", "session": inp.get("session_id"), "at": time.time(), "tool": inp.get("tool_name"),
-                   "path": (inp.get("tool_input") or {}).get("file_path") or (inp.get("tool_input") or {}).get("notebook_path") or "", "active": sign()}
+               "path": (inp.get("tool_input") or {}).get("file_path") or (inp.get("tool_input") or {}).get("notebook_path") or "",
+               "bad": inp.get("bad", [])}
         json.dump(row, f)
     return row
 
 
 def clear(kept: str, inp: dict) -> None:
-    """終わる会話・担当が残した印を消す（ほかの守りに断られた命令と、取り消した命令には、後の知らせが来ない）。"""
-    if inp.get("hook_event_name") not in ("Stop", "SubagentStop") or not os.path.isdir(os.path.join(kept, "run")):
+    """終わる会話・担当が残した印を消す（ほかの守りに断られた命令と、取り消した命令には、後の知らせが来ない）。Esc は、担当の命令も取り消す。"""
+    event = inp.get("hook_event_name")
+    if event not in ("Stop", "SubagentStop", *TURNS) or not os.path.isdir(os.path.join(kept, "run")):
         return
     for e in os.scandir(os.path.join(kept, "run")):
         try:
             with open(e.path, encoding="utf-8") as f:
                 row = json.load(f)
-            if (row["agent"], row["session"]) == (inp.get("agent_id") or "", inp.get("session_id")):
+            if row["session"] == inp.get("session_id") and (event == "Interrupt" or row["agent"] == (inp.get("agent_id") or "")):
                 os.unlink(e.path)
         except (OSError, ValueError, KeyError):
             continue
+
+
+def turn(kept: str, inp: dict) -> None:
+    """人が戻ったか。人だと言い切れるのは、人が止めた時（Interrupt の source が user）と、`/lead 戻り`・`/lead 止める` と打った時だけ。
+    入力の知らせ（UserPromptSubmit）は、予定の作業・裏の担当の報告・ほかの会話の伝言でも起きる（公式の説明）。"""
+    back, there = os.path.join(kept, BACK), os.path.lexists(ACTIVE)
+    esc = inp["hook_event_name"] == "Interrupt"
+    was = open(back, encoding="utf-8").read() if os.path.exists(back) else ""
+    if inp.get("source") == "user" if esc else str(inp.get("prompt")).split()[:2] in (["/lead", "戻り"], ["/lead", "止める"]):
+        os.makedirs(kept, exist_ok=True)
+        with open(back, "w", encoding="utf-8") as f:
+            f.write("esc" if esc and was != "lead" else "lead")
+        if not there and os.path.exists(os.path.join(kept, LOST)):     # 印がもう無ければ、ここで終わる
+            os.unlink(os.path.join(kept, LOST))
+    elif not esc and there and was == "esc":                           # 止めた後に続きを頼んだ。任せたまま
+        os.unlink(back)
 
 
 def main() -> int:
@@ -115,9 +140,14 @@ def main() -> int:
     os.chdir(root)
     kept, event = place(root), inp.get("hook_event_name")
     acts = inp.get("tool_name") not in ("Agent", "Task")
+    if event in TURNS:
+        clear(kept, inp)
+        turn(kept, inp)
+        print("{}")
+        return 0
     if event in ("PostToolUse", "PostToolUseFailure"):
         inp["began"] = note(kept, inp, False)
-    if event != "Probe" and same(kept):
+    if event != "Probe" and same(kept) and not (event == "Stop" and alone(root)):          # 無人の終わりには、docker の類の変わりも出す
         out = {}
         clear(kept, inp)
     else:

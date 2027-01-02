@@ -66,6 +66,24 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run.sh prompt_guard.py"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "w=1; i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "w=1; i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
+          }
+        ]
       }
     ],
     "PreToolUse": [

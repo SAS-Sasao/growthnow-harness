@@ -54,7 +54,7 @@ def put(root, rel, text, run=False):
 
 
 def tool(root, *args, mode="", code=0):
-    p = subprocess.run([sys.executable, *args], cwd=root, env=env(root, mode), capture_output=True, text=True)
+    p = subprocess.run([sys.executable, *args], cwd=root, env=env(root, mode), stdin=subprocess.DEVNULL, capture_output=True, text=True)
     assert code is None or p.returncode == code, p.stdout + p.stderr
     return p.stdout + p.stderr
 

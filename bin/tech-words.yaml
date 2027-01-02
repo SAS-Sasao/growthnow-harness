@@ -1,0 +1,89 @@
+# 配る文の中の技術の名前と、その分け（bin/tech_words.py が読む。使い方と分けの 3 つはそちらの説明）
+words:
+  Python: '(?<![\w/-])[Pp]ython(?![\w/.-])'
+  Python の試験: '\bpytest\b|\bconftest\b|(?<![\w/])tests/unit\b'
+  Python の道具: '(?<![\w.-])uv (?:run|sync|add|lock|remove)\b|\buv\.lock\b|\bpyproject\b|\b(?:ruff|mypy)\b|\b(?:[Dd]jango|[Ff]lask|[Ff]ast[Aa][Pp][Ii]|SQLAlchemy|[Pp]ydantic)\b'
+  置き場所: '(?<![\w/.<-])src/'
+  画面の技術: '\bReact\b|\breact-(?!web\b)|\bNext\.js|\bTypeScript\b|\bvite(?:st)?\b|\bVite\b|\bjest\b|\bVue\b|\bAngular\b'
+  Node の道具: '\bnpm\b|\bpackage(?:-lock)?\.json\b|\bnode_modules\b|\bNode\.js\b'
+  API の形: '(?i)\bopenapi\b'
+  PostgreSQL: '(?i)\bpostgres(?:ql)?\b|\bpsql\b|\bPG(?:HOST|PORT|USER|PASSWORD|DATABASE)\b'
+  ほかの言語と DB: '\b(?:Java|Kotlin|Golang|Ruby|PHP|Rust|Spring|Maven|Gradle|MySQL|Oracle|SQL Server|gradlew|mvnw?|go test|cargo)\b|(?<![\w.])Go(?= |、|・|の|と|で|$)|C#|\.NET\b'
+files:
+  - payload/*.md
+  - payload/.claude/**/*.md
+  - payload/.github/ISSUE_TEMPLATE/*
+  - payload/templates/**/*.md
+  - payload/templates/**/*.yaml
+  - payload/docs/**/*.md
+  - payload/docs/**/*.yaml
+  - docs/guide-*.md
+  - docs/rules.md
+  - docs/runbook.md
+  - docs/deliverable-specs.md
+  - docs/templates.md
+tables:       # 技術の名前そのものを並べるファイル。中を数えない
+  - {file: payload/templates/standards/tech-fit.yaml, why: 技術と置き場所の対応の表}
+  - {file: payload/templates/icons/*, why: 図に出す技術のアイコンの表}
+  - {file: payload/templates/standards/methods*.yaml, why: 方法の台帳。技術の名前は出典の題と引用}
+  - {file: payload/templates/standards/coding/*.yaml, why: 技術ごとの規約の元。技術の名前ごとに 1 ファイル}
+  - {file: payload/.claude/rules/build-definition.md, why: 読み替えの決まりそのもの}
+  - {file: docs/guide-stack.md, why: ほかの技術で作るときの手引きそのもの}
+  - {file: payload/.claude/skills/env-setup/references/components.md, why: 定義のある部品の道具と DB の手本。技術の名前は例}
+entries:
+  - {file: docs/guide-build.md, kind: そのまま, why: PoC とデプロイの道具（Vercel CLI など）が使う Node。アプリの技術によらない, counts: {Node の道具: 1}}
+  - {file: docs/guide-build.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: docs/guide-cloud.md, kind: そのまま, why: 出典の記事の引用, counts: {Node の道具: 1}}
+  - {file: docs/guide-design.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: docs/guide-design.md, kind: そのまま, why: 置き場所で動くかの照らしの例, counts: {ほかの言語と DB: 2}}
+  - {file: docs/guide-infra.md, kind: そのまま, why: PoC とデプロイの道具（Vercel CLI など）が使う Node。アプリの技術によらない, counts: {Node の道具: 4}}
+  - {file: docs/guide-lead.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 2}}
+  - {file: docs/guide-ops.md, kind: 後で直す, why: CI の job の説明。守りの変更の後に、同梱の組み合わせと限る, counts: {Node の道具: 1, PostgreSQL: 1, 置き場所: 2}}
+  - {file: docs/guide-ops.md, kind: そのまま, why: 汎用版の依存を足すときの命令。アプリの技術によらない, counts: {Python の試験: 1}}
+  - {file: docs/guide-ops.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 8}}
+  - {file: docs/guide-pj.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: docs/guide-req.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: docs/guide-start.md, kind: そのまま, why: 手元に入れる道具の表。汎用版の道具が Python で動く, counts: {Python: 1}}
+  - {file: docs/guide-start.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 4}}
+  - {file: docs/runbook.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意。アプリの技術によらない, counts: {Python の道具: 5}}
+  - {file: payload/.claude/HARNESS.md, kind: そのまま, why: 人がいない間に打てる命令の表の説明。守りの実物のとおり, counts: {Node の道具: 1, Python の試験: 1}}
+  - {file: payload/.claude/HARNESS.md, kind: そのまま, why: 汎用版の道具を動かす環境の用意と、守りの範囲の説明, counts: {Python の道具: 4}}
+  - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 既定の DB。技術スタックに無い物を足さない決まりの文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 見かけの検査の道具を入れる命令。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: payload/.claude/agents/env-engineer.md, kind: そのまま, why: 使わない技術の雛形が残っていてよいことの例, counts: {置き場所: 1}}
+  - {file: payload/.claude/agents/interface-designer.md, kind: そのまま, why: HTTP と JSON の API は、作る技術によらずこの形で書く。ほかの形のつなぎの書き方も同じ所にある, counts: {API の形: 5}}
+  - {file: payload/.claude/agents/poc-builder.md, kind: そのまま, why: PoC の担当が触らない場所の名前。本体の置き場所を決める文でない, counts: {置き場所: 1}}
+  - {file: payload/.claude/agents/system-architect.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/agents/test-planner.md, kind: そのまま, why: 出典の条件の断りに出る言語の名前, counts: {ほかの言語と DB: 1}}
+  - {file: payload/.claude/agents/test-writer.md, kind: そのまま, why: シナリオの手順は、どの技術でも Python で書く, counts: {Python: 2}}
+  - {file: payload/.claude/rules/coding.md, kind: 後で直す, why: コードの決まり。コーディング規約の変更の後に、置き場所を定義から読む文にする, counts: {置き場所: 3}}
+  - {file: payload/.claude/rules/requirements.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/rules/spec-anchor.md, kind: そのまま, why: 決まりを読み込む条件。同梱の置き場所だけに効き、ほかの技術では担当が決まりを名指しで読む, counts: {置き場所: 1}}
+  - {file: payload/.claude/rules/tech-stack.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 2}}
+  - {file: payload/.claude/rules/testing.md, kind: そのまま, why: 外部結合の打ち方。どの技術でも Python で回す, counts: {Python の試験: 1, Python の道具: 1}}
+  - {file: payload/.claude/rules/ui.md, kind: そのまま, why: 決まりを読み込む条件。同梱の置き場所だけに効き、ほかの技術では担当が決まりを名指しで読む, counts: {置き場所: 1}}
+  - {file: payload/.claude/skills/build-loop/SKILL.md, kind: 後で直す, why: 実装のループの手順。別の変更が直しているので、その後に読み替えの決まりを指す, counts: {Node の道具: 2, Python の試験: 7, Python の道具: 4, 置き場所: 6}}
+  - {file: payload/.claude/skills/build-loop/references/evidence.md, kind: そのまま, why: 伏せる値の形の例, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/skills/build-loop/references/evidence.md, kind: そのまま, why: 証跡を撮る道具の使い方。シナリオと画面の試験は、どの技術でも Python で回す, counts: {Python: 2, Python の試験: 5}}
+  - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: HTTP と JSON の API は、作る技術によらずこの形で書く。ほかの形のつなぎの書き方も同じ所にある, counts: {API の形: 5}}
+  - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: 既定の DB の決まりと書き方の例、表の作成の文が PostgreSQL だけであることの断り, counts: {PostgreSQL: 3}}
+  - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: シナリオと外部結合の打ち方。どの技術でも Python で回す, counts: {Python の試験: 3}}
+  - {file: payload/.claude/skills/design-docs/references/schemas.md, kind: そのまま, why: シナリオの打ち方と、コンテナの書き方の例, counts: {Python の道具: 3}}
+  - {file: payload/.claude/skills/env-setup/SKILL.md, kind: そのまま, why: 既定の DB を指す文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/skills/lead/SKILL.md, kind: そのまま, why: 汎用版の道具を動かす命令。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: payload/.claude/skills/poc/SKILL.md, kind: そのまま, why: PoC の仮の選び方の例。技術スタックの案に寄せる決まりが先にある, counts: {PostgreSQL: 2, 画面の技術: 1}}
+  - {file: payload/.claude/skills/poc/SKILL.md, kind: そのまま, why: PoC の担当が触らない場所の名前。本体の置き場所を決める文でない, counts: {置き場所: 1}}
+  - {file: payload/.claude/skills/req-docs/references/schemas.md, kind: そのまま, why: 既定の DB の決まりと、書き方の例, counts: {PostgreSQL: 3}}
+  - {file: payload/.claude/skills/req-docs/references/schemas.md, kind: そのまま, why: 書き方の例, counts: {Python の試験: 2, ほかの言語と DB: 1}}
+  - {file: payload/.claude/skills/review/references/viewpoints.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 1}}
+  - {file: payload/.claude/skills/visual-check/SKILL.md, kind: そのまま, why: 汎用版の道具を動かす命令。アプリの技術によらない, counts: {Python の道具: 1}}
+  - {file: payload/README.md, kind: そのまま, why: 検査の道具の環境。アプリの技術によらない, counts: {Python: 1, Python の道具: 1}}
+  - {file: payload/docs/documents.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 1}}
+  - {file: payload/templates/blank/原本/specs/design/main/openapi.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 2}}
+  - {file: payload/templates/public/README.md, kind: そのまま, why: 汎用版の道具を動かす命令。アプリの技術によらない, counts: {Python の試験: 1, Python の道具: 1}}
+  - {file: payload/templates/slides/sample-costs.yaml, kind: そのまま, why: 見本の値, counts: {PostgreSQL: 1}}
+  - {file: payload/templates/standards/common-parts.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 2}}
+  - {file: payload/templates/standards/customer-words.yaml, kind: そのまま, why: API の定義の原本の名前。作る技術によらない, counts: {API の形: 3}}
+  - {file: payload/templates/standards/customer-words.yaml, kind: そのまま, why: 語の形の書き方の説明（正規表現）, counts: {Python: 1}}
+  - {file: payload/templates/standards/data.yaml, kind: そのまま, why: 既定の DB の予約語と長さの上限。ほかの DB では、その DB の上限に直して使う標準, counts: {PostgreSQL: 4}}
+  - {file: payload/templates/standards/ui-parts.yaml, kind: そのまま, why: 部品の元の道具の例。技術スタックに合わせて直す雛形, counts: {画面の技術: 3}}

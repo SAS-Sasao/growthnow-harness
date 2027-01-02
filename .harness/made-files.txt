@@ -1,0 +1,27 @@
+# 道具が作った成果物の指紋と置き場所（deliverables/ から）。tools/render.py が書く。手で直さない。成果物と同じコミットに入れる
+f805d49edf211532  00-共通/DOC-X03_RFP対応表/DOC-X03_RFP対応表.html
+e99e4cab10d7050b  00-共通/DOC-X04_成果物定義書/DOC-X04_成果物定義書.pptx
+8ce3b2615b213fe6  00-共通/DOC-X05_案件概要/_DOC-X05_案件概要.html
+e9e6e2bf945cb8f8  00-共通/補足資料/DOC-P01-DS_PJ計画書/DOC-P01-DS_PJ計画書.docx
+ead696989568ea00  00-共通/補足資料/DOC-R00-DS_要件定義書/DOC-R00-DS_要件定義書.docx
+bfb58e473205e55c  10-PJ管理/DOC-P14_決定の記録/DOC-P14_決定の記録.html
+dc33d8a01b53e0cc  10-PJ管理/DOC-P14_決定の記録/DOC-P14_決定の記録.xlsx
+4dd0d5f30b7cfdd3  20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.html
+7e8f7b74961569c4  20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.pptx
+596a25773325e5c3  20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.xlsx
+6cd492746e1ace7e  20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書.html
+e7e744c37c5a1894  20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書.pptx
+bd905f41bd4b5555  20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書.xlsx
+ba70f6dfa4ea56c9  20-要件定義/DOC-R12_ステークホルダー一覧/DOC-R12_ステークホルダー一覧.xlsx
+6347b657cd038b43  30-設計/31-基本設計/DOC-D01_方式設計書/DOC-D01_方式設計書.html
+da1061d5905ebac1  30-設計/31-基本設計/DOC-D01_方式設計書/DOC-D01_方式設計書.pptx
+ab3dc317de599505  30-設計/32-詳細設計/DOC-D02_モジュール設計書/DOC-D02_モジュール設計書.html
+64eb58dc35ab0cc6  40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書/FN-001_料金の計算.xlsx
+5af51fb21f8cb081  40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書/DOC-T03_内部結合テスト仕様書.html
+d6ff67760018ff09  40-テスト/44-総合テスト/DOC-T10_総合テスト仕様書/DOC-T10_総合テスト仕様書.html
+0eeb641714ccb886  40-テスト/44-総合テスト/DOC-T10_総合テスト仕様書/DOC-T10_総合テスト仕様書.xlsx
+99498adb4928fb26  DOC-X01_成果物一覧.xlsx
+ced1a1b2a0780980  _trace.html
+e76e1d860c79e751  assets/doc.css
+4a56e8ff8181f109  assets/doc.js
+2a7717502828946c  index.html

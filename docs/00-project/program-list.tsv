@@ -1,5 +1,3 @@
 区分	パス	業務機能	モジュール	種類	規模に数える	実コード	全部の行	単体	シナリオ	画面
 プログラム	apps/api/package.json	common		データ	数えない	9	9			
-プログラム	apps/api/src/fee.ts	fee	fee	プログラム	数える	3	4			
-プログラム	apps/api/src/main.ts	common	main	プログラム	数える	28	35			
 プログラム	apps/api/tsconfig.json	common		データ	数えない	12	12			

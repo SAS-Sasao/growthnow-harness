@@ -409,8 +409,8 @@ class Box:
 
     def hook(self, name: str, mode: dict[str, str] | None = None, **said) -> subprocess.CompletedProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GROWTHNOW_")} | {"CLAUDE_PROJECT_DIR": str(self.root)} | (mode or {})
-        command = [sys.executable, str(launch.HOME / ".claude/hooks" / (name + SELF))]
-        with subprocess.Popen(command, cwd=self.root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as p:
+        with subprocess.Popen([sys.executable, str(launch.HOME / ".claude/hooks" / (name + SELF))], cwd=self.root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True) as p:
             try:
                 out, err = p.communicate(json.dumps({"cwd": str(self.root), **said}), timeout=900)
             except BaseException:                                              # すぐに止め切ると、hooks が起こした入口が残る。片付ける間を置く
@@ -419,7 +419,7 @@ class Box:
                     p.wait(10)
                 p.kill()
                 raise
-        return subprocess.CompletedProcess(command, p.returncode, out, err)
+        return subprocess.CompletedProcess(p.args, p.returncode, out, err)
 
     def write(self, agent: str, path: str) -> list[Seen]:
         """その担当が path を書くのを、書く場所の守りが止めたか。"""

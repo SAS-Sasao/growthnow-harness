@@ -437,8 +437,10 @@ def test_ループの間に道具が変わったら_人が認めるまで_試験
     for cmd in runs:
         assert rel in loop.before(cmd)["stop"], cmd
     for cmd in ("git add -A", "git commit -q -m 'pytest を足す'", "echo x > src/b.py", "mkdir -p src/c && cp src/app.py src/c/", "cat src/app.py | grep x",
-                "uv run python tools/gh_rest.py pr-create --draft --title x --body-file b.md"):
+                "cat tools/gh_rest.py"):
         assert loop.before(cmd)["stop"] is None, cmd
+    made = loop.before("uv run python tools/gh_rest.py pr-create --draft --title x --body-file b.md")["stop"]
+    assert rel in made if rel.startswith("tools/stacks/") else made is None             # PR の道具は tools/stacks/ の部品を読む。変わった部品を走らせない
     assert loop.write("src/app.py", "x = 2\n")["stop"] is None
     loop.fire("PostToolUse", "Bash", {"command": "ls"})                   # 命令が終わった（動いている間は、人の命令も受けない）
     human(case, "accept", rel)
@@ -462,8 +464,9 @@ def test_docker_の類は_止めずに_終わりと_PR_に名前を出す(commit
     for _ in range(2):
         end = Talk(case, mode="GROWTHNOW_LOOP").end()
         assert end["stop"] is None and all(n in end["told"] for n in NOTICE), end
-    assert all(n in tool(case, "-c", body, mode="GROWTHNOW_LOOP") for n in NOTICE) and "docker" not in tool(case, "-c", body)
-    assert Talk(case).end() == NONE                                       # 人がいる会話では出さない
+    assert all(n in tool(case, "-c", body, mode=m) for n in NOTICE for m in ("GROWTHNOW_LOOP", ""))
+    end = [Talk(case, session="human").end() for _ in range(2)]           # 人が戻った後の会話でも、終わりに 1 度だけ出す
+    assert all(n in end[0]["told"] for n in NOTICE) and end[1] == NONE and end[0]["stop"] is None
 
 
 def test_書いてよい担当は_1_つの命令で何本書いてもよい(case):

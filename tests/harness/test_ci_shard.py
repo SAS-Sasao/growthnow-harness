@@ -38,7 +38,7 @@ def test_拾う名前は_pytest_の集め方と合っている():
 
 
 def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ちる():
-    assert MATRIX == list(range(1, ci_shard.SHARDS + 1))
+    assert MATRIX == list(range(1, len(MATRIX) + 1))   # 組の数は、案件へ配る CI（ci_shard.SHARDS）と別に決める
     assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(WORKFLOW["jobs"]["shard"])
     assert "-n logical --dist worksteal" in runs(WORKFLOW["jobs"]["shard"])   # 案件へ配る CI と同じ並べ方（ここで先に測れる）
     total = WORKFLOW["jobs"]["test"]
@@ -52,10 +52,16 @@ def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ち�
     assert "bin/ci_changes.py" in runs(WORKFLOW["jobs"]["changes"])
 
 
+def test_一番重い組でも_目安が_3_分に収まる():
+    """一番遅い組が PR の待ちを決める。テストが増えて越えたら、重いテストを速くするか組を増やす。"""
+    heaviest = max(sum(map(ci_shard.seconds, g)) for g in ci_shard.split(len(MATRIX), ci_shard.files()))
+    assert heaviest / 4 <= 180, f"一番重い組が {heaviest / 4:.0f} 秒（実行環境の 4 CPU で並べたとき）"
+
+
 def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できないと落ちる():
     """組の job には Chromium が無く、見た目のテストは飛んで緑になる。回す job が無いと、表の列の潰れは試しの案件で初めて見つかる。"""
     job = WORKFLOW["jobs"]["html"]
-    assert "pytest -q -rs -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
+    assert "pytest -q -rs -n logical --dist worksteal -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
     assert job["if"] == "needs.changes.outputs.docs_only != 'true'"
     assert 'test "$HTML" = success' in WORKFLOW["jobs"]["test"]["steps"][0]["run"]
 
@@ -103,13 +109,15 @@ def test_CLAUDE_md_や_Skill_や_docs_だけを変えても根のテストは回
     assert ci_changes.docs_only([path])   # payload の組は飛ぶ
     docs_runs = [s.get("run", "") for s in WORKFLOW["jobs"]["test"]["steps"]
                  if s.get("if") == "needs.changes.outputs.docs_only == 'true'"]
-    assert any("uv run pytest -q -rs tests" in r for r in docs_runs)
+    assert any("pytest -q -rs -n logical --dist worksteal tests" in r for r in docs_runs)
 
 
 def test_根のテストは組と別の_job_で回し_一番遅い組に載せない():
     jobs = WORKFLOW["jobs"]
     root = runs(jobs["root"])
-    assert "uv run pytest -q -rs tests\n" in root + "\n" and "bin/build_docs.py --check" in root
+    whole = "pytest -q -rs -n logical --dist worksteal tests\n"   # 1 本ずつ回すと 5 分かかり、CPU が 3 つ空く
+    assert whole in root + "\n" and "bin/build_docs.py --check" in root
+    assert whole in runs(jobs["test"]) + "\n"   # 文書だけの変更でも同じ物を回す
     assert "tools/spec_check.py" in root and "tools/methods.py --check" in root
     assert jobs["root"]["needs"] == "changes" and jobs["root"]["if"] == jobs["shard"]["if"]
     assert "pytest -q -rs tests\n" not in runs(jobs["shard"]) and "matrix.shard == 1" not in str(jobs["shard"]["steps"])

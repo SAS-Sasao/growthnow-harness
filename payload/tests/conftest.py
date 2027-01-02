@@ -35,6 +35,16 @@ EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手
                      "（外部結合テスト仕様書の相手と環境の章）。相手の模擬（tools/partner_mock.py）で回すときは EXTERNAL_IF_MODE=mock")
 
 
+def _worktree(root) -> tuple[list[str], list[str]]:
+    """(コミットしていない直しのあるファイル, 直しに数えなかった未追加のファイル)。見分けは tools/evidence_capture.py（成績書と同じ）。"""
+    try:
+        import evidence_capture
+    except ImportError:   # 道具の無い置き場。関わらないファイルを分けられないので、Git が言う直しを全部数える
+        left = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", ".", ":(exclude)out", ":(exclude)docs/00-project"], capture_output=True, text=True)
+        return [line[3:] for line in left.stdout.splitlines()], []
+    return evidence_capture.worktree(root)
+
+
 def _xml_commit(config):
     """結果の XML（--junitxml）に、回した時の commit を書く。単体テスト成績書（tools/evidence_book.py）が、回の頭と同じ版の結果かをこれで見る。"""
     from _pytest.junitxml import xml_key
@@ -47,9 +57,13 @@ def _xml_commit(config):
         return
     if head:
         xml.add_global_property("commit", head)
-        left = subprocess.run(["git", "-C", str(config.rootpath), "status", "--porcelain", "--", ".", ":(exclude)out", ":(exclude)docs/00-project"], capture_output=True, text=True)
-        if left.stdout.strip():   # コミットしていない直しで通した結果。成績書は、どの版の結果か決まらないとして合格に数えない（テストは止めない）
+        left, aside = _worktree(config.rootpath)
+        for name in aside:   # 数えないが、読むテストがあるかもしれないので名前を残す
+            xml.add_global_property("aside_file", name)
+        if left:   # コミットしていない直しで通した結果。成績書は、どの版の結果か決まらないとして合格に数えない（テストは止めない）
             xml.add_global_property("dirty", "1")
+            for name in left:
+                xml.add_global_property("dirty_file", name)
 
 
 def pytest_collection_modifyitems(config, items):

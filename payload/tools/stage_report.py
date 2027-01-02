@@ -336,8 +336,8 @@ def own_defects(root: pathlib.Path) -> dict[str, list[dict]] | None:
 
 # ---------------------------------------------------------------- 検査
 def check_doc(doc: dict, plan: dict, counts: dict[str, dict], kickoff: dict | None = None,
-              own: dict[str, list[dict]] | None = None) -> list[tuple[str, str, str, str]]:
-    """[(level, code, where, msg)]。判定を書いた段だけ、中身の抜けをエラーにする。"""
+              own: dict[str, list[dict]] | None = None, held: dict[str, str] | None = None) -> list[tuple[str, str, str, str]]:
+    """[(level, code, where, msg)]。判定を書いた段だけ、中身の抜けをエラーにする。held は、段ごとの「記録はあるが数えていない理由」。"""
     out: list[tuple[str, str, str, str]] = []
     err = lambda code, w, msg: out.append(("error", code, w, msg))   # noqa: E731
     levels = {_s(x.get("name")): x for x in _rows(plan.get("levels"))}
@@ -379,7 +379,7 @@ def check_doc(doc: dict, plan: dict, counts: dict[str, dict], kickoff: dict | No
         _check_exit(st, exit_items(levels[name]), verdict, w, err)
         if verdict not in PASSED:
             continue
-        _check_counts(st, counts.get(name), verdict, w, err, warn)
+        _check_counts(st, counts.get(name), verdict, w, err, warn, (held or {}).get(name, ""))
         rows = _check_defects(ext, own, name, source, severity, w, err)
         if rows is not None:
             _check_remaining(st, sum(r["open"] for r in rows), w, err)
@@ -426,7 +426,7 @@ def unpassed(c: dict) -> tuple[int, str]:
     return c["planned"] - c["ok"], f"未実施 {c['planned'] - c['done'] - hold}・不合格 {ng}・保留 {hold}"
 
 
-def _check_counts(st: dict, rec: dict | None, verdict: str, w: str, err, warn) -> None:
+def _check_counts(st: dict, rec: dict | None, verdict: str, w: str, err, warn, held: str = "") -> None:
     c = rec or (st.get("counts") if isinstance(st.get("counts"), dict) else None)
     if not c:
         err("TR3", w, f"実施と合格の数が{UNCOUNTED}（単体と結合の段は実行の記録から集計する。総合・受入の段は counts に数えた場所・日・人と件数を書く）{_next(COLLECT)}")
@@ -448,7 +448,9 @@ def _check_counts(st: dict, rec: dict | None, verdict: str, w: str, err, warn) -
         left, detail = unpassed(c)
         why = st.get("unpassed") if isinstance(st.get("unpassed"), dict) else {}
         if why.get("count") == left and _s(why.get("reason")):
-            warn("TR3", w, f"合格していないテストが {left} 件ある（{detail}）。扱い: {_s(why['reason'])}")
+            warn("TR3", w, f"合格していないテストが {left} 件ある（{detail}）。扱い: {_s(why['reason'])}" + (f"。{held}" if held else ""))
+        elif held:   # 回し直せば数えられる。理由を書いて抜ける方は案内しない
+            err("TR3", w, f"合格していないテストが {left} 件ある（{detail}）のに合格にしている。{held}{_next(f'コミットしてから unit-head と pytest を回し直し、{COLLECT}')}")
         else:
             err("TR3", w, f"合格していないテストが {left} 件ある（{detail}）のに合格にしている（unpassed に件数 count と扱いの理由 reason を書くか、条件付き合格か不合格にする）{_next(f'残りを回して取り直し、{COLLECT}', 'または unpassed に count と reason を書く')}")
 
@@ -502,8 +504,17 @@ def check(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
     if doc is None:
         return []
     counts, bad = counted(root)
-    out = check_doc(doc, _load(root, PLAN) or {}, counts, _load(root, KICKOFF), own_defects(root))
+    why = unit_held(root)
+    held = {name: why for name in (_s(x.get("level")) for x in _rows(doc.get("stages"))) if why and UNIT in _parts(root, name)}
+    out = check_doc(doc, _load(root, PLAN) or {}, counts, _load(root, KICKOFF), own_defects(root), held)
     return ([("error", "TR3", COUNTS, bad)] if bad else []) + out + check_records(root, doc, counts)
+
+
+def unit_held(root: pathlib.Path) -> str:
+    """手元の単体テストの記録に、コミット前なので数えていない合格があるときの、ファイルの名前と直し方。無ければ空。"""
+    import evidence_book as EB
+    path = root / EB.EVIDENCE / EB.UNIT_DIR / "junit.xml"
+    return EB.unit_results(root, path)["unsaved"] if path.exists() else ""
 
 
 def uncounted(root: pathlib.Path) -> list[tuple[str, int, bool, bool]]:
@@ -529,9 +540,14 @@ def uncounted(root: pathlib.Path) -> list[tuple[str, int, bool, bool]]:
 
 
 def check_plan(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
-    """単体・結合の仕様や記録を数える段が、計画にあるか。無いと、不合格の記録があっても誰も見ない。仕様だけの間は、報告書を起こしてから言う。"""
+    """単体・結合の仕様や記録を数える段が、計画にあるか。無いと、不合格の記録があっても誰も見ない。仕様だけの間は、報告書を起こしてから言う。
+    あわせて、大日程のどのフェーズにも当たらないテストの段を知らせる（フェーズの完了まで待つと、その段の終わりを見るフェーズが後ろに回る）。"""
+    import phase_close as PC
     begun = (root / FILE).is_file()
-    return [("error", "TR3", PLAN, f"{lv}の{'実行の記録' if ran else '仕様'}があるのに、計画に数える段が無い（仕様 {n} 件{'。不合格の記録がある' if ng else ''}）"
+    loose = [("warn", "TR3.段", f"{PLAN} {name}", f"このテストの段は、大日程のどのフェーズにも当たらない（このままだと、この段が済んだかを確かめるフェーズが無い）。"
+              f"{PC.PLAN} の大日程の、この段が終わるフェーズの行に `test_level: [{', '.join(level_names(root, name)[0] or [name])}]` のように書く")
+             for name in PC.unplaced_levels(root)]
+    return loose + [("error", "TR3", PLAN, f"{lv}の{'実行の記録' if ran else '仕様'}があるのに、計画に数える段が無い（仕様 {n} 件{'。不合格の記録がある' if ng else ''}）"
              + _next(f"{PLAN} の levels に {lv} の段を足す", f"段の名前が決まった名前でなければ、{FILE} のその段に `test_level: {lv}` を書く", COLLECT))
             for lv, n, ran, ng in uncounted(root) if ran or begun]
 
@@ -573,6 +589,8 @@ def collect(root: pathlib.Path) -> str:
         tail += f"。前に集計した回の記録が手元に無い（{_some(gone)}）。今ある回だけで数えた"
     if lost := [lv for lv, _, ran, _ in uncounted(root) if ran]:
         tail += f"。実行の記録があるのに、計画に数える段が無い（{'・'.join(lost)}。{PLAN} の levels に段を足す）"
+    if why := unit_held(root):
+        tail += f"。{why}"
     if not rows and lost:
         return f"件数は未集計のまま{tail}"
     if not rows:
@@ -674,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     got = check(a.root) + check_plan(a.root)
     for lv, code, where, msg in got:
-        print(f"{'エラー' if lv == 'error' else '警告'} {code} {where}: {msg}")
+        print(f"{'エラー' if lv == 'error' else '警告'} {code.split('.')[0]} {where}: {msg}")
     print(f"stage_report: 指摘 {len(got)} 件")
     return 1 if any(g[0] == "error" for g in got) else 0
 

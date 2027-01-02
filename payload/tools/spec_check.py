@@ -2971,6 +2971,15 @@ def run_basics(root: pathlib.Path) -> Report:
     return rep
 
 
+def _tell_loose_levels(items: list[dict]) -> None:
+    """大日程のどのフェーズにも当たらないテストの段を、表の後に 1 行にまとめて出す（表の多くの行に埋もれると、大日程を書く時に気付かない）。"""
+    import phase_close
+    import stage_report
+    names = [i["where"].removeprefix(f"{stage_report.PLAN} ") for i in items if i.get("rule") == "TR3.段"]
+    if names:
+        print(f"大日程のどのフェーズにも当たらないテストの段 {len(names)} 件: {'・'.join(names)}（{phase_close.PLAN} の、この段が終わるフェーズの行に test_level を書く）")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
@@ -3018,6 +3027,7 @@ def main() -> int:
                 msg = i["msg"].replace("|", "\\|")   # 表の中の縦棒は逃がす（直し方の文は中身を変えない）
                 print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
             print()
+        _tell_loose_levels(rep.items)
         print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件 / 情報 {len(rep.infos)} 件")
     if a.record_gate and not rep.errors:
         print(check_levels.record_gate(pathlib.Path(a.root), a.release, a.record_gate, rep.items), file=sys.stderr)

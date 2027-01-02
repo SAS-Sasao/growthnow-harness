@@ -449,13 +449,20 @@ def _phase_stages(root: pathlib.Path, plan: dict, phase: dict) -> tuple[dict, li
 
     every = master_phases(plan)
     got = {id(p): of(p) for p in [*every, phase]}
-    lone = [n for n in kinds if not any(n in got[id(p)]["levels"] for p in every or [phase])]
+    lone = [n for n in kinds if n and not any(n in got[id(p)]["levels"] for p in every or [phase])]   # 名前の無い段は、書き方を案内できない
     own = got[id(phase)]
     shown = own["says"]
     if lone and not shown and every and _s(every[-1]["id"]) == _s(phase.get("id")):   # 最後のフェーズ。ここで言わないと、誰も言わずに終わる
         rows = {_s(r.get("level")): _s(r.get("verdict")) for r in SR._rows(_load(root, SR.FILE).get("stages"))}
         shown = not own.get("other") and not any(got[id(p)]["says"] for p in every) or any(rows.get(n) not in SR.PASSED for n in lone)
     return own, lone, shown
+
+
+def unplaced_levels(root: pathlib.Path) -> list[str]:
+    """計画のテストの段のうち、大日程のどのフェーズにも当たらない段。大日程がまだ無ければ空。当て方はフェーズの完了（_phase_stages）と同じ。"""
+    plan = _load(root, PLAN)
+    every = master_phases(plan)
+    return _phase_stages(root, plan, every[-1])[1] if every else []
 
 
 def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str, str] | None:

@@ -601,13 +601,13 @@ def test_TF_UT_144_引用の途中を省ける_離れすぎた文には当てな
 
 
 def test_TF_UT_145_照らす欄は_客先の文書に出ない(tmp_path):
-    """fit と fit_required は、道具が読む値。文書の表の列が増え、読む人に要る列（捨てた案など）が押し出される。"""
+    """fit・fit_required・fit_off は、道具が読む値。文書の表の列が増え、読む人に要る列（捨てた案など）が押し出される。"""
     import render
     row = {"id": "TS-01", "layer": "RDB", "choice": "MySQL 8.4", "reason": "理由", "rejected": ["捨てた案の文"]}
     for rel in (STACK, DRAFT):
         put(tmp_path, rel, {"items": [row]})
         plain = render.sources(tmp_path)[rel]
-        put(tmp_path, rel, {"fit_required": True, "items": [{**row, "fit": {"tech": ["other"], "name": "fit の中の名前"}}]})
+        put(tmp_path, rel, {"fit_required": True, "fit_off": OFF, "items": [{**row, "fit": {"tech": ["other"], "name": "fit の中の名前"}}]})
         doc = render.sources(tmp_path)[rel]
         assert doc == plain, rel
         text = render.body_html(rel, doc)
@@ -646,15 +646,15 @@ def test_TF_UT_147_頁の見直しは_変わった行と_読めなかった行�
         code, out = every(f)
         assert code == 3 and "見直す行 0 件" in out and "読めなかった行" in out and "読めなかった行 0 件" not in out, f
     code, out = every(b"<html>\\xe5\\xbc\\x95\\xe7\\x94\\xa8</html>")
-    assert code == 1 and "見直す行 0 件" not in out and "読めなかった行 0 件" in out
+    assert code == 4 and "見直す行 0 件" not in out and "読めなかった行 0 件" in out
     code, out = every(b"a q b")
     assert code == 0 and "見直す行 0 件" in out and "読めなかった行 0 件" in out and "期限" not in out
     for gone in (404, 410):                                                # 頁が無くなったのは、読めないのでなく根拠が消えた
         code, out = every(urllib.error.HTTPError("https://e", gone, "x", {}, None))
-        assert code == 1 and "読めなかった行 0 件" in out and "無くなった" in out, gone
+        assert code == 4 and "読めなかった行 0 件" in out and "無くなった" in out, gone
     # 未確認へ落ちる 30 日前から、同じ終わりの値で知らせる（頁が読めない時も）
-    for page, today, want, text in ((b"a q b", "2027-03-01", 0, None), (b"a q b", "2027-03-02", 1, "2027-04-01"), (b"a q b", "2027-04-01", 1, "2027-04-01"),
-                                    (b"a q b", "2027-04-02", 1, "すでに"), (fails[0], "2027-03-02", 1, "2027-04-01")):
+    for page, today, want, text in ((b"a q b", "2027-03-01", 0, None), (b"a q b", "2027-03-02", 4, "2027-04-01"), (b"a q b", "2027-04-01", 4, "2027-04-01"),
+                                    (b"a q b", "2027-04-02", 4, "すでに"), (fails[0], "2027-03-02", 4, "2027-04-01")):
         code, out = every(page, today)
         assert code == want and (("期限" not in out) if text is None else ("期限" in out and text in out)), (today, out)
 
@@ -663,3 +663,94 @@ def test_TF_UT_148_照らした時は_見ていない項目の名前を毎回出
     rep = tool().check_stack({"items": rows_of([{"fit": {"tech": ["java@21"], "at": ["fn"]}}])}, table(), {})
     line = next(x for x in rep.text().splitlines() if x.startswith("見ていない物"))
     assert all(w in line for w in ("使用許諾", "大きさ", "時間", "地域"))
+
+
+# ---------------------------------------------------------------- 印（fit_required）と、行ごとの扱い
+OFF = {"reason": "試しに作るだけの案件のため", "approved_by": "承認した人"}
+
+
+def test_TF_UT_150_印は_要件と設計のどちらかにあれば効き_外すには理由と承認が要る(tmp_path):
+    """要件の原本 × 設計の原本 × 外した理由 の総当たり。fit の無い行だけの案件が、凍結で止まるか。"""
+    marks = {"無し": {}, "true": {"fit_required": True}, "false": {"fit_required": False}, "空": {"fit_required": None}, "文字": {"fit_required": "true"},
+             "書き間違い": {"fit_requierd": True}, "書き間違い 2": {"Fit-Required": True}}
+    offs = {"無し": None, "正しい": OFF, "理由だけ": {"reason": "x"}, "承認が未定": {**OFF, "approved_by": "TBD"}, "文字": "外す"}
+    wrong, seen = [], set()
+    for (r, req), (d, design), (o, off), side in itertools.product([("原本が無い", None), *marks.items()], marks.items(), offs.items(), ("req", "design")):
+        if side == "req" and req is None:
+            continue
+        files = {DRAFT: req, STACK: design}
+        for rel, mark in files.items():
+            (tmp_path / rel).unlink(missing_ok=True)
+            if mark is not None:
+                put(tmp_path, rel, {**OLD, **mark, **({"fit_off": off} if off is not None and rel == (DRAFT if side == "req" else STACK) else {})})
+        both = {r, d} - {"無し", "原本が無い"}
+        want = bool(both - {"false"}) or ("false" in both and o != "正しい") or (not both and o not in ("無し", "正しい"))
+        got = bool(codes(tmp_path))
+        seen.add(want)
+        if got != want:
+            wrong.append((r, d, o, side, "止まるべきが通る" if want else "通るべきが止まる"))
+        if not want and o == "正しい":
+            assert any("外している" in m and OFF["reason"] in m and OFF["approved_by"] in m for *_, m in tool().spec_findings(tmp_path, TODAY)), (r, d)
+    assert not wrong and seen == {True, False}, (len(wrong), wrong[:10])
+
+
+def test_TF_UT_151_印のある案件で_行が_1_つも無ければ止める(tmp_path):
+    for items in ([], None, [{"id": "TS-01", "choice": "x", "status": "削除"}]):
+        put(tmp_path, STACK, {"fit_required": True, "items": items})
+        assert codes(tmp_path) == [("warn", "TF1", STACK)], items
+
+
+def test_TF_UT_152_凍結の時は_全部の行の扱いを_1_行ずつ出す():
+    """本物の表の名前を揺らし、none・違う番号・other・違う版を書いた全部の形で、文と、書いた扱いが並んで出る。黙る形が無い。"""
+    t, count = real(), 0
+    names = {(k, x) for kind in ("techs", "places") for k, v in t.data[kind].items() for n in [*v["names"], *v.get("bare", [])] for x in shaken(n)} | {("?", "COBOL 2014"), ("?", "社内の共通基盤")}
+    for key, name in sorted(names):
+        for fit, says in (({"none": "この行は対象外"}, "照らさない: この行は対象外"), ({"tech": ["other"], "name": "自社の部品"}, "自社の部品"), ({"place": ["gcp"]}, "gcp"),
+                          ({"tech": ["mysql@8.4"], "at": ["aws-rds"]}, "mysql@8.4"), ({"tech": ["sqlite"], "at": ["local"]}, "sqlite"), ({}, "誤り"), ("無し", "fit が無い")):
+            row = {"id": "TS-07", "choice": name, "version": "8", **({} if fit == "無し" else {"fit": fit})}
+            rep = tool().check_stack({"fit_required": True, "items": [row, {"id": "TS-08", "choice": "x", "fit": {"none": "y"}}]}, t, {})
+            line, _ = rep.rows
+            count += 1
+            assert line.startswith("TS-07") and name in line and "版「8」" in line and says in line and "\n" not in line, line
+            assert line in rep.text()
+    assert count > 1000
+
+
+def test_TF_UT_153_行ごとの扱いは_凍結の検査にだけ出し_前の版の案件では件数だけにする(tmp_path):
+    import spec_check
+
+    def lines(release, features=None):
+        return [i["msg"] for i in spec_check.run(tmp_path, release, False, features=features).items if i["code"] == "TF2" and i["level"] == "info"]
+    put(tmp_path, STACK, {"fit_required": True, "items": rows_of([{"choice": "認証の仕組み", "fit": {"none": "技術でない"}}, {"choice": "COBOL 2014", "fit": {"tech": ["other"], "name": "COBOL 2014"}}])})
+    frozen = "\n".join(lines("spec"))
+    assert "TS-01「認証の仕組み」" in frozen and "照らさない: 技術でない" in frozen and "TS-02「COBOL 2014」" in frozen and "表に無い" in frozen
+    assert not any("TS-02「" in m for m in lines(None)) and any("照らさない行 1 件（TS-01）" in m for m in lines(None))
+    put(tmp_path, STACK, OLD)
+    assert len(lines("spec")) == 2
+
+
+@pytest.mark.parametrize("choice,version,tech,shown", [
+    ("Java", "8", "java@21", True), ("Java 8", None, "java@21", True), ("java", 3.1, "java@21", True), ("Java 21.0.3", None, "java@21", False), ("Java", "21", "java@21.0", False),
+    ("C#", "13", "dotnet@10", True), ("何かの言語 8", None, "java@21", True), ("Java", None, "java@21", False), ("Java 8 から 21 へ", None, "java@21", False)])
+def test_TF_UT_154_文の版と番号の版が違えば_名前を読まずに知らせる(choice, version, tech, shown):
+    row = {"id": "TS-01", "choice": choice, "fit": {"tech": [tech], "at": ["fn"]}, **({} if version is None else {"version": version})}
+    rep = tool().check_stack({"items": [row]}, table(), {})
+    assert any(tech in n and "版が" in n for n in rep.notices) == shown, rep.notices
+
+
+def test_TF_UT_155_other_の名前と_none_の理由に表の名前が出れば知らせる():
+    for fit in ({"tech": ["other"], "name": "sqlite"}, {"none": "SQLite を使う"}):
+        rep = tool().check_stack({"items": [{"id": "TS-01", "choice": "組み込みの DB", "fit": fit}]}, table(), {})
+        assert any("SQLite" in n for n in rep.notices) and not rep.problems, fit
+
+
+def test_TF_UT_156_読めない理由の改行と制御文字は_1_行に直す(tmp_path, monkeypatch, capsys):
+    import urllib.request
+    monkeypatch.setattr(tool(), "load", lambda root, today: table())
+
+    def fetch(*a, **k):
+        raise OSError("x\r~~~~~~~~~~~~~~~~\r\n@name\x1b[31m\u2028y")
+    monkeypatch.setattr(urllib.request, "urlopen", fetch)
+    tool().main(["--root", str(tmp_path), "--today", "2027-01-02", "recheck"])
+    out = capsys.readouterr().out
+    assert not set(out) & set("\r\x1b\u2028") and all(" × " in x or x.startswith(("見直す行", "期限")) for x in out.splitlines())

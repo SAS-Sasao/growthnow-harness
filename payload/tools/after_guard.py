@@ -52,7 +52,7 @@ CODE = ("after_guard.py", "test_lock.py", "id_shapes.py", "source_yaml.py")     
 READS = re.compile(r"\s*git (status|diff)(?: (?:--(?:stat|short|name-only|name-status|cached|staged|porcelain)|--|(?!-)[\w./@~^-]+))*\s*")
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 RACY = 50_000_000                                  # この時間（ナノ秒）のうちに変わった物は、stat が同じでも次に読み直す
-RUNNING = 600                                      # 秒。これより古い「動いている」印は数えない
+RUNNING, WRITING = 600, 60                         # 秒。これより古い「動いている」印は数えない（命令・書き込み。ほかの守りに断られた書き込みは、印が残る）
 SHOWN = 8
 FETCHED = re.compile(r"fetch|pull|clone|remote")    # 遠隔の枝の記録（reflog）のうち、取り寄せた行。自分が送った行は "update by push"
 RUNS = re.compile("|".join(map(fnmatch.translate, RUN_TESTS)))
@@ -594,7 +594,7 @@ class Guard:
         for p in (self.kept / "run").glob("*"):
             try:
                 row = json.loads(p.read_text(encoding="utf-8"))
-                if time.time() - row["at"] > RUNNING:
+                if time.time() - row["at"] > (WRITING if row.get("path") else RUNNING):
                     p.unlink()
                 else:
                     out.append({**row, "file": p})

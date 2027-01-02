@@ -23,6 +23,7 @@ PR の差分を観点「保守性と規約（依存の向き・名前が用語�
 ## 書き方
 - JSON の形は `.claude/skills/review/references/viewpoints.md`
 - 指摘には場所（ファイルと行）と直し方を書く
+- 作り方の定義のある案件では、定義の `absent` に「レビューで見る」とある物（層の向きなど）と、層と依存の向き・画面の共通化を、機械の代わりに差分で見る（`.claude/rules/build-definition.md`）
 
 ## しないこと
 - ファイルを書かない

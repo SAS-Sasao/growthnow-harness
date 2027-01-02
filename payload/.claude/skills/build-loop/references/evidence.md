@@ -111,7 +111,7 @@ rec.expect("IT-01", "P1", 1, actual="…", result="OK", page=page)
 |---|---|---|
 | 画面 | 手順の後に `page.screenshot`（5 章の決まり） | `IT-01_P01_S02.png`（`image`） |
 | ログ | api は標準出力に 1 行 1 件（JSON。`request_id` を含める）で出す。手順の始まりから終わりまでを `docker compose logs --no-color --timestamps --since <始まり> --until <終わり> api` で取り、要求の ID（画面からの要求に付けた見出し `X-Request-ID: IT-01_P01_S02`）を含む行に絞る。要求の ID を持たない処理（バッチ）は `rid=None` で時刻だけで絞る。0 行でもファイルを置く（取っていないのと分ける） | `IT-01_P01_S02.log`（`log`） |
-| DB | 手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。主キーの降順で新しい行を必ず含める。条件のある表は 200 行まで取り、超えたら切り捨てを `truncated` に記録して `check` の誤りにする。条件の無い表は新しい 20 行だけ）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, total_before, total_after, truncated, newest, before, after}], masked: [列]}` |
+| DB | 同梱の組み合わせの DB（PostgreSQL）だけを取る。手順の前と後に、表ごとに `docker compose exec -T db psql … -c "set default_transaction_read_only = on" -c "select …"` で行を JSON にして取る（読むだけの取引。主キーの降順で新しい行を必ず含める。条件のある表は 200 行まで取り、超えたら切り捨てを `truncated` に記録して `check` の誤りにする。条件の無い表は新しい 20 行だけ）。表の名前は識別子だけ、条件に `;`・`--`・更新の語があれば取らない | `IT-01_P01_S02.db.json`（`db`）。`{tables: [{table, name, where, key, total_before, total_after, truncated, newest, before, after}], masked: [列]}` |
 
 `IT-01_P01_S02.db.json` の `before` と `after` は主キー（エンティティ定義の `pk`）で結び、成績書には変わった行だけを「差・列・前・後」の表で出す（変わったセルに色と太字。差の列に追加・変更・削除）。表と列は発注元も読むので、エンティティ定義の論理名を主にし物理名を括弧で添える（受注ヘッダ（order_header）・受注番号（order_no））。
 
@@ -197,7 +197,7 @@ evidence:
 
 ## 7. 単体テスト
 
-画面が無いので画像は撮らない。pytest の前に `evidence_book.py unit-head` で回の頭 `out/evidence/unit/run.json` を書き（今の仕様のケースの控えが入る）、pytest に `--junitxml=out/evidence/unit/junit.xml` を付ける。`tests/conftest.py` が、回した時の commit を `junit.xml` に書く。
+画面が無いので画像は撮らない。ここは同梱の組み合わせの pytest だけが対象で、ほかの技術の単体テストの結果は、まだこの記録に入らない（入っていないと PR の本文に書く）。pytest の前に `evidence_book.py unit-head` で回の頭 `out/evidence/unit/run.json` を書き（今の仕様のケースの控えが入る）、pytest に `--junitxml=out/evidence/unit/junit.xml` を付ける。`tests/conftest.py` が、回した時の commit を `junit.xml` に書く。
 
 回の頭が無い・欠けている、`junit.xml` が回の頭より古い・途中で切れている・時刻が未来、`junit.xml` の commit が回の頭と違うか無い（回の頭を使い回して pytest だけを回し直した）、仕様のケースが実施の後に変わった、同じ番号のケースが 2 つある、ケースの試験の一部が飛ばし、のどれかなら OK にしない（未実施）。仕様のケースに結べない試験は件数を成績書の「機能ごとの結果」の頭に出し、不合格があれば `check` の誤りにする。
 テストの名前に UT 番号を入れる（`test_ut_001_数量1は登録できる`。spec_check の U3 と同じ）。不合格は失敗の内容の先頭 8 行を成績書に出す。

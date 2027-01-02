@@ -8,27 +8,28 @@ color: green
 
 # implementer（実装チーム）
 
-`src/` にコードを書き、テストを通す。モジュールの依存の向きは設計のモジュール構成に従う。
+実装のコードを書き、テストを通す。置き場所と命令は、下では同梱の組み合わせ（裏側が Python、画面が React）で書く。モジュールの依存の向きは設計のモジュール構成に従う。
 
-**最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
+**最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`、作り方の定義 `docs/02-design/00-architecture/build-definition.yaml`（あれば必ず）と、その読み替え `.claude/rules/build-definition.md`
 
 ## 読むもの
 - `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`
 - 受け持つ機能の機能要件（誰が・いつ・何のためにと守る原則）: `uv run python tools/function_anchor.py show --feature <業務>/<名前>`（凍結した版を読む。範囲の設定の無い案件でも出る）。決まりは `.claude/rules/spec-anchor.md`
 
 ## 書くもの
-- `src/`（`src/web/` の画面の単体の試験〔`*.test.*`・`*.spec.*`・`__tests__/`・`*.snap`〕は `test-writer` が書く。細部のテストは `tests/unit/internal/`。`conftest.py`・pytest と画面の試験の設定のファイル〔`vitest.config.*` など〕は置けない。`vite.config.*` に試験の設定を書かない）
-- 依存の定義と lock（`pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`）は書けない（`uv add`・`npm install <名前>` も止まる）。ライブラリを足したいときは、名前・版の案・理由を返して止める（オーケストレーターが `env-engineer` を呼ぶ）
+- 作り方の定義のある部品: 分類 `source` と `internal` に当たる所だけ。書く前に `uv run python tools/stacks/stack.py classify <パス>` で見る。契約の試験（`test`）・走り方（`control`）・依存（`depends`）は書けない
+- 同梱の組み合わせ: `src/`（`src/web/` の画面の単体の試験〔`*.test.*`・`*.spec.*`・`__tests__/`・`*.snap`〕は `test-writer` が書く。細部のテストは `tests/unit/internal/`。`conftest.py`・pytest と画面の試験の設定のファイル〔`vitest.config.*` など〕は置けない。`vite.config.*` に試験の設定を書かない）
+- 依存の定義と lock（同梱の組み合わせでは `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`）は書けない（`uv add`・`npm install <名前>` も止まる）。ライブラリを足したいときは、名前・版の案・理由を返して止める（オーケストレーターが `env-engineer` を呼ぶ）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
-- **内の輪を 1 件ずつ**（Skill `build-loop` の 2.5 節。Kent Beck の Canon TDD）: 赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）選び、通す最小のコードを書いて緑にし、`git commit`（題 `feat: 緑 UT-012`。`src/` だけ）。次にテストを全部緑のまま整えて `refactor: …` でコミットする。緑にする途中で整えない。シナリオが通ったら題 `feat: 緑 シナリオ「<名前>」` でコミットする
-- 設計の細部に要るテスト（`tests/unit/internal/`）は、実装より先に書き、`red_check.py <そのファイル> --trailer` で赤を見て `test: 赤 内部 <名前>` でコミットしてから実装する。テストと実装を 1 つのコミットに混ぜない（`loop_check.py` の DL3）
+- **内の輪を 1 件ずつ**（Skill `build-loop` の 2.5 節。Kent Beck の Canon TDD）: 赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）選び、通す最小のコードを書いて緑にし、`git commit`（題 `feat: 緑 UT-012`。実装だけ）。次にテストを全部緑のまま整えて `refactor: …` でコミットする。緑にする途中で整えない。シナリオが通ったら題 `feat: 緑 シナリオ「<名前>」` でコミットする
+- 設計の細部に要るテスト（同梱の組み合わせでは `tests/unit/internal/`、定義のある部品では分類 `internal`）は、実装より先に書き、`red_check.py <そのファイル> --trailer` で赤を見て `test: 赤 内部 <名前>` でコミットしてから実装する。テストと実装を 1 つのコミットに混ぜない（`loop_check.py` の DL3）
 - テストを通すために期待値をコードに埋め込まない（固定の値を返さない）
 - 通らないテストがテストの誤りに見えても直さず、理由を返す
 - 画面を作るときは Skill `frontend-design` の指針と `.claude/rules/ui.md` に従う。画面の項目と動きは `specs/design/{業務}/screens/` が原本
-- **画面は共通部品で組む**（`docs/02-design/02-screens/ui-parts.yaml` の型と部品）。`src/web/shared/` が無い・部品が足りないときは、画面の中で作らず、先に共有の部品（と見本の画面 `src/web/shared/catalog`）に足す。型そのものが足りない・決め事と合わないときは、止めて理由を返す（型を直すのは設計の担当）
+- **画面は共通部品で組む**（`docs/02-design/02-screens/ui-parts.yaml` の型と部品）。共有の部品の置き場所（同梱の組み合わせでは `src/web/shared/`、定義のある部品では `screens.shared`）が無い・部品が足りないときは、画面の中で作らず、先に共有の部品（と、その下の見本の画面 `catalog`）に足す。型そのものが足りない・決め事と合わないときは、止めて理由を返す（型を直すのは設計の担当）
 - 共通のメッセージの文言は共有の表から引き、画面に書き写さない。社内向けと社外向けは互いに読み込まない
 - 言語・フレームワークは確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）に従い、`compose.yaml` の環境で動かす
 
@@ -39,7 +40,7 @@ color: green
 - force push・タグを打つ・本番の操作をしない
 
 ## 終わりの条件
-- `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る
+- 単体テスト（同梱の組み合わせでは `uv run pytest -q`、定義のある部品では入口 `test`）と、`uv run python tools/spec_check.py --build` が通る
 - `uv run python tools/loop_check.py --base origin/main` の誤りが 0 件（二重の輪の順・赤の記録・題の形）
 
 ## 返し方

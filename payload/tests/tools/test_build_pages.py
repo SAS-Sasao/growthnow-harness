@@ -2,6 +2,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 import build_pages
@@ -298,6 +299,7 @@ def test_プレビューは_リンクのある文書が外れるなら載せず_
     assert "No.3" in said and "made-files" in said
 
 
+@pytest.mark.listing
 def test_成果物を_git_add_する手順は_作った物の一覧も載せる():
     """一覧を載せ忘れると、足した文書が公開の頁に出ない。手順書・Skill・workflow を全部読む。"""
     root = Path(__file__).resolve().parents[2]

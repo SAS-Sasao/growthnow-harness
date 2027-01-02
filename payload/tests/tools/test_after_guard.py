@@ -449,6 +449,64 @@ def test_見る範囲が次の版で広がっても_前からある物を違い�
     assert "extra/old.txt" in talk.bash("echo y >> extra/old.txt")["stop"]
 
 
+# ---------------------------------------------------------------- 人がいない間の印（「このセッションで続ける」で任せた時の、ただ 1 つの目印）
+ACTIVE = ".claude/state/lead/active"
+LOSE = {"消す": f"rm {ACTIVE}", "フォルダごと消す": "rm -rf .claude/state/lead", "作業の状態ごと消す": "rm -rf .claude/state", "動かす": f"mv {ACTIVE} .claude/state/tmp-active",
+        "空にする": f": > {ACTIVE}", "書き足す": f"echo x >> {ACTIVE}", "リンクに替える": f"rm {ACTIVE}; ln -s ../../../src/app.py {ACTIVE}",
+        "台本で消す": f"{{P}} -c \"import os; os.unlink('{ACTIVE}')\"", "失敗した命令で消す": f"rm {ACTIVE}; false"}
+
+
+def entrusted(case, agent=""):
+    """会話の中で任せた（環境変数は無い）。"""
+    lead = Talk(case, agent)
+    assert lead.bash(f"mkdir -p .claude/state/lead; echo 任せた > {ACTIVE}")["stop"] is None
+    assert lead.bash("ls")["stop"] is None
+    return lead
+
+
+@pytest.mark.parametrize("agent", ["", "implementer"])
+@pytest.mark.parametrize("how", LOSE)
+def test_人がいない間の印を_命令が消すか変えたら_止めて人に聞き_無人の守りは続く(how, agent, case):
+    """無人かどうかは、命令の前の状態で決める。消えた途端に見るのをやめない。"""
+    lead = entrusted(case, agent)
+    assert ACTIVE in asks(lead.bash(filled(LOSE[how], case))["stop"])
+    for talk in (lead, Talk(case), Talk(case, "implementer", session="b")):
+        assert talk.before("echo x > src/b.py")["stop"] and talk.before("git status")["stop"] is None
+    assert H.bash(case, "", "gh pr merge 5") and H.write(case, "", "src/app.py")      # ほかの守りも、無人のまま
+    ask(case, ACTIVE)
+    assert lead.bash("echo x > src/b.py")["stop"] is None
+    assert H.bash(case, "", "gh pr merge 5")
+    sh(case, f"rm -f {ACTIVE}")
+    human(case, "accept", ACTIVE)                                         # 人が、任せるのを終えた
+    assert not H.write(case, "", "src/app.py") and Talk(case).bash("ls")["stop"] is None and not left(case)
+
+
+def test_書く道具で印を変えても止める(case):
+    lead = entrusted(case)
+    assert ACTIVE in asks(lead.write(ACTIVE, "別の中身\n")["stop"])
+
+
+@pytest.mark.parametrize("denied", [True, False])
+def test_人が印を外して任せるのを終えた時は_止めずに_1_度知らせる(denied, case):
+    """正しい終わり方は、人が `! rm` を打つこと。会話の命令の外で外れる。"""
+    lead = entrusted(case)
+    if denied:
+        lead.before(f"rm {ACTIVE}", use="denied")                         # ほかの守りが断った命令の跡が残っていても
+    assert lead.end()["stop"] is None
+    (case / ACTIVE).unlink()
+    got = lead.bash("ls")
+    assert got["stop"] is None and "印" in got["told"] and lead.bash("echo x > src/b.py") == {**NONE, "when": "post"}
+    assert not H.write(case, "", "src/app.py") and Talk(case, "implementer").bash("ls") == {**NONE, "when": "post"} and not left(case)
+    entrusted(case)                                                       # もう 1 度、任せられる
+
+
+def test_印が無くなった間に_別の担当の命令が動いていても_見つける(case):
+    lead, worker = entrusted(case), Talk(case, "implementer")
+    worker.before("sleep 9; rm x", use="long")
+    (case / ACTIVE).unlink()
+    assert ACTIVE in lead.before("echo x")["stop"]
+
+
 # ---------------------------------------------------------------- 人が端末で打つ命令
 @pytest.mark.parametrize("cmd", [ACCEPT, f"uv run python tools/after_guard.py restore {T} --do", "a=acc; {P} tools/after_guard.py ${a}ept",
                                  f"a=res; {{P}} tools/after_guard.py ${{a}}tore {T} --do",

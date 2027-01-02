@@ -16,7 +16,7 @@ Git の取り込みと切り替え（取り寄せた物・前からあった物�
 控えは .git/growthnow-after/（消えた・壊れたら、前に見た commit から作り直して比べる）。任せている間に、印や控えが読めなければ無人とみなす。
 違いが残る間、守りは人が最後に認めた版で決める。決まりのファイル（after_bash.RULES）は控えの rules.json から、台本・担当の表・道具は控えの写し（code/）から読む。
 docker の類（policy.json で環境の担当だけが書く所と、根の compose）は止めない。人がいない間に変わった物の名前を、終わりと PR の本文に出す（人が戻った後の会話の始めと終わりにも）。
-限り: 替えた中身を commit してから控えと印（.claude/state/）の 2 つを消す動き・作業の木と控え（rules.json・state.json）と印を要約までそろえて作り替える動き・
+限り: 守りの台本や道具を替えて commit してから控えと印（.claude/state/）の 2 つを消す動き（決まりのファイルは、main と分かれた所と比べて見つける）・作業の木と控え（rules.json・state.json）と印を要約までそろえて作り替える動き・
 控えの速い道（quick）だけを合う形に作り替える動き・写し（code/）の守りが裏で替わった直後の 1 つの命令・
 会話の裏で動き続けている命令から「人が戻った」と知らせる動き・1 つの命令の中で変えて走らせて元に戻す動き・
 別の写しで書いて遠隔に送ってから取り寄せた物・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
@@ -423,7 +423,8 @@ class Guard:
             w["snap"], w["odd"] = dict(self.now), {f: r[2] if (r := self.read(f)) else "" for f in self.held}
             w["later"] = sorted(self.later())
         else:
-            tree = self.tree(base)
+            tree, known = self.tree(base), base in self.heads()          # 隣の作業の木で、正しいと見た
+            self._heads = None
             w["snap"] = {p: self.now[p] if self.equal(p, self.now.get(p), fp) else fp for p, fp in tree.items()}
             if LOCAL in self.now and not self.lost:
                 w["snap"][LOCAL] = self.now[LOCAL]
@@ -431,6 +432,8 @@ class Guard:
             w["heads"] = [base, *([] if self.lost else self.line("for-each-ref", "--format=%(objectname)", "refs/heads").split())]
             if self.base and base != self.base:         # 前に見た commit が無い（Git の記録が作り直された）。決まりのファイルは、今の中身を正しいと言えない
                 w["snap"], w["heads"] = {p: fp for p, fp in w["snap"].items() if not quick.ruled(p)}, []
+            if not self.base and not known and not self.came(base):
+                self.compare(base)
             late = self.later()
             self.extra = tuple(sorted(late))
             w["later"] = sorted(set(self.tree(base, self.extra)) & late) if late else []
@@ -444,6 +447,31 @@ class Guard:
             w["links"] = [d for d in self.dirs if os.path.islink(d)]
             w["flags"] = self.hidden()
         w["seen"] = {p: [fp] for p, fp in w["snap"].items()}
+
+    def trunk(self) -> str:
+        """取り寄せた、既定の枝の先。分からなければ空。origin/HEAD の記録は clone の時のまま進まないので、指している枝の方を読む。"""
+        names = [self.line("symbolic-ref", "-q", "refs/remotes/origin/HEAD"), "refs/remotes/origin/main", "refs/remotes/origin/master"]
+        return next((self.remotes()[n] for n in names if n in self.remotes()), "")
+
+    def compare(self, base: str) -> None:
+        """控えも印も無く、HEAD に取り寄せていない commit がある。初めての起動か、消されたかは分からないので、main と分かれた所から変えた決まりの名前を知らせる。
+        人がいない時は、main の版を認めた版とする（いつもの違いとして 1 度聞く。同期で入った物は、同期の記録と合えば聞かない）。"""
+        w, main = self.was, self.trunk()
+        fork, text = main and self.line("merge-base", main, base), "守りの控えが無いので、初めから見る（初めての起動か、控えが消えた）。"
+        if not fork:
+            self.news.append(f"{text}main と分かれた所が取れないので、この写しの commit が決まりを変えたかは確かめられない。人が、権限の表（{AUTHORITY}）・{quick.RULES[1]}・作り方の定義の、main との差を見る")
+            return
+        then, now = self.tree(fork), self.tree(base)
+        theirs = [self.tree(x) for x in self.line("rev-parse", f"{base}^@").split() if self.came(x)]          # 取り寄せた物どうしの取り込み（CI の PR の merge）
+        mine = sorted(p for p in then.keys() | now.keys() if quick.ruled(p) and not p.startswith(TL.LOCKS) and then.get(p) != now.get(p) and now.get(p) not in [x.get(p) for x in theirs])
+        if not mine:
+            return
+        self.news.append(f"{text}この写しの commit が main から変えた決まり（人が差を見る）: " + "・".join(map(clean, mine)))
+        if self.alone:
+            for p in (*mine, SYNC):
+                w["snap"].pop(p, None)
+                if p in then:
+                    w["snap"][p] = then[p]
 
     def twice(self, path: str) -> bool:
         at = quick.look(path)

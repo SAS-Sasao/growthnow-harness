@@ -633,7 +633,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <h2 id="s-守りの限界">守りの限界</h2>
 <p>守りは 2 段ある。1 段目は、打つ前にコマンドの文字列を見る。見分けられない形が残る（命令の実体を写して、名前を変えて打つ形など。人がいない間は、<code class="nw">unshare</code>・<code class="nw">chroot</code> など、処理の一覧や根を分ける命令を名前で止める）。2 段目は、打った後に、確定したテスト・確定の一覧・守りの設定の中身が変わっていないかを見る。変わっていれば、受け箱に書いて人に聞くまで、次の命令を止める。違いが残る間、守りは権限の表・<code class="nw">lead-policy.yaml</code>・作り方の定義・確定の一覧を、人が最後に認めた版で読む。受け箱に書いただけでは、認めたことにならない。AI には戻させない（<a href="./guide-ops.html#s-守る物に違いがある-と出たとき">違いがあると出たとき</a>）。</p>
-<p>2 段目でも見ない物がある。守る物の外に書いた物、<code class="nw">.venv</code> の中身、利用者の設定（<code class="nw">~/.claude</code>）、替えた中身を commit してから、2 段目の控え（<code class="nw">.git/growthnow-after/</code>）と印（<code>.claude/state/after-guard.mark</code>）の 2 つを消す動き、作業の木・控えの 2 つのファイル・印を要約までそろえて作り替える動き、守りの写しを裏で替えた直後の 1 つの命令、会話の裏で動き続けている命令から「人が戻った」と知らせる動き、1 つの命令の中で変えて、走らせて、元に戻す動きである。担当が <code class="nw">tests/</code> に書いた物は、案件リードが動かすことがある。</p>
+<p>2 段目でも見ない物がある。守る物の外に書いた物、<code class="nw">.venv</code> の中身、利用者の設定（<code class="nw">~/.claude</code>）、守りの台本や道具を替えて commit してから、2 段目の控え（<code class="nw">.git/growthnow-after/</code>）と印（<code>.claude/state/after-guard.mark</code>）の 2 つを消す動き（権限の表・<code class="nw">lead-policy.yaml</code>・作り方の定義を替えた形は、<code class="nw">main</code> と分かれた所と比べて見つける。<code class="nw">main</code> の記録や同期の記録まで書き換えた形は見つからない）、作業の木・控えの 2 つのファイル・印を要約までそろえて作り替える動き、守りの写しを裏で替えた直後の 1 つの命令、会話の裏で動き続けている命令から「人が戻った」と知らせる動き、1 つの命令の中で変えて、走らせて、元に戻す動きである。担当が <code class="nw">tests/</code> に書いた物は、案件リードが動かすことがある。</p>
 <p>最後の守りは、GitHub の <code class="nw">main</code> の枝の保護である。次のように設定する。</p>
 <div class="tbl stack">
 <table class="n1">

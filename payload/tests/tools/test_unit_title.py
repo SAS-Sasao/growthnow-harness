@@ -7,6 +7,7 @@
 import pathlib
 import re
 
+import pytest
 import spec_check
 from test_spec_check import OK_REQ, make
 
@@ -154,3 +155,27 @@ def test_題の書き方は_担当の定義と書き方の見本から引ける(
     for rel in (".claude/agents/test-designer.md", ".claude/skills/design-docs/references/schemas.md"):
         assert "ケースの題" in (ROOT / rel).read_text(encoding="utf-8"), rel
     assert "unit_case_title" in (ROOT.parent / "docs/guide-design.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("project", [OLD, OLD.replace("glossary: warn", "glossary: warn, unit_case_title: warn")], ids=["欄が無い", "warn"])
+def test_止めない案件は_凍結に掛けても題の不足で止まらない(tmp_path, project):
+    """題も出どころも無いケースがある前からの案件を、版を上げた直後の凍結で止めない。"""
+    files = {"specs/unit/main/a.yaml": units(case("UT-001"), case("UT-002", "数量 0 の注文は受け付けない"))}
+    rep = run(tmp_path, project, files, release="spec")
+    assert not u7(rep, "error") and not u7(rep, "warn")
+    assert "UT-001" in messages(u7(rep, "info"))
+
+
+@pytest.mark.parametrize("title", ["ここに名前を書く", "未定"])
+def test_仮の題は_題が無いと数える(tmp_path, title):
+    rep = run(tmp_path, STRICT, {"specs/unit/main/a.yaml": units(case("UT-001", title))})
+    assert "UT-001" in messages(u7(rep, "error"))
+
+
+def test_題の長さは_半角を_0_5_字と数える(tmp_path):
+    rep = run(tmp_path, STRICT, {"specs/unit/main/a.yaml": units(
+        case("UT-001", "Rejects an order when the quantity is zero"), case("UT-002", "a" * 80), case("UT-003", "b" * 81),
+        case("UT-004", "あ" * 39 + "ab"), case("UT-005", "い" * 40 + "c"))})
+    text = messages(u7(rep, "error"))
+    assert "UT-003" in text and "UT-005" in text
+    assert not [x for x in ("UT-001", "UT-002", "UT-004") if x in text]

@@ -585,6 +585,8 @@ def _image_opens(path: str, mtime: int, size: int) -> bool:
         with Image.open(path) as im:
             im.load()
         return True
+    except MemoryError:   # 画像が壊れているのではない。「開けない」と記録せずに止める
+        raise
     except Exception:   # 0 バイト・途中で切れた・画像でない（PIL は形ごとに違う例外を出す）
         return False
 
@@ -1214,9 +1216,7 @@ def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
         ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=ncol)
         ws.row_dimensions[r].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
         r += 1
-    ST.excel_table(ws, top, 1, r - 1, ncol, label_col=True)
-    for rr in range(top, r):
-        ST.excel_header(ws.cell(row=rr, column=1))
+    ST.excel_table(ws, top, 1, r - 1, ncol, label_col=True)   # 1 行目（シナリオ No.）は見本どおり、値まで網と太字
     return r
 
 
@@ -1947,6 +1947,8 @@ def attach_check(run=None, root: pathlib.Path | None = None) -> tuple[bool, str]
     try:
         got = gh_rest.api(root or pathlib.Path("."), run or gh_rest.sh, "repos/{repo}")
         vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
+    except MemoryError:
+        raise
     except Exception as e:   # gh が無い・認証が無い・通信の失敗・リポジトリが分からない
         return False, f"リポジトリの公開の範囲を確かめられない（{e}）。公開とみなし、証跡は GitHub に添えない"
     if vis in ("PRIVATE", "INTERNAL"):

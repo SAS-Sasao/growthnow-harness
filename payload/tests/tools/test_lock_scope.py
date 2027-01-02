@@ -56,7 +56,7 @@ def test_どの機能の物か読めない試験があれば_何も書かずに�
     put(case, path, "def test_x():\n    assert 1 == 1\n")
     p = tool(case, "lock", "--feature", "order")
     assert p.returncode == 1 and path in p.stderr
-    for told in (f"lock --feature order --with {path}", f"lock --feature <その機能> --with {path}", f"lock --feature shared --with {path}"):       # 3 つの答えのどれにも、次に打つ命令がある
+    for told in (f"lock --feature order --with {path}", f"lock --feature <その機能> --with {path}", f"lock --feature shared-parts --with {path}"):       # 3 つの答えのどれにも、次に打つ命令がある
         assert told in p.stderr, told
     assert not (case / LOCKS / "order.json").exists()
     p = tool(case, "lock", "--feature", "order", "--with", path)
@@ -172,10 +172,10 @@ def test_シナリオに結び付いた試験は_その機能の物と読む(cas
     assert path in files(case, "screen_operation")
 
 
-def test_手引きの共通部品の打ち方は_置き場のフォルダの名前と合う():
+def test_手引きの共通部品の一覧の名前は_道具が出す命令と同じ():
     import pathlib
     text = (pathlib.Path(__file__).resolve().parents[2] / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
-    assert "lock --feature shared`" in text and "shared-parts" not in text
+    assert "lock --feature shared-parts`" in text and "lock --feature shared`" not in text
 
 
 def test_空白の入る名前の機能は_次に打つ命令を引用符で包む(case):

@@ -149,3 +149,87 @@ def test_改行だけが違う中身は_同じ指紋と読む(start):
     commit(start, "test: 確定 access", listed(start))
     commit(start, "feat: 緑 UT-702", {SRC: LOGIN})
     assert codes(LC.check(start, "main")) == []
+
+
+# ── 一覧と試験を別のコミットに分けた時 ──
+
+def ahead(root, text):
+    """試験を手直しして確定し、一覧だけを先にコミットする（試験の add のし忘れ）。手直しの中身は作業の木に残さない。"""
+    was = (root / TEST).read_text(encoding="utf-8") if (root / TEST).is_file() else None
+    (root / TEST).parent.mkdir(parents=True, exist_ok=True)
+    (root / TEST).write_text(text, encoding="utf-8")
+    want = listed(root)
+    (root / TEST).unlink() if was is None else (root / TEST).write_text(was, encoding="utf-8")
+    commit(root, "test: 確定 access", want)
+
+
+MORE = UNIT + "# 手直し\n"
+
+
+def test_一覧だけを先に入れ_実装の前に同じ中身の試験を入れたら通す(start):
+    ahead(start, MORE)
+    commit(start, "test: 赤 UT-702", {TEST: MORE}, RED)
+    commit(start, "feat: 緑 UT-702", {SRC: LOGIN})
+    assert found(start, "DL9") == []
+
+
+def test_まだ履歴に無い試験の一覧を先に入れても_実装の前に試験が入れば通す(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    commit(tmp_path, "docs: 凍結した仕様", {"specs/features/sales/access.feature": FEATURE, "src/app/__init__.py": ""})
+    git(tmp_path, "switch", "-q", "-c", "build/access")
+    commit(tmp_path, "test: 赤 シナリオ access", {"tests/steps/access/test_access_steps.py": STEPS}, RED)
+    ahead(tmp_path, UNIT)
+    commit(tmp_path, "test: 赤 UT-702", {TEST: UNIT}, RED)
+    commit(tmp_path, "feat: 緑 UT-702", {SRC: LOGIN})
+    assert found(tmp_path, "DL9") == []
+
+
+def test_試験を消してから指紋を先に書いた形は_実装の前に足しても止まる(start):
+    git(start, "rm", "-q", TEST)
+    commit(start, "test: 赤 UT-702", {}, RED)
+    ahead(start, WEAK)
+    commit(start, "test: 赤 UT-702", {TEST: WEAK}, RED)
+    commit(start, "feat: 緑 UT-702", {SRC: LOGIN})
+    assert TEST in found(start, "DL9")[0]["msg"]
+
+
+def test_試験と実装を同じコミットで後から入れたら止まる(start):
+    ahead(start, WEAK)
+    commit(start, "feat: 緑 UT-702", {TEST: WEAK, SRC: LOGIN})
+    assert TEST in found(start, "DL9")[0]["msg"]
+
+
+def test_通せない時は_出た命令のとおりに枝を作り直せば進める(start):
+    """実装の後に試験を合わせた形は、どの中身で緑にしたか分からない。送った履歴の上では直せない。"""
+    ahead(start, MORE)
+    commit(start, "feat: 緑 UT-702", {SRC: LOGIN})
+    commit(start, "test: 赤 UT-702", {TEST: MORE}, RED)
+    [item] = found(start, "DL9")
+    for told in ("git switch -c build/access-2 origin/main", "git checkout build/access -- tests", "red_check.py", "test_lock.py lock --feature access", "git checkout build/access -- ."):
+        assert told in item["msg"], told
+    git(start, "switch", "-q", "-c", "build/access-2", "main")
+    git(start, "checkout", "-q", "build/access", "--", "tests")
+    commit(start, "test: 赤 シナリオ access・UT-702", {}, RED)
+    commit(start, "test: 確定 access", listed(start))
+    git(start, "checkout", "-q", "build/access", "--", ".")
+    commit(start, "feat: 緑 UT-702", {})
+    assert codes(LC.check(start, "main")) == []
+
+
+@pytest.mark.parametrize("title", ["feat: 緑 UT-702 (#5)", "利用者の確かめ (#5)"])
+def test_まとめて_main_に入れた後に同じ枝で続けても_前の緑を止めない(start, title):
+    """main のまとめたコミットは、枝の緑より後にできた物で、その緑の「直前の緑」ではない。"""
+    commit(start, "test: 確定 access", listed(start))
+    commit(start, "feat: 緑 UT-702", {SRC: LOGIN})
+    git(start, "switch", "-q", "main")
+    git(start, "merge", "-q", "--squash", "build/access")
+    commit(start, title, {})
+    git(start, "switch", "-q", "build/access")
+    git(start, "merge", "-q", "--no-edit", "main")
+    more = "tests/unit/access/test_access_more.py"
+    commit(start, "test: 赤 UT-703", {more: UNIT.replace("702", "703")}, RED)
+    commit(start, "test: 確定 access", listed(start, [TEST, "tests/steps/access/test_access_steps.py", more]))
+    commit(start, "feat: 緑 UT-703", {"src/app/refund.py": "def refund(a):\n    return a\n"})
+    assert found(start, "DL6") == []
+    commit(start, "feat: 緑 UT-703", {"src/app/extra.py": "def extra(a):\n    return a\n"})
+    assert "src/app/extra.py" in found(start, "DL6")[0]["msg"]

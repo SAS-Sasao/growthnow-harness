@@ -25,7 +25,7 @@ ITEMS = {i["id"]: i for i in SPEC["items"]}
 FILE = "docker/services.compose.yaml"
 DB = {"components.0.env.services": FILE, "components.0.entry.db_reset": "script/gn/api/db_reset"}
 # 打たれた順を、案件の隣の 1 つの記録に残す入口（直下で走らなければ残らない）。db_reset に渡った環境変数は全部残す
-SETUP = '#!/bin/sh\necho "setup api" >> ../log\nprintf "java\\t%s\\n" "${JAVA:-21.0.5}" > "$1/versions.txt"\n'
+SETUP = '#!/bin/sh\necho "setup api" >> ../log\nprintf "java\\t%s\\n" 21.0.5 > "$1/versions.txt"\n'
 RESET = '#!/bin/sh\nenv >> ../seen\necho "db_reset api $DB_HOST:$DB_PORT $COMPOSE_PROJECT_NAME" >> ../log\n'
 # 偽の docker。組ごとに DB を 1 つ持ち、起こすたびに違う番号を出す。中の番号が起こした時と違えば、番号を答えない
 FAKE = r"""#!/bin/sh
@@ -196,7 +196,7 @@ def test_SE_UT_42_今の案件は何も起こさない(command, home, tmp_path, 
 
 
 def test_SE_UT_43_版が合わない(home, sh):
-    p = sh(project(home), "prepare", JAVA="17.0.1")
+    p = sh(project(home, files={"script/gn/api/setup": SETUP.replace("21.0.5", "17.0.1")}), "prepare")
     assert p.returncode == 1 and "17.0.1" in p.stderr and sh.words() == ["setup api"]
 
 

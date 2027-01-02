@@ -209,6 +209,7 @@ LABELS.update({"screen": "画面", "counterpart": "相手"})
 LABELS.update({"operation": "画面の操作", "batch": "起動するバッチ", "writes": "書くテーブル"})   # システム化業務フローの操作（system-flows.yaml）
 LABELS.update({"on": "確かめた日"})   # 影響の確かめの記録（impact-reviews の on。YAML 1.1 で真偽値に化けないよう引用符で囲む）
 LABELS.update({"ran": "回した記録", "with": "回した相手"})   # 外部結合のパターンの回した記録（ran の with・on・result）
+LABELS.update({"mock_only": "模擬だけで確かめる理由"})   # 本物の相手では回さないと決めたパターン（外部結合テストの原本）
 LABELS.update({"partners": "相手と環境", "window": "相手の窓口", "ready": "相手の準備"})   # 外部結合テストの原本（external-tests.yaml）
 LABELS.update({"short_purpose": "目的の要点"})   # 成果物定義書の記載の定義（tools/deliverable_spec.py）
 LABELS.update({"changes": "直した件", "reviewed_by": "レビュー者"})   # 改版の記録（tools/revisions.py）

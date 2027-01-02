@@ -1,0 +1,43 @@
+# 模擬の種類を 1 つずつ通す、架空の外部 IF
+items:
+  - id: IF-01
+    name: 出荷指示
+    partner: 倉庫システム（架空）
+    direction: 送る
+    method: ファイル（SFTP）
+    format: CSV。Shift_JIS
+    fields: [{name: ORDER_NO, type: string(8)}]
+    errors: [{when: 置けない, action: 置き直す}]
+    retry: {times: 3, interval: 1 分}
+  - id: IF-02
+    name: 在庫
+    partner: 倉庫システム（架空）
+    direction: 受ける
+    method: ファイル（SFTP）
+    format: CSV。Shift_JIS。見出しの行あり。改行は CRLF。1 回の上限 100 件
+    fields: [{name: 品目, type: string(8)}, {name: 数, type: int}]
+    errors: [{when: 同じファイルがもう一度置かれた, action: 読み飛ばす}]
+    retry: {times: 3, interval: 1 分}
+  - id: IF-03
+    name: 与信の照会
+    partner: 与信の会社（架空）
+    direction: 送る
+    method: API（HTTPS・POST・JSON）
+    path: /customers/{customer-id}/credit?kind=1&day={day}
+    note: 文字コードは UTF-8。1 回の上限 100 件
+    fields: [{name: 名前, type: string(10)}, {name: 金額, type: int}]
+    errors: [{when: 時間切れ, action: 再送に回す}]
+    retry: {times: 2, interval: 10 秒}
+  - id: IF-04
+    name: 入金の通知
+    partner: 銀行（架空）
+    direction: 受ける
+    method: API（HTTPS・JSON）。相手から呼ばれる
+    fields: [{name: 金額, type: int}]
+  - id: IF-05
+    name: 運賃の一覧
+    partner: 運送会社（架空）
+    direction: 受ける
+    method: API（HTTPS・GET・JSON）。こちらから呼ぶ
+    path: /v1/fares
+    fields: [{name: 運賃, type: int}]

@@ -30,15 +30,15 @@ LISTING_WHY = "一覧への載せ忘れ（見出しの表・置き場所の表�
 E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は変更のたびには回さない（tests/e2e/ は毎晩の nightly がまとめて回し、ほかの @e2e は手元で回す）"
 
 
-EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手の検証環境が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"
-                     "（外部結合テスト仕様書の相手と環境の章）")
+EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"
+                     "（外部結合テスト仕様書の相手と環境の章）。相手の模擬（tools/partner_mock.py）で回すときは EXTERNAL_IF_MODE=mock")
 
 
 def pytest_collection_modifyitems(config, items):
-    """外部結合（tests/external/）は、相手の検証環境があるとき（EXTERNAL_IF_MODE=partner）だけ回し、ほかは理由つきで飛ばす。
+    """外部結合（tests/external/）は、相手があるとき（本物 EXTERNAL_IF_MODE=partner・模擬 mock）だけ回し、ほかは理由つきで飛ばす。
     案件の CI（CI_SKIP_E2E がある）では、画面を通す結合も理由つきで飛ばす。手元では飛ばさない。"""
     ext_dir = pathlib.Path(__file__).resolve().parent / "external"
-    if os.environ.get("EXTERNAL_IF_MODE") != "partner":
+    if os.environ.get("EXTERNAL_IF_MODE") not in ("partner", "mock"):
         for item in items:
             if ext_dir in item.path.parents:
                 item.add_marker(pytest.mark.skip(reason=EXTERNAL_SKIP_WHY))
@@ -51,13 +51,19 @@ def pytest_collection_modifyitems(config, items):
 
 
 def pytest_terminal_summary(terminalreporter):
-    """外部結合を相手とつながずに飛ばした本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
+    """外部結合を相手とつながずに飛ばした本数と、相手の模擬で回した本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
     飛ばしは合格でない（相手とつなぐ日に回すまで、外部結合は済みでない）。"""
-    n = sum(1 for r in terminalreporter.stats.get("skipped", [])
-            if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    stats = terminalreporter.stats
+    n = sum(1 for r in stats.get("skipped", []) if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    if os.environ.get("EXTERNAL_IF_MODE") == "mock":   # 模擬で通った「passed」を、本物で済んだと読ませない
+        ok, ng = ({r.nodeid for k in keys for r in stats.get(k, []) if "tests/external/" in "/" + r.nodeid} for keys in (("passed",), ("failed", "error")))
+        n = len(ok | ng)
+        line = (f"外部結合 模擬の相手で回した {n} 本（合格 {len(ok - ng)} 本・不合格 {len(ng)} 本）。本物の相手では未実施のまま"
+                "（記録は ran に with: 模擬 で残す。本物の相手とは EXTERNAL_IF_MODE=partner で回す）")
+    else:
+        line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
     if not n:
         return
-    line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
     terminalreporter.write_sep("-", "外部結合")
     terminalreporter.write_line(line)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

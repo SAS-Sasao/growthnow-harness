@@ -1242,8 +1242,11 @@ def check_test_trace(repo: Repo, rep: Report, release: str | None):
 def check_level_cover(repo: Repo, rep: Report, release: str | None):
     """LV1〜LV4 テストの段（内部結合・外部結合・総合）ごとのシナリオの網羅と段のタグ（tools/level_cover.py）。"""
     import level_cover
+    import partner_mock
     for level, code, where, msg in level_cover.check(repo, release):
         rep.add(level, code, where, msg)
+    for where, msg in partner_mock.drift(repo):   # 作った模擬は確定の指紋から外れるので、原本から作り直した物と照らす
+        rep.err("LV2", where, msg)
 
 
 def check_unit_tests(repo: Repo, rep: Report):

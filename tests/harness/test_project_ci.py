@@ -114,13 +114,31 @@ def test_前の検査が落ちても_後の検査を全部回し_job_は赤の�
     steps = data["steps"]
     checks = steps[next(i for i, s in enumerate(steps) if first in s.get("run", "")):]
     assert len(checks) == count                                                          # 段を足したら、ここと条件を見直す
-    for s in checks[1:]:
-        assert "!cancelled()" in str(s.get("if", "")) or s.get("if") == "always()", s.get("name")
+    for s in checks[1:]:                                                                 # 条件は、許した文との一致で見る。足すと、いつも飛ぶ段や、片方の起動だけの段が作れる
+        only = [" && github.event_name == 'pull_request'"] if re.search("FETCH_HEAD|--base", s["run"]) and "parts.py test" not in s["run"] else [""]
+        assert s.get("if") in [f"${{{{ !cancelled(){x}{y} }}}}" for x in ("", *(f" && steps.{i}.outcome == 'success'" for i in ("ready", "prepare"))) for y in only] \
+            + ["always()"] * (name == "spec-check.yml" and "report.md" in s["run"] and "tools/" not in s["run"]), s.get("name")
     # GitHub は、落ちた段が 1 つでもあれば job を不合格にする。それを消す書き方が無いことを見る
     assert "continue-on-error" not in data and not [s for s in steps if "continue-on-error" in s]
-    assert "|| true" not in runs({"steps": checks})
+    for s in checks:                                                                     # 失敗を飲む書き方。許すのは、試験が 0 件の終わりの値と、PR へ書く 2 通り目だけ
+        left = s["run"].replace("|| [ $? -eq 5 ]", "")
+        assert not re.search(r"\|\||&&\s*false|;\s*(true|:)\s*$|set \+e", left if "gh pr comment" not in left else ""), s.get("name")
     ready = {m for s in checks for m in re.findall(r"steps\.(\w+)\.outcome", str(s.get("if", "")))}
     assert ready <= {s.get("id") for s in steps}                                          # 名前を書き間違えると、いつも飛ぶ
+
+
+@pytest.mark.parametrize("name", sorted(p.name for p in (ROOT / "payload/.github/workflows").glob("*.yml")))
+def test_赤の見直しと_比べる元を見る_job_は_履歴を全部取り出す(name):
+    """浅い履歴では、範囲も、前に承認された入口も見つからない。"""
+    for job, data in load(name)["jobs"].items():
+        if re.search(r"parts\.py replay|loop_check\.py|test_lock\.py check --base", runs(data)):
+            out = next(s for s in data["steps"] if "actions/checkout" in s.get("uses", ""))
+            assert (out.get("with") or {}).get("fetch-depth") == 0, (name, job)
+
+
+def test_部品の試験の段は_PR_では比べる元を渡す():
+    step = next(s for s in load("ci.yml")["jobs"]["parts"]["steps"] if "parts.py test" in s.get("run", ""))
+    assert 'base=(--base FETCH_HEAD)' in step["run"] and step["run"].rstrip().endswith('parts.py test "$PART" "${base[@]}"')
 
 
 def test_毎晩の画面の試験は_利用者の_PC_と同じ言語_時刻_書体で回す():

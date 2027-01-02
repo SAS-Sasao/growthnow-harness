@@ -323,11 +323,21 @@ def test_赤の見直しは_試験の前に組み立てる(tmp_path):
 
 def test_まだ試験が無い部品は_まだ無いと言って通し_1件でも確定した後の0件は落とす(tmp_path):
     from stacks import guards, results
-    root = project(tmp_path, {"apps/api/f1/a.zz": "a=NO\n"})
-    for text in (TEST.replace("apps/@", "apps/api"), "#!/bin/sh\nexit 1\n"):              # 試験が無いと 0 以外で終わる道具でも、始めたばかりの案件を止めない
+    root = project(tmp_path, {})
+    good, look = TEST.replace("apps/@", "apps/api"), lambda: results.check(root, guards.load(root), "api")
+    for text in (good, "#!/bin/sh\nexit 1\n"):              # 試験が無いと 0 以外で終わる道具でも、始めたばかりの案件を止めない
         put(root, {"script/gn/api/test": text})
-        found, told = results.check(root, guards.load(root), "api")
+        found, told = look()
         assert found == [] and "まだ無い" in told[0]
+    for code in (126, 127):                                                                  # 道具が無い・動かせないのは、試験が無いのとは違う
+        put(root, {"script/gn/api/test": f"#!/bin/sh\nexit {code}\n"})
+        assert [p.code for p in look()[0]] == ["R2"]
+    for more in ("apps/api/f1/a.zz", "apps/api/f1/a_detail.zz"):                             # 実装か細部の試験があれば、0 以外は組み立ての失敗かもしれない
+        put(root, {more: "a=NO\n" if more.endswith("a.zz") else zz("丸め r 1"), "script/gn/api/test": "#!/bin/sh\necho 組み立てられない; exit 1\n"})
+        assert [(p.code, "組み立てられない" in p.message) for p in look()[0]] == [("R2", True)]
+        put(root, {more: None})
+    put(root, {"apps/api/f1/a.zz": "a=NO\n", "script/gn/api/test": good})
+    assert look()[0] == [] and "まだ無い" in look()[1][0]                                     # 実装があっても、0 で終われば試験の 0 件を止めない
     put(root, {"script/gn/api/test": TEST.replace("apps/@", "apps/api"), "apps/api/f1/a_detail.zz": zz("丸め r 1")})
     assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == ["R4"]      # 契約の試験が無くても、落ちた細部の試験は見逃さない
     put(root, {"apps/api/f1/a_detail.zz": None})
@@ -392,7 +402,7 @@ def test_終わりの値_置き方_印_番号の総当たり(tmp_path, monkeypat
         read = layout in ("1 本", "2 本")
         ran = ids if read else []
         right = code == 0 and read and bool(ran) and (not locked or {1, 2} <= set(ran)) and mark == "通る"
-        if not locked and not ran and layout != "壊れた 1 本と" and code is not None:
+        if not locked and not ran and layout != "壊れた 1 本と" and code is not None:           # 実装も細部の試験も無い部品なので、0 以外でも止めない
             right = True
         seen[right] += 1
         if right != (not found):
@@ -498,6 +508,110 @@ def test_細部の試験の赤も見る(tmp_path):
     assert [r["kind"] for r in RC.check(root, ["apps/api/f1/a_detail.zz"])["rows"]] == ["未実装"]
     put(root, {"apps/api/f1/a.zz": "r=1"})
     assert [r["kind"] for r in RC.check(root, ["apps/api/f1/a_detail.zz"])["rows"]] == ["通る"]
+
+
+MARK = "<failure message='GN_NOT_IMPLEMENTED'/>"
+
+
+@pytest.mark.parametrize("test, impl, want", [
+    ("extra zzz 1", "", "未確認"),                            # 無い関数を呼ぶ
+    ("other d 4", "d=4", "通る"),                             # 骨組みに答えがある
+    ("other d skip", "", "テストの誤り"),
+    ("other d 4", "d=NO", "未実装"),
+], ids=["打ち間違い", "初めから通る", "飛ばす", "印で落ちる"])
+def test_契約の試験に混ざった_番号の無い試験も_赤の確かめに出す(tmp_path, test, impl, want):
+    """Python の側は全部の試験を 1 件ずつ出す。番号が無いだけで黙って落とすと、初めから通る試験がどこでも止まらない。"""
+    old = {"apps/api/f0/a.zz": "r=1\n", "apps/api/f0/a_detail.zz": zz("丸め r 1")}      # 前の機能の細部の試験は、通っていてよい
+    for name, files in {"細部なし": {}, "細部あり": old}.items():
+        root = project(tmp_path / name, {**files, "apps/api/f2/b.zz": f"c=NO\n{impl}\n", "apps/api/f2/b_spec.zz": zz("UT-003 c 3\n") + test})
+        res = RC.check(root, ["apps/api/f2/b_spec.zz"])
+        assert (kinds(res), res["ok"]) == ({"UT-003": "未実装", test.split()[0]: want}, want == "未実装"), (name, res["rows"])
+
+
+@pytest.mark.parametrize("rows, name, kind", [
+    (f"<testcase name='UT-003 c'>{MARK}</testcase><error message='teardown broke'/>", "（組）r.xml", "テストの誤り"),      # 読み込みや後始末の失敗
+    (f"<testcase name='UT-003 c'>{MARK}</testcase>", "UT-001", "テストの誤り"),                                         # 前に確定した UT が走らない
+    (f"<testcase name='UT-003 c'>{MARK}</testcase><testcase name='UT-001 a'><skipped/></testcase>", "UT-001", "テストの誤り"),
+    (f"<testcase name='UT-003 c'>{MARK}</testcase><testcase name='UT-001 a'/><testcase name='UT-009 x'/>", "UT-009", "テストの誤り"),   # ファイルから読めない番号
+    (f"<testcase name='UT-003 c'>{MARK}</testcase><testcase name='UT-001 a'/><testcase name='どこにも無い'/>", "どこにも無い", "未確認"),
+], ids=["組の失敗", "確定した UT が走らない", "確定した UT を飛ばす", "読めない番号", "出どころの分からない試験"])
+def test_見ていない失敗を残したまま_確かめたと言わない(tmp_path, rows, name, kind):
+    root = project(tmp_path, {"apps/api/f1/a_spec.zz": zz("UT-001 a 1"), "apps/api/f1/a_detail.zz": zz("丸め r 1")})
+    lock(root, "f1")
+    put(root, {"apps/api/f2/b_spec.zz": zz("UT-003 c 3"), "script/gn/api/test": writer({"cases": rows, "code": 1})})
+    res = RC.check(root, ["apps/api/f2/b_spec.zz"])
+    assert kinds(res) == {"UT-003": "未実装", name: kind} and not res["ok"], res["rows"]
+
+
+def test_組の失敗に未実装の印があれば_試験ごとの分けに任せる(tmp_path):
+    """骨組みが前準備の中で落ちると、組の失敗にも同じ印が出る。"""
+    root = project(tmp_path, {"apps/api/f2/b_spec.zz": zz("UT-003 c 3")})
+    put(root, {"script/gn/api/test": writer({"cases": f"<testcase name='UT-003 c'>{MARK}</testcase><error message='GN_NOT_IMPLEMENTED'/>", "code": 1})})
+    assert RC.check(root, ["apps/api/f2"])["ok"]
+
+
+def test_前に確定した_UT_も_中断の後は_1件ずつ走らせ直す(tmp_path):
+    root = project(tmp_path, {"apps/api/f9/a_spec.zz": zz("UT-001 a 1"), "apps/api/f9/a.zz": "a=1\n"}, part(red={**PART["red"], "isolate": True}))
+    lock(root, "f9")
+    put(root, {"apps/api/f2/b_spec.zz": zz("UT-003 c 3"), "apps/api/f2/b.zz": "c=NO!\n"})      # f2 の中断で、後ろの f9 が走らない
+    assert RC.check(root, ["apps/api/f2"])["ok"]
+
+
+HEADS = {                                     # 題を行の頭や、引用符でない所に書く技術
+    "Robot Framework": "*** Test Cases ***\nUT-001 合計\n    Judge    100\n", "COBOL の段落": "       UT-001-GOUKEI SECTION.\n           PERFORM GOUKEI.\n",
+    "YAML の並び": "- name: UT-001 合計\n  want: 100\n", "表": "UT-001,100,40,60\n", "proc の名前": "proc ut_001 {} {\n}\n"}
+
+
+@pytest.mark.parametrize("name", HEADS)
+def test_番号の形を定義に書いた部品は_題の形を問わずに読む(tmp_path, name):
+    from stacks import guards
+    f = "apps/api/f1/a_spec.zz"
+    root = project(tmp_path, {f: HEADS[name]}, part(unit_id=r"(?:UT-|ut_)(\d+)"))
+    put(root, {"script/gn/api/test": writer({"cases": f"<testcase name='UT-001 合計'>{MARK}</testcase>", "code": 1})})
+    assert guards.load(root).units(f, HEADS[name]) == {(1, "api")}
+    assert kinds(RC.check(root, [f])) == {"UT-001": "未実装"}
+    lock(root, "f1")                                          # 確定の一覧にも同じ番号が入る
+    assert json.loads((root / LOCKS / "f1.json").read_text(encoding="utf-8"))["uts"] == [{"id": "UT-001", "component": "api"}]
+    assert guards.load(root).units(f, "* UT-002 は後で\n" + HEADS[name]) == {(1, "api")}            # 注記の行は読まない
+    define(root, {"schema": 1, "components": [part()]})
+    (root / LOCKS / "f1.json").unlink()
+    res = RC.check(root, [f])
+    assert not res["ok"] and "unit_id" in res["rows"][0]["reason"] and "引用符" in res["rows"][0]["reason"]      # 2 つの直し方を言う
+
+
+def test_番号の形を書いた部品でも_実装に置いた題は見つける(tmp_path):
+    """契約の試験の glob が外れて実装に入った物。行の頭の題まで見る。文の途中の番号は読まない。"""
+    from stacks.unit_numbers import Numbers
+    import types
+    read = Numbers(types.SimpleNamespace(data={"unit_id": r"UT-(\d+)"}))
+    assert read.named(HEADS["COBOL の段落"]) == read.named(HEADS["Robot Framework"]) == {1}
+    assert read.named("       MOVE 1 TO X. UT-001 は合計\n") == set()
+
+
+# COBOL Check（test.results.format = xml、style = JUnit）が書く形。元: 公式のリポジトリの JUnitDto.java・Formatter.java・CCHECKRESULTPD.CPY
+COBOL_CHECK = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<testsuites failures="@F" tests="2">
+    <testsuite name="GOUKEI" tests="2" failures="@F" id="0" package="GOUKEI">
+        <testcase name="UT-001 GOUKEI"/>
+        <testcase name="UT-002 HASUU">@M</testcase>
+    </testsuite>
+</testsuites>
+"""
+CUT = "           TESTSUITE 'GOUKEI'\n      * UT-009 NO CHUUKI\n           TESTCASE 'UT-001 GOUKEI'\n           TESTCASE 'UT-002 HASUU'\n"
+
+
+@pytest.mark.parametrize("was, code, kind", [("GN_NOT_IMPLEMENTED", 4, "未実装"), ("0", 4, "未確認"), (None, 0, "通る")])
+def test_COBOL_Check_の結果の形を_道具を変えずに読む(tmp_path, was, code, kind):
+    from stacks import guards, results
+    f = "apps/api/f1/a_spec.zz"
+    root = project(tmp_path, {f: CUT})
+    why = f'<failure message="EXPECTED &lt;9&gt;, WAS &lt;{was}&gt;" type="EXPECT"/>' if was else ""
+    text = COBOL_CHECK.replace("@F", "1" if was else "0").replace("@M", why)
+    put(root, {"script/gn/api/test": writer({"raw": {"testResults.xml": text}, "code": code})})
+    assert guards.load(root).units(f, CUT) == {(1, "api"), (2, "api")}
+    assert kinds(RC.check(root, [f])) == {"UT-001": "通る", "UT-002": kind}
+    lock(root, "f1")
+    assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == (["R4"] if was else [])
 
 
 def test_失敗を飲み込む入口では_赤を確かめたことにしない(tmp_path):
@@ -653,6 +767,58 @@ def test_見直しの途中で止めても_作業の木と枝は変わらない(
     os.killpg(p.pid, signal.SIGKILL)
     p.wait()
     assert look() == was
+
+
+@pytest.mark.parametrize("moved", ["そのまま", "進めた", "無い"])
+def test_写しの_main_の記録は_元の案件の物に合わせる(tmp_path, monkeypatch, moved):
+    """写しの origin/main は、何もしなければ手元の main の枝を指す。手元の枝は誰でも動かせるので、承認の照らしの元にならない。"""
+    from stacks import red
+    w = Work(tmp_path)
+    record = git(w.root, "rev-parse", "main").strip()
+    git(w.root, "update-ref", "refs/remotes/origin/main", record)
+    w.bones(1)
+    w.red(1)
+    sha = git(w.root, "rev-parse", "HEAD").strip()
+    if moved == "進めた":
+        git(w.root, "branch", "-f", "main", "HEAD")
+    elif moved == "無い":
+        git(w.root, "branch", "-D", "main")
+    seen = []
+    monkeypatch.setattr(red, "_ready", lambda there, c, limit: seen.append(git(there, "for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main").strip()))
+    assert R_kinds(red.at_commit(w.root, sha, "api", {1})) == ["未実装"] and seen == [record]
+    git(w.root, "update-ref", "-d", "refs/remotes/origin/main")
+    red.at_commit(w.root, sha, "api", {1})
+    assert seen[1] == ""                                       # 元に記録が無ければ、写しにも残さない
+
+
+def R_kinds(rows):
+    return [r["kind"] for r in rows]
+
+
+def test_履歴の浅い案件では_見直さずに_直し方を言って止まる(tmp_path):
+    """浅い履歴では、範囲も、前に承認された入口も見つからない。確定が無いとも、入口が違うとも言わない。"""
+    w = Work(tmp_path)
+    w.bones(1)
+    w.red(1)
+    git(tmp_path, "clone", "-q", "--depth", "2", f"file://{w.root}", str(tmp_path / "thin"))
+    p = tool(tmp_path / "thin", "replay", "api", "--base", "HEAD~1")
+    assert p.returncode == 2 and "履歴が足りない" in p.stdout + p.stderr and "fetch-depth: 0" in p.stdout + p.stderr, p.stdout + p.stderr
+
+
+def test_見直しでも_番号の無い試験が初めから通れば止まる(tmp_path):
+    w = Work(tmp_path)
+    put(w.root, {"apps/api/f0/a.zz": "r=1\n", "apps/api/f0/a_detail.zz": zz("丸め r 1")})      # 前からある細部の試験は、通っていてよい
+    commit(w.root, "feat: 前の機能")
+    w.bones(1)
+    w.red(1)
+    assert w.replay().returncode == 0
+    commit(w.root, "feat: 骨組み f2", {"apps/api/f2/a.zz": "c2=NO\nd=4\n"})
+    put(w.root, {"apps/api/f2/a_spec.zz": zz("UT-002 c2 2\n") + "other d 4\n"})
+    commit(w.root, "test: 赤 UT-002", body=RED)
+    lock(w.root, "f2")
+    commit(w.root, "test: 確定 f2")
+    p = w.replay()
+    assert p.returncode == 1 and "other d" in p.stdout and "丸め" not in p.stdout, p.stdout + p.stderr
 
 
 def test_見直しは_部品ごとに_その部品の確定だけを見る(tmp_path):
@@ -850,6 +1016,11 @@ def test_1つの部品の入口が壊れていても_ほかの部品の結果は
     assert p.returncode == 1 and "R0 部品 api" in p.stdout and "部品 job: 試験 1 件" in p.stdout and "Traceback" not in p.stderr
     (root / "script/gn/api/test").chmod(0o755)
     assert tool(root, "test", "--all").returncode == 0                                        # 道に空白と日本語があっても通る
+
+
+def test_当たる生成物が_0件なら_そう言う(tmp_path):
+    p = tool(project(tmp_path, {}), "generate", "api")
+    assert p.returncode == 0 and "当たるファイルが 0 件" in p.stdout and "書き間違い" in p.stdout
 
 
 def test_生成物は_作り直して差があれば止める(tmp_path):

@@ -98,6 +98,7 @@ def sources() -> list[pathlib.Path]:
 # 命令でなく、試験の材料として書いてある字（ファイル・行の中の字・理由）
 DATA = (
     ("tests/harness/test_dev_skills.py", "HEAVY_FAST=1 timeout 60 uv run --with pytest-xdist", "守りの hook に読ませる命令の例。打たない"),
+    ("tests/harness/test_stack_run_real.py", '"dependency_commands": ["npm install", "go get"]', "定義に書く、依存を変える命令の名前の一覧。打たない"),
 )
 
 _VERSION = r"(==\d[\w.]*|@\d+\.\d+\.\d+[\w.-]*)"

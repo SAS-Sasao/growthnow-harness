@@ -30,6 +30,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.parse
 from typing import Callable, Iterator
 
@@ -41,15 +42,32 @@ MASK = "＊伏せ＊"
 # 伏せる名前（列・JSON のキー・k=v の k）。キャメルケースは _ でつないだ形にしてから見る。業務の名前（商品名・医療機関名・受注番号・金額）は伏せない
 PII_RE = re.compile(r"mail|(?<!ho)(?<!in)tel(?!emetry|l)|phone|fax|mobile|address|addr|birth|kana|person_name|employee_name|contact_name|user_name|login_name|my_number|postal|zip|"
                     r"(?<![a-z])(ju+sho|denwa|keitai|yu+bin|seinengappi|s(h)?imei)|氏名|名前|フリガナ|ふりがな|電話|携帯|メール|住所|郵便番号|生年月日|誕生日|口座番号|カード番号|マイナンバー|"
-                    r"(顧客|患者|担当者?|利用者|社員|従業員|会員|申請者|承認者|連絡先|受取人|代表者)(の)?(氏)?名", re.I)
+                    r"account_?holder|口座名義|(顧客|患者|担当者?|利用者|社員|従業員|会員|申請者|承認者|連絡先|受取人|代表者)(の)?(氏)?名", re.I)
 SECRET_RE = re.compile(r"passw|pwd|pass_?phrase|secret|token|credential|(api|access|private|encryption|signing|account|auth|shared|master)[_ -]?key|sess(ion|_?id)|jwt|cookie|authorization|signature|"
-                       r"パスワード|暗証番号|トークン|認証キー|秘密", re.I)
+                       r"パスワード|暗証番号|トークン|認証キー|秘密|(?:^|_)[cx]srf|(?:^|_)(?:ssn|totp)(?:_|$)|(?:recovery|verification|security|one_?time|auth|backup)_?code|(?:認証|確認)コード|^(?:refresh|bearer)$", re.I)
 # 名前の全体か、_ で区切った語が当たるときだけ伏せる物（短い語。shipping の中の pin などを巻き込まない）
 WORD_RE = re.compile(r"^(names?|name_(kanji|kana|first|last)|shimei|contact|cell)$|(^|_)(pin|otp|cvv|cvc)(_|$)|(^|[_.])(sid|sig)$|(^|_)(card|account|insurance|insured|my|passport)_?(no|num|number)$", re.I)
 # 人名らしい _name の列（業務の名前 product_name・institution_name 等は伏せない。レビューの指摘 10）
 PERSON_NAME_RE = re.compile(r"(^|_)(last|first|full|family|given|middle|customer|patient|doctor|staff|contact|person|user|employee|member|"
                             r"owner|recipient|sender|applicant|approver|requester|guardian|representative|"
                             r"tanto(sha)?|kokyaku|kanja|riyo(u)?sha|shain|ju(u)?gyo(u)?in|kaiin|shinsei(sha)?|sho(u)?nin(sha)?|daihyo(u)?(sha)?|renrakusaki|uketorinin)_?(name|nm|mei)$", re.I)
+# ログインに使う名前。利用者 ID（user_id）は、値が機械の付けた番号（数・UUID）なら人を指さないので残す（行をたどれなくなる）
+LOGIN_RE = re.compile(r"(^|_)(log_?in|sign_?in)_?(id|user|account|name|cd)(_|$)|(ログイン|サインイン)の?[ _]?(ID|名|アカウント)", re.I)
+USER_RE = re.compile(r"(^|_)user_?(id|account|cd)(_|$)|^user$|(ユーザー?|利用者)の?[ _]?(ID|名|アカウント)", re.I)
+# 商品・施設・画面などの名前。人の名前ではないので、読みがなが付いても伏せない
+THING_RE = re.compile(r"(^|_)(product|item|goods|material|institution|hospital|clinic|facility|department|section|office|branch|warehouse|center|maker|manufacturer|supplier|category|company|shop|store|bank|"
+                      r"file|table|column|screen|report|job|system|role)_?name(_?(kana|kanji))?(?=_|$)|^zip_?file|"
+                      r"(商品|品目|製品|施設|医療機関|病院|会社|企業|部署|部門|営業所|拠点|倉庫|センター|画面|帳票|ファイル|表|列|項目|機能|役割)の?名(前|称)?の?(カナ|フリガナ|ふりがな)?", re.I)
+# 伏せる語を含んでも、値が件数・真偽・日時・区分・番号なら残す名前の終わり（値の形も PLAIN で見る。合言葉の入った token_count は伏せる）
+_NUM, _ID = r"^-?[0-9]+(\.[0-9]+)?$", r"^([A-Z]{0,4}-?[0-9]{1,12}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+_WORD = r"^[^\W\d_]{1,12}$"
+PLAIN = [(re.compile(rx, re.I), re.compile(val, re.I)) for rx, val in (
+    (r"_(count|cnt|total|length|len|size|limit|flg|flag|sec|seconds|minutes|days|ttl|timeout|expires_in)$|(件数|回数|個数|の数|文字数|桁数)$", _NUM),
+    (r"_(at|timestamp)$|日時$|期限$", r"^[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}([T ][0-9:.]+(Z|[+-][0-9:]+)?)?$"),
+    (r"_(type|kind|status|state|result)$|(状態|区分|種別|結果|要否|有無|可否|済み?|フラグ)$", _WORD),
+)]
+MACHINE_RE = re.compile(r"^([0-9]{1,9}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$", re.I)   # 機械が付けた利用者の番号
+ID_NAME_RE, ID_RE = re.compile(r"(mail|address|addr|phone|tel)(_[a-z]+)?_id$", re.I), re.compile(_ID, re.I)
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
@@ -196,14 +214,46 @@ def stop_mark(e: BaseException) -> dict:
 
 # ---------------------------------------------------------------- 伏せる（ファイルと Excel に書く値は、必ず scrub を通す）
 def is_personal(col: str, personal: list[str] | tuple = ()) -> bool:
-    """伏せる名前か（個人の情報・認証の情報らしい列・キー）。personal はエンティティ定義で personal: true の列。"""
-    return str(col) in (personal or ()) or _hidden_name(str(col))
+    """伏せる名前か（個人の情報・認証の情報らしい列・キー）。personal はエンティティ定義で personal: true の列。値も見るのは hides。"""
+    return str(col) in (personal or ()) or bool(_kind(str(col)))
+
+
+def _snake(name: str) -> str:
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", unicodedata.normalize("NFKC", name)).replace("-", "_").replace(" ", "_")
 
 
 @functools.lru_cache(maxsize=8192)
-def _hidden_name(col: str) -> bool:
-    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", col).replace("-", "_").replace(" ", "_")
-    return any(rx.search(snake) for rx in (PII_RE, SECRET_RE, WORD_RE, PERSON_NAME_RE))
+def _kind(name: str) -> str:
+    """伏せる名前の種類: secret（合言葉・鍵）・login（ログインの名前）・user（利用者 ID）・pii（個人の情報）。伏せない名前は空。"""
+    s = _snake(name)
+    if SECRET_RE.search(s):
+        return "secret"
+    if LOGIN_RE.search(s):
+        return "login"
+    if USER_RE.search(s):
+        return "user"
+    s = THING_RE.sub("", s)
+    return "pii" if any(rx.search(s) for rx in (PII_RE, WORD_RE, PERSON_NAME_RE)) else ""
+
+
+def hides(name, v, personal: list[str] | tuple = ()) -> bool:
+    """この名前のこの値を伏せるか。名前だけで決めると、件数・真偽・番号まで消えて証跡が読めない。"""
+    name = str(name)
+    if name in (personal or ()):
+        return True
+    kind = _kind(name)
+    if not kind or isinstance(v, bool):
+        return False
+    if isinstance(v, (dict, list, tuple)):
+        return kind != "user"   # {"user": {…}} は、中の名前ごとに見る
+    text, snake = urllib.parse.unquote(str(v)).strip("\\\"' "), _snake(name)
+    if text.lower() in ("true", "false"):
+        return False
+    if kind == "user" and MACHINE_RE.match(text):
+        return False
+    if kind == "pii" and ID_NAME_RE.search(snake) and ID_RE.match(text):
+        return False
+    return not any(rx.search(snake) and val.match(text) for rx, val in PLAIN)
 
 
 ANSI_RE = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)|\x1b[@-Z\\^_]")   # 端末の色など。#x1B は pytest が junit.xml に書く形
@@ -240,7 +290,7 @@ SHAPES = [(re.compile(rx, re.I), to) for rx, to in (
 )]
 SHAPES[0] = (re.compile(SHAPES[0][0].pattern, re.S), MASK)
 # 名前と値の組（JSON・k=v・URL の問合せ・見出し・YAML）。名前が伏せる物なら値を伏せ、違えば値の中をもう一度見る（入れ子の JSON）
-_KEY = r"((?:(?:api|access|private|secret|pass|credit|session)[ ])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
+_KEY = r"((?:(?:api|access|private|secret|pass|credit|session|(?:ログイン|サインイン|ユーザー?|利用者)の?)[ 　])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
 PAIR_RE = re.compile(_KEY + r"([ \t]*(?:=>|:=|[:=：＝])[ \t]*)", re.I)
 VALUE_RE = re.compile(r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\"|$)|\"(?:\\.|[^\"\\\n])*(?:\"|$)|'(?:''|\\.|[^'\\\n])*(?:'|$)|\[[^\]\n]*\]?|\{[^{}\n]*\}?|(?:[^\s,;&\"'}\])、。・]|・(?![\w.\-]{1,60}[=:]))+)", re.I | re.M)
 SQL_RE = re.compile(r"([\w.]{1,60})([ \t]+(?:not[ \t]+)?(?:i?like|in|~~?\*?|<>|!=)[ \t]*)(\((?:'(?:[^'\n]|'')*'|[^)'\n])*\)|'(?:[^'\n]|'')*')", re.I)
@@ -327,11 +377,11 @@ INSERT_RE = re.compile(r"(insert[ \t]+into[ \t]+[\w.\"]+[ \t]*)\(([^()]*)\)(\s*v
 
 def _insert(m: re.Match) -> str:
     """INSERT 文: 列の並びで伏せる列の位置を決め、その位置の値を伏せる。"""
-    hide = {i for i, c in enumerate(m.group(2).split(",")) if is_personal(c.strip(' "'))}
+    cols = [c.strip(' "') for c in m.group(2).split(",")]
 
     def row(r: re.Match) -> str:
         vals = re.findall(r"(?:'(?:[^']|'')*'|[^,'])+", r.group(1))
-        return "(" + ",".join(re.sub(r"\S.*", f"'{MASK}'", v, flags=re.S) if i in hide and v.strip().lower() not in ("null", "''", f"'{MASK}'") else v for i, v in enumerate(vals)) + ")"
+        return "(" + ",".join(re.sub(r"\S.*", f"'{MASK}'", v, flags=re.S) if i < len(cols) and hides(cols[i], v.strip()) and v.strip().lower() not in ("null", "''", "true", "false", f"'{MASK}'") else v for i, v in enumerate(vals)) + ")"
     return f"{m.group(1)}({m.group(2)}){m.group(3)}" + re.sub(r"\(((?:'(?:[^']|'')*'|[^()'])*)\)", row, m.group(4))
 
 
@@ -349,6 +399,8 @@ def _pairs(text: str) -> str:
         at = m.end()
         name = m.group(1).strip("\\\"'[]")
         got = VALUE_RE.match(text, at) if is_personal(name) else None
+        if got and not hides(name, {} if got.group(0)[:1] in tuple("[{") else got.group(0)):
+            got = None
         if not got:   # 伏せる名前でなければ、値の中を続けて見る（入れ子の JSON・URL の問合せ）
             continue
         v, at = got.group(0), got.end()
@@ -393,7 +445,7 @@ def _once(text: str) -> str:
         text = rx.sub(to, text)
 
     def sql(m: re.Match) -> str:
-        if not is_personal(m.group(1)) or MASK in m.group(3):
+        if MASK in m.group(3) or not any(hides(m.group(1), x) for x in re.findall(r"'((?:[^'\n]|'')*)'", m.group(3)) or [""]):
             return m.group(0)
         return m.group(1) + m.group(2) + (f"('{MASK}')" if m.group(3)[0] == "(" else f"'{MASK}'")
     return _pairs(SQL_RE.sub(sql, text))
@@ -406,9 +458,13 @@ def scrub(v, personal: list[str] | tuple = ()):
         return _text(v)
     if isinstance(v, dict):
         out: dict = {}
-        said = next((str(v[k]) for k in ("name", "key", "header", "field") if isinstance(v.get(k), str) and _hidden_name(v[k])), "")   # {"name": "Cookie", "value": "…"}
+        said = next((str(v[k]) for k in ("name", "key", "header", "field") if isinstance(v.get(k), str) and is_personal(v[k])), "")   # {"name": "Cookie", "value": "…"}
+        label = any(k in v for k in ("value", "values", "val"))   # {"name": "order_no", "value": …} の name は、項目の名前で人の名前ではない
         for k, x in v.items():
-            hide = is_personal(k, personal) or said and k in ("value", "values", "val")
+            if k == "name" and label and isinstance(x, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.\-]{0,60}", x) and k not in (personal or ()):
+                out[k] = scrub(x)
+                continue
+            hide = hides(k, x, personal) or said and k in ("value", "values", "val") and hides(said, x)
             name = scrub(k) if isinstance(k, str) else k
             out[name if name not in out else f"{name}（{len(out) + 1}）"] = (x if x in (None, "", MASK) else MASK) if hide else scrub(x, personal)
         return out
@@ -425,7 +481,7 @@ def _is_pair(v) -> bool:
 def _pair(v):
     """名前と値の組。名前が伏せる物なら値を伏せる。"""
     name = v[0].decode("utf-8", "replace") if isinstance(v[0], bytes) else v[0]
-    return type(v)((v[0], v[1] if v[1] in (None, "", b"", MASK) else MASK)) if _hidden_name(name) else type(v)(scrub(x) for x in v)
+    return type(v)((v[0], v[1] if v[1] in (None, "", b"", MASK) else MASK)) if hides(name, v[1].decode("utf-8", "replace") if isinstance(v[1], bytes) else v[1]) else type(v)(scrub(x) for x in v)
 
 
 def mask_log(line: str) -> str:
@@ -479,7 +535,7 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
             continue
         attrs = [a for a in d.get("attributes") or [] if isinstance(a, dict)]
         out[str(d["table"])] = {"name": str(d.get("name") or ""), "key": [str(a["column"]) for a in attrs if a.get("pk") and a.get("column")],
-                                "personal": [str(a["column"]) for a in attrs if a.get("column") and (a.get("personal") or is_personal(str(a.get("name") or "")))],   # 略した列の名前（tanto_nm・col_07）は、論理名で分かる
+                                "personal": [str(a["column"]) for a in attrs if a.get("column") and (a.get("personal") or is_personal(label := str(a.get("name") or "")) and _kind(label) != "user" and not any(rx.search(label) for rx, _ in PLAIN))],   # 略した列の名前（tanto_nm・col_07）は、論理名で分かる
                                 "labels": {str(a["column"]): str(a.get("name") or "") for a in attrs if a.get("column") and a.get("name")}}
     return out
 
@@ -487,7 +543,7 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
 def mask_rows(rows: list[dict], personal: list[str] | tuple = ()) -> tuple[list[dict], list[str]]:
     """DB の行を伏せる。値を伏せた列の名前も返す。"""
     out = [scrub(r, personal) for r in rows]
-    return out, sorted({c for r in rows for c in r if is_personal(c, personal)} | {c for r, o in zip(rows, out) for c in r if o[c] != _cleaned(r[c])})
+    return out, sorted({c for r in rows for c in r if hides(c, r[c], personal)} | {c for r, o in zip(rows, out) for c in r if o[c] != _cleaned(r[c])})
 
 
 def row_marks(before: list[dict], after: list[dict], key: list[str]) -> dict:

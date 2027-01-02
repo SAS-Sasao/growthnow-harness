@@ -7,13 +7,26 @@
 """
 from __future__ import annotations
 
+import itertools
 import re
+import urllib.parse
 
 MASKED = "＊伏せ＊"
 # 秘密の名前。語（_・-・.・大文字の境で切った物）の並びで見る
 SECRET_WORDS = {"password", "passwd", "passphrase", "pwd", "secret", "token", "credential", "credentials", "cookie", "authorization", "jwt", "session", "signature",
-                "phpsessid", "jsessionid", "sessid", "sessionid", "otp", "cvv"}
-SECRET_PAIRS = {("api", "key"), ("access", "key"), ("private", "key"), ("account", "key"), ("auth", "key"), ("signing", "key"), ("encryption", "key"), ("connect", "sid")}
+                "phpsessid", "jsessionid", "sessid", "sessionid", "otp", "totp", "cvv", "csrf", "xsrf", "ssn"}
+SECRET_PAIRS = {("api", "key"), ("access", "key"), ("private", "key"), ("account", "key"), ("auth", "key"), ("signing", "key"), ("encryption", "key"), ("connect", "sid"),
+                ("login", "id"), ("login", "name"), ("login", "user"), ("user", "id"), ("user", "name"), ("user", "account"),
+                ("recovery", "code"), ("verification", "code"), ("security", "code")}
+ALONE = {"refresh", "bearer"}   # その名前だけのときに秘密（refresh_interval は違う）
+ENDS = ("token", "secret", "password", "csrf", "cookie")   # 区切り無しでつないだ名前（accesstoken）の終わり
+JAPANESE = re.compile(r"(?:ログイン|サインイン|ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ|名|アカウント)|パスワード|暗証番号|(?:認証|確認)コード")
+# 秘密の名前の語を含んでも、値が件数・日時・区分・利用者の番号なら漏れではない（名前の終わりの語, 値の形）
+HARMLESS = [(frozenset(ws), re.compile(rx)) for ws, rx in (
+    ("count cnt total length len size limit flg flag sec seconds minutes days ttl timeout in".split(), r"-?[0-9]+(?:\.[0-9]+)?$"),
+    ("at timestamp".split(), r"[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}"),
+    ("type kind status state result".split(), r"[^\W\d_]{1,12}$"))]
+NUMBER_OF_USER = re.compile(r"(?:[0-9]{1,9}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$")
 # 値でない言葉（空・真偽・無いことを言う語）
 NOT_A_VALUE = {"", "null", "none", "true", "false", "undefined", "nil", "必須", "任意", "あり", "なし", "有", "無", "空", "未入力"}
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.\-]*")
@@ -30,13 +43,22 @@ COUNT = re.compile(r"^[0-9]{1,3}$|^[0-9]+(?:文字|桁|分|秒|日|時間|回|�
 def _is_secret(name: str) -> bool:
     words = [w.lower() for w in WORDS.findall(name)]
     whole = re.sub(r"[^a-z]", "", name.lower())
-    return bool(SECRET_WORDS & {*words, whole}) or any(p in SECRET_PAIRS for p in zip(words, words[1:])) or any(whole.endswith(a + b) for a, b in SECRET_PAIRS)
+    return bool(JAPANESE.fullmatch(name)) or whole in ALONE or whole.endswith(ENDS) or bool(SECRET_WORDS & {*words, whole}) or any(p in SECRET_PAIRS for p in zip(words, words[1:])) or any(whole.endswith(a + b) for a, b in SECRET_PAIRS)
+
+
+def _harmless(name: str, value: str) -> bool:
+    value = urllib.parse.unquote(value)
+    words = [w.lower() for w in WORDS.findall(name)]
+    if words[-2:] == ["user", "id"] or re.sub(r"[^a-z]", "", name.lower()) == "userid" or re.fullmatch(r"(?:ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ)", name):
+        return bool(NUMBER_OF_USER.match(value))
+    return any(words[-1:] and words[-1] in ends and rx.match(value) for ends, rx in HARMLESS)
 
 
 def _named(text: str) -> bool:
     """秘密の名前の次に、伏せていない値が来ているか。"""
-    for m in NAME.finditer(text):
-        if not _is_secret(m.group(0).rstrip(".-")):
+    for m in itertools.chain(NAME.finditer(text), JAPANESE.finditer(text)):
+        name = m.group(0).rstrip(".-")
+        if not _is_secret(name):
             continue
         gap = BETWEEN.match(text, m.end())
         if gap is None or gap.group("sep") == "," and not gap.group("close"):   # 「,」は ('password', '…') と [[…], ["cookie", "…"]] の組だけ。文の中の読点の並びは値でない
@@ -45,7 +67,7 @@ def _named(text: str) -> bool:
             continue
         v = VALUE.match(text, gap.end())
         got = v.group(0) if v else ""
-        if got.startswith(MASKED) or got.lower() in NOT_A_VALUE or COUNT.match(got):
+        if got.startswith(MASKED) or got.lower() in NOT_A_VALUE or COUNT.match(got) or _harmless(name, got):
             continue
         return True
     return False
@@ -75,7 +97,7 @@ def _key(text: str) -> bool:
 
 
 def _split(text: str) -> bool:
-    return any(_is_secret(m.group(1)) and _bare(m.group(2)) for m in SPLIT.finditer(text))
+    return any(_is_secret(m.group(1)) and _bare(m.group(2), m.group(1)) for m in SPLIT.finditer(text))
 
 
 def in_text(text: str) -> bool:
@@ -88,18 +110,18 @@ def found(v) -> bool:
         return in_text(v)
     if isinstance(v, dict):
         said = next((v[k] for k in ("name", "key", "header", "field") if isinstance(v.get(k), str) and _is_secret(v[k])), "")
-        if said and any(_bare(v.get(k)) for k in ("value", "values", "val")):
+        if said and any(_bare(v.get(k), said) for k in ("value", "values", "val")):
             return True
-        return any(in_text(str(k)) or _is_secret(str(k)) and _bare(x) or found(x) for k, x in v.items())
+        return any(in_text(str(k)) or _is_secret(str(k)) and _bare(x, str(k)) or found(x) for k, x in v.items())
     if isinstance(v, (list, tuple)):
         return any(found(x) for x in v)
     return False
 
 
-def _bare(v) -> bool:
+def _bare(v, name: str) -> bool:
     """秘密の名前の値として、伏せていない物があるか。"""
     if isinstance(v, dict):
-        return any(_bare(x) for x in v.values())
+        return any(_bare(x, name) for x in v.values())
     if isinstance(v, (list, tuple)):
-        return any(_bare(x) for x in v)
-    return isinstance(v, str) and not v.strip().startswith(MASKED) and v.strip().lower() not in NOT_A_VALUE
+        return any(_bare(x, name) for x in v)
+    return isinstance(v, str) and not v.strip().startswith(MASKED) and v.strip().lower() not in NOT_A_VALUE and not _harmless(name, v.strip())

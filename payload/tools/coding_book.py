@@ -170,7 +170,7 @@ def _cover(b: Book, root: pathlib.Path, sheets: list[tuple[str, str]]) -> None:
                         ("更新日", str(s.book.get("updated") or EMPTY)), *((h, _by(s, pp, k)) for h, k in zip(NAMES, ("author", "reviewer", "approver")))]) + 1
     about = [("目的", "誰が書いても同じ書き方・同じ名前・同じ置き場所になるようにし、\n引き継いだ人が探さずに直せるプログラムにする。"),
              ("概要", f"決まりは {n} 件（必須 {must} 件・推奨 {n - must} 件）。\n1 件ごとに、理由・良い例と悪い例・確かめ方を書く。\n"
-                    + (f"{len(auto) - both} 件は、道具が決まりの全部を見る。{both} 件は、道具が一部を見て、残りを人が見る。\n{n - len(auto)} 件は、人だけが見る。人が見る所は、レビューの点検表（8 章）に並べる。" if auto else "すべて、人がレビューの点検表で見る。")),
+                    + (f"{len(auto) - both} 件は、道具が決まりの全部を見る。\n{both} 件は、道具が一部を見て、残りを人が見る。\n{n - len(auto)} 件は、人だけが見る。人が見る所は、レビューの点検表（8 章）に並べる。" if auto else "すべて、人がレビューの点検表で見る。")),
              ("読む人", "開発の担当は、実装に入る前に全体を読み、迷ったときに番号で引く。\nレビューの担当は、点検表（8 章）を使う。\n発注元は、納品されるプログラムの品質の決め方を確かめる。"),
              ("決まりの強さ", "必須: 守る。外すときは 8 章の手順で理由を残す。\n推奨: 特に理由が無ければ守る。外しても理由は書かなくてよい。"),
              ("例の読み方", "良い例と悪い例は、受注・単価などの業務で書いた説明のための物である。\n説明に要る所だけを抜き出している。")]
@@ -337,6 +337,7 @@ def _checks(b: Book) -> None:
     b.para(ws, r + 1, "変えた所に当たる行だけを見る。結果は「良・直す・対象外」から選ぶ。", 5)
     top = r + 2
     r = b.table(ws, top, ["番号と名前", "決まり", "見る所", "結果（良・直す・対象外）", "直す所・メモ"], [(f"{x.id} {x.name}", x.title, x.eye, None, None) for x in s.rules if x.eye])
+    ws.print_title_rows = f"{top}:{top}"      # 点検表は 2 頁にまたがるので、見出しを次の頁にも出す
     dv = DataValidation(type="list", formula1='"良,直す,対象外"', allow_blank=True)
     ws.add_data_validation(dv)
     dv.add(f"D{top + 1}:D{r}")

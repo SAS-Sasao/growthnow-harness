@@ -14,6 +14,7 @@ color: green
 
 ## 読むもの
 - `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`
+- コーディング規約の要点 `docs/02-design/00-architecture/coding/rules.md`（あれば。理由と例は規約の本を番号で引く）
 - 受け持つ機能の機能要件（誰が・いつ・何のためにと守る原則）: `uv run python tools/function_anchor.py show --feature <業務>/<名前>`（凍結した版を読む。範囲の設定の無い案件でも出る）。決まりは `.claude/rules/spec-anchor.md`
 
 ## 書くもの
@@ -42,6 +43,7 @@ color: green
 
 ## 終わりの条件
 - 単体テスト（同梱の組み合わせでは `uv run pytest -q`、定義のある部品では `uv run python tools/stacks/parts.py test <部品>`）と、`uv run python tools/spec_check.py --build` が通る
+- `uv run python tools/coding_std.py check --base origin/main` の「止める」が 0 件（書式は `uv run python tools/coding_std.py format <書いたファイル>` で整える。試験のファイルには当てない）
 - `uv run python tools/loop_check.py --base origin/main` の誤りが 0 件（二重の輪の順・赤の記録・題の形）
 
 ## 返し方

@@ -909,7 +909,8 @@ class Test判定の段:
         for name, data in (("comments", []), ("events", []), ("permission", {"hanako": "write", "jiro": "read"}), ("issue", body())):
             put(store, name, json.dumps(data))
         wf = yaml.load((ROOT / ".github/workflows/build-loop.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-        script = next(s["run"] for s in wf["jobs"]["confirm"]["steps"] if s.get("id") == "scope")
+        parts = [s for s in wf["jobs"]["confirm"]["steps"] if "run" in s and "if" not in s and "uv sync" not in s["run"]]      # 判定の段と、Issue に書く段
+        script = "\n".join(f"(\n{s['run']}\n)" for s in parts)
 
         def go(label, who="hanako", kind="User", at="10:00", now="10:01", **env):
             events = json.loads((store / "events").read_text())
@@ -1003,6 +1004,9 @@ def test_workflow_は_一覧の答えが出てから_ループの_job_を動か�
     ai = next(i for i, s in enumerate(steps) if "claude-code-action" in s.get("uses", ""))
     assert save < ai and up["with"]["name"] == steps[save]["with"]["name"] and steps[save]["with"]["path"] == ".claude/state"
     assert up["with"]["path"] == "out/scope/build-scope.json" and up["if"] == "steps.scope.outputs.go == 'true'" and up["with"]["if-no-files-found"] == "error"
+    sure = jobs["confirm"]["steps"]
+    tell = next(i for i, s in enumerate(sure) if "comment.md" in s.get("run", ""))
+    assert sure.index(up) < tell and "tools/build_scope.py issue" not in sure[tell]["run"]      # 「始めます」と書くのは、包みを渡せた後
     stop = next(s for s in steps if "tools/deploy_gate.py check" in s.get("run", ""))
     assert stop["env"]["DEPLOY"] == "${{ needs.confirm.outputs.deploy }}" and '--target "$DEPLOY"' in stop["run"]      # デプロイ先も、答えた物だけ
     assert "issue.body" not in (ROOT / ".github/workflows/build-loop.yml").read_text(encoding="utf-8")

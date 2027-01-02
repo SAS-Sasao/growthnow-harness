@@ -520,9 +520,11 @@ PROGRAMS = {"src/app/adapter/web_api/order_api.py": f'"""{SAID}"""\nfrom app.app
 
 
 def program_blank(d: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> list[pathlib.Path]:
-    """プログラム一覧は、分け方のひな形と小さいソース（PROGRAMS）から 1 冊を作る。"""
+    """プログラム一覧は、分け方のひな形と小さいソース（PROGRAMS）から 1 冊を作る。図の字の幅を測るので、和文の字体が無い機械では作れない。"""
     import program_book
     import program_scan
+    if no_font():
+        return []
     work, book = tmp / "_programs", out / DP.doc_file(d, "xlsx")
     for rel, text in {**PROGRAMS, program_scan.MAP: (root / "templates/program-map.yaml").read_text(encoding="utf-8")}.items():
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -537,25 +539,32 @@ def program_blank(d: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.P
 OWN_TOOL = {"DOC-P15": review_blank, "DOC-T06": evidence_blank, "DOC-T07": evidence_blank, "DOC-B10": program_blank}
 
 
-def own_blanks(catalog: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> dict[str, list[pathlib.Path]]:
+def own_blanks(catalog: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path, kept: list[str]) -> dict[str, list[pathlib.Path]]:
+    """OWN_TOOL の文書の見本。字体が無くて作れない物は、置いてある見本をそのまま使い、名前を kept に足す（無ければ章立てだけになる）。"""
     made = {}
     for d in active(catalog):
         if d["id"] in OWN_TOOL:
             shutil.rmtree(out / DP.doc_dir(d), ignore_errors=True)   # 集計の README などは置かない
             made[d["id"]] = OWN_TOOL[d["id"]](d, root, tmp, out)
+            placed = places(root)["blank"] / DP.doc_file(d, "xlsx")
+            if not made[d["id"]] and no_font() and placed.is_file():
+                book = out / DP.doc_file(d, "xlsx")
+                book.parent.mkdir(parents=True, exist_ok=True)
+                made[d["id"]] = [pathlib.Path(shutil.copy(placed, book))]
+                kept.append(book.name)
     return made
 
 
 def build(root: pathlib.Path, out: pathlib.Path) -> dict:
     """雛形の一式を out に作る。返すのは {"documents": [(目録の文書, [ファイル], 原本から作れたか)], "errors": [...]}。"""
-    catalog = R.render_forms.load_catalog(root)[0]
+    catalog, kept = R.render_forms.load_catalog(root)[0], []
     with tempfile.TemporaryDirectory() as t:
         tmp = pathlib.Path(t)
         sources = write_sources(root, catalog, out / SOURCES)
         project_dir(root, catalog, tmp, sources)
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
-        own = own_blanks(catalog, root, tmp, out)
+        own = own_blanks(catalog, root, tmp, out, kept)
     for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
         shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)
@@ -577,7 +586,7 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
                 x.unlink()
             files = sorted(p.relative_to(out).as_posix() for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else []
         rows.append((d, files, ok))
-    return {"documents": rows, "errors": res["errors"]}
+    return {"documents": rows, "errors": res["errors"], "kept": kept}
 
 
 # ---------------------------------------------------------------- 一覧の頁
@@ -698,11 +707,15 @@ def has_media(p: pathlib.Path) -> bool:
         return any("/media/" in n for n in z.namelist())
 
 
+def no_font() -> bool:
+    """この PC に日本語の字体が無いか。"""
+    return doc_map._font_file(str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic")) is None
+
+
 def no_font_for(fresh: pathlib.Path, placed: pathlib.Path) -> bool:
     """この PC に日本語の字体が無く、図を作れなかったファイルか（字体が無い かつ 置いてある見本の側にだけ画像がある）。
     字体があるのに画像が消えたファイルは含めない（道具の間違いなので「違う」と知らせる）。"""
-    return (placed.suffix in OFFICE and has_media(placed) and not has_media(fresh)
-            and doc_map._font_file(str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic")) is None)
+    return placed.suffix in OFFICE and has_media(placed) and not has_media(fresh) and no_font()
 
 
 def unseen_note(names: list[str]) -> str:
@@ -774,7 +787,7 @@ def run(root: pathlib.Path, write: bool) -> tuple[list[str], dict]:
         fresh = pathlib.Path(t) / "blank"
         fresh.mkdir()
         result = build(root, fresh)
-        unseen = result["unseen"] = []   # 字体が無いので体裁を見ていないファイル
+        unseen = result["unseen"] = list(result["kept"])   # 字体が無いので体裁を見ていないファイル
         to = places(root)
         if generic(root):   # 空の原本は payload に、雛形は Pages に分ける
             src = pathlib.Path(t) / "sources"

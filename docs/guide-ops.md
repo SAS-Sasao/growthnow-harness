@@ -400,6 +400,8 @@ gh variable set USAGE_PAGES --body off
 
 手元の `docs/00-project/usage/index.html` か、Pages の `usage/` を開く。期間の合計・日ごとの費用・作業の種類・注意の一覧が見られる。
 
+「会話の読み直し・始まりの前置き・知らせ」の欄は、待った後などに文脈を書き直した回数と費用、会話の始まりに持っている量、知らせで起きた回数を出す。「保持時間の選び方」の表は、キャッシュを 5 分と 1 時間のどちらで保つと安いかの目安である。
+
 <div class="check" markdown="1">
 
 - 費用は定価の換算で、請求額ではない。単価と確かめた日は `templates/usage/pricing.yaml` にある

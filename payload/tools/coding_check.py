@@ -29,6 +29,7 @@ import coding_std as C
 import id_shapes as ID
 import source_yaml as yaml
 import test_lock
+from stacks import definition as D
 from stacks import stack as S
 
 PY, WEB, CSS = (".py",), (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"), (".css",)
@@ -99,11 +100,20 @@ def tool(s: C.Standard, name: str, *args: str, cwd: pathlib.Path, ok=(0, 1), env
 
 
 # ---------------------------------------------------------------- 見るファイル
+def kind_of(s: C.Standard, f: str) -> str | None:
+    """f の分類。作り方の定義の部品の物はその分類。画面を通す結合・外部結合などの、汎用版が置き方を決める試験の場所は、
+    どの部品の物でもないので、ここで試験にする（見ないと、案件の試験が黙って対象から落ちる）。"""
+    at = s.definition.place(f)
+    if at.component is None and f.startswith(tuple(p + "/" for p in D.HELD_PLACES)):
+        return "test"
+    return at.kind
+
+
 def sort(s: C.Standard, root: pathlib.Path) -> dict[str, str]:
     """見るファイル → 分類（source・test・internal・control）。リンク・道具が作る物・部品でない場所は見ない。"""
     out = {}
     for f in S.listing(root):
-        kind = s.definition.place(f).kind
+        kind = kind_of(s, f)
         if kind in ("source", *TESTS) and not f.lower().endswith(TYPES) and not (root / f).is_symlink() and (root / f).is_file():
             out[f] = kind
     return out
@@ -649,7 +659,7 @@ class Changes:
 
 def _group(s: C.Standard, f: str) -> str:
     """検査での扱い。同じ扱いの間の移動だけを「名前を変えただけ」と読む（対象でない場所から移した物は、新しいファイル）。"""
-    kind = "" if f.lower().endswith(TYPES) else s.definition.place(f).kind
+    kind = "" if f.lower().endswith(TYPES) else kind_of(s, f)
     return "test" if kind in TESTS else "source" if kind == "source" else ""
 
 

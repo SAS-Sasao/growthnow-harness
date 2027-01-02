@@ -30,6 +30,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 作る機能の一覧と、人の答え
         id: scope
@@ -107,6 +109,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 人が答えた包みを置く（ループはこれだけを読む）
         uses: actions/download-artifact@v4

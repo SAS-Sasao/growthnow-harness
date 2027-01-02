@@ -2076,14 +2076,23 @@ def _other_commit(jpath: pathlib.Path, head: str) -> str:
 
 
 UNSAVED = "未確認（コミットしていない直しがある）"
+RERUN = "コミットしてから unit-head と pytest を回し直す"
+UNSAVED_SHOWN = 5   # 直しのあるファイルの名前を出す数
+
+
+def _named(names: list[str]) -> str:
+    """ファイルの名前の並び（先頭の数件と残りの件数）。無ければ空。"""
+    names = [EC.scrub(x) for x in dict.fromkeys(filter(None, names))]
+    more = f" ほか {len(names) - UNSAVED_SHOWN} 件" if len(names) > UNSAVED_SHOWN else ""
+    return f"（{'・'.join(names[:UNSAVED_SHOWN])}{more}）" if names else ""
 
 
 def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
-    """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト}。check も成績書もここを通る。
+    """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト, unsaved: コミット前で数えなかった理由}。check も成績書もここを通る。
     OK は、今の仕様のケースの控えを持つ回の頭と、その後に回った JUnit の記録がそろったときだけ。"""
     rj, errors, why, got, loose, meta = jpath.parent / "run.json", [], "", {}, [], {}
     if not rj.exists() and not jpath.exists():   # まだ実施していない（全部が未実施。誤りではない）
-        return {"got": {}, "meta": {}, "errors": [], "warns": [], "loose": []}
+        return {"got": {}, "meta": {}, "errors": [], "warns": [], "loose": [], "unsaved": ""}
     known = EC.unit_shas(root)
 
     def fail(msg: str, short: str) -> None:
@@ -2125,10 +2134,16 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     if changed and not why:
         errors.append(f"実施の後に仕様が変わったか、控えの無いケース {len(changed)} 件（{'・'.join(changed[:10])}。unit-head から回し直す）")
     unsaved = bool(meta.pop("dirty", False))
+    head = {k: meta.pop(k, []) for k in ("dirty_files", "aside_files")}
+    names, aside = ([str(x) for x in v] if isinstance(v, list) else [] for v in head.values())
     try:
-        unsaved |= any(x.get("name") == "dirty" for x in ET.parse(jpath).getroot().iter("property")) if jpath.exists() else False
+        props = [x for x in ET.parse(jpath).getroot().iter("property")] if jpath.exists() else []
+        unsaved |= any(x.get("name") == "dirty" for x in props)
+        names += [str(x.get("value") or "") for x in props if x.get("name") == "dirty_file"]
+        aside += [str(x.get("value") or "") for x in props if x.get("name") == "aside_file"]
     except ET.ParseError:
         pass
+    which, which_aside = _named(names), _named(aside)
     for u, g in got.items():
         w = why or (UNSAVED if unsaved else "") or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
         if w and g["result"] == "OK":
@@ -2141,9 +2156,13 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     except ET.ParseError:
         n_leak = 0
     warns = [f"junit.xml の {n_leak} 件のテストに、伏せていない値（メール・電話・認証の情報らしい形）がある。成績書には伏せて出した。junit.xml は渡さない"] if n_leak else []
+    held = sum(g.get("message") == UNSAVED for g in got.values())
+    why_held = f"合格した {held} 件は、どの版の結果か決まらないので合格に数えない{which}。{RERUN}"
     if unsaved:
-        warns.append(f"単体テストは{UNSAVED}。合格した {sum(g.get('message') == UNSAVED for g in got.values())} 件は、どの版の結果か決まらないので合格に数えない（コミットしてから unit-head と pytest を回し直す）")
-    return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose}
+        warns.append(f"単体テストは{UNSAVED}。{why_held}")
+    if which_aside:   # 止めも、合格から外しもしない。読むテストがあるかを人が見る
+        warns.append(f"単体テストの回に、コミットしていない直しに数えなかった未追加のファイルがある{which_aside}。テストやコードが読むなら、{RERUN}")
+    return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose, "unsaved": f"単体テストは{UNSAVED}。{why_held}" if held else ""}
 
 
 def _unit_errors(root: pathlib.Path, evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:

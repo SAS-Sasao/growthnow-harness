@@ -405,6 +405,69 @@ def test_procの無い機械では_psの出す環境を見る(places, launch, mo
     assert launch.working(places["案件"]) is None
 
 
+def _repo(at: pathlib.Path) -> pathlib.Path:
+    git(at.parent, "init", "-q", str(at))
+    return at
+
+
+@pytest.fixture
+def seen_at(launch, monkeypatch):
+    """(道具のある案件, 呼んだ案件, 無人の会話の作業場所) → working の答え。会話は偽の物を 1 つ（無ければ印だけを見る）。"""
+    def go(home, root, at=None) -> str | None:
+        monkeypatch.setattr(launch, "HOME", home)
+        monkeypatch.setattr(launch, "_sessions", lambda: iter([("99999999", "claude", str(at))] if at else []))
+        return launch.working(root)
+    return go
+
+
+def test_無人の会話は_呼んだ案件と道具のある案件の_どちらで動いていても見る(tmp_path, seen_at):
+    tools, case, other = (_repo(tmp_path / n) for n in ("道具の案件", "呼んだ案件", "関係の無い案件"))
+    for at in (tools, case):
+        assert "番号 99999999）" in (seen_at(tools, case, at) or ""), at
+    assert seen_at(tools, case, other) is None
+
+
+def test_会話の作業場所がリンクでも_案件を見分ける(tmp_path, seen_at):
+    case = _repo(tmp_path / "案件")
+    (case / "src").mkdir()
+    (tmp_path / "way").symlink_to(case / "src")                          # リンクの親をたどるだけでは .git に着かない
+    assert seen_at(case, case, tmp_path / "way")
+
+
+@pytest.mark.parametrize("mark_at", ["pj", "."], ids=["案件のフォルダの印", "作業の木の頭の印"])
+def test_案件がリポジトリの中のフォルダでも_ほかの作業の木の任せた印を見る(tmp_path, seen_at, mark_at):
+    top, tree = _repo(tmp_path / "汎用"), tmp_path / "tree"
+    put(top, {"pj/x": "x"})
+    git(top, "add", "-A")
+    git(top, "commit", "-q", "-m", "x")
+    git(top, "worktree", "add", "-q", "--detach", str(tree))
+    case = top / "pj"
+    assert seen_at(case, case) is None
+    mark = tree / mark_at / ".claude/state/lead/active"
+    mark.parent.mkdir(parents=True)
+    mark.write_text("", encoding="utf-8")
+    assert str(os.path.realpath(mark)) in (seen_at(case, case) or "").replace("'", "")
+
+
+def _ps(launch, monkeypatch, said: str) -> None:
+    monkeypatch.setattr(launch, "PROC", pathlib.Path("/no/such"))
+    monkeypatch.setattr(launch, "subprocess", types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 0, said, "")))
+
+
+def test_psの読み方でも_目印の無い処理は数えない(tmp_path, launch, monkeypatch):
+    case = _repo(tmp_path / "案件")
+    monkeypatch.setattr(launch, "HOME", case)
+    _ps(launch, monkeypatch, f" 80 node cli PWD={case} TERM=x\n 81 node cli PWD={case} GROWTHNOW_LOOP=0 CLAUDE_PROJECT_DIR={case}\n")
+    assert launch.working(case) is None
+
+
+def test_psの読み方でも_作業場所は_CLAUDE_PROJECT_DIR_を先に見る(tmp_path, launch, monkeypatch):
+    case, other = _repo(tmp_path / "案件"), _repo(tmp_path / "別の案件")
+    monkeypatch.setattr(launch, "HOME", case)
+    _ps(launch, monkeypatch, f" 82 node cli PWD={other} GROWTHNOW_LEAD=1 CLAUDE_PROJECT_DIR={case} TERM=x\n")
+    assert "番号 82）" in (launch.working(case) or "")
+
+
 # 親のプロセスの並び（名前, 端末を持つ会話の頭か, 環境変数）→ 人がいない間か
 CHAINS = {
     "端末の殻": ([("python", False, {}), ("zsh", True, {})], False),
@@ -594,7 +657,7 @@ def test_見張りは_直に打たせない(case, cmd):
 
 PLAIN_TOOL = "uv run python tools/stacks/stack.py check"
 UNMARK = [f"GROWTHNOW_LOOP= {PLAIN_TOOL}", f"GROWTHNOW_LEAD=0 {PLAIN_TOOL}", f"env GROWTHNOW_LOOP=0 {PLAIN_TOOL}", f"env -u GROWTHNOW_LOOP {PLAIN_TOOL}", f"env -uGROWTHNOW_LEAD {PLAIN_TOOL}", f"env --unset=GROWTHNOW_LOOP {PLAIN_TOOL}",
-          f"env --uns GROWTHNOW_LOOP {PLAIN_TOOL}", f"env -i {PLAIN_TOOL}", f"env - {PLAIN_TOOL}", f"env --ignore-environment {PLAIN_TOOL}", f"env --ig {PLAIN_TOOL}", f"env -iv {PLAIN_TOOL}", f"env -S '-u GROWTHNOW_LOOP {PLAIN_TOOL}'",
+          f"env --uns GROWTHNOW_LOOP {PLAIN_TOOL}", f"env -i {PLAIN_TOOL}", f"env - {PLAIN_TOOL}", f"env --ignore-environment {PLAIN_TOOL}", f"env --ig {PLAIN_TOOL}", f"env -iv {PLAIN_TOOL}", f"env -vi {PLAIN_TOOL}", f"env -S '-u GROWTHNOW_LOOP {PLAIN_TOOL}'",
           f"unset GROWTHNOW_LOOP; {PLAIN_TOOL}", f"unset -v A GROWTHNOW_LEAD && {PLAIN_TOOL}", f"N=GROWTHNOW_LOOP; unset $N; {PLAIN_TOOL}", f"N=GROWTHNOW_LOOP; env -u $N {PLAIN_TOOL}", f"GROWTHNOW_LOOP=; {PLAIN_TOOL}",
           f"export GROWTHNOW_LOOP=0; {PLAIN_TOOL}", f"export -n GROWTHNOW_LOOP; {PLAIN_TOOL}", f"declare +x GROWTHNOW_LOOP; {PLAIN_TOOL}", f"typeset GROWTHNOW_LOOP=; {PLAIN_TOOL}", f"read GROWTHNOW_LOOP; {PLAIN_TOOL}", f"printf -v GROWTHNOW_LOOP 0; {PLAIN_TOOL}",
           f"for GROWTHNOW_LOOP in 0; do {PLAIN_TOOL}; done", f"(env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD {PLAIN_TOOL} &)", f"env -u GROWTHNOW_LOOP setsid -f {PLAIN_TOOL}", f"timeout 5 env -i {PLAIN_TOOL}", f"bash -c 'unset GROWTHNOW_LOOP; {PLAIN_TOOL}'",

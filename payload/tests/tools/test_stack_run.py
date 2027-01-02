@@ -804,6 +804,18 @@ def test_用意は_入口を順に打ち_落ちた所で止まる(tmp_path):
     assert p.returncode == 1 and "道具が無い" in p.stdout and (root / "made/log").read_text() == ""
 
 
+def test_環境変数の名前が多い箱でも_落ちた理由が見える(tmp_path, monkeypatch):
+    """GitHub の箱では、渡さなかった名前だけで 2,000 字を超える。名前に押し出されて、入口の言い分が消えた。"""
+    for i in range(150):
+        monkeypatch.setenv(f"SOME_LONG_VARIABLE_NAME_{i:03}", "x")
+    root = project(tmp_path, SPECS)
+    lock(root, "f1")
+    for name, cmd in (("setup", "prepare"), ("build", "build"), ("lint", "lint"), ("test", "test")):
+        put(root, {f"script/gn/api/{name}": "#!/bin/sh\necho 道具が無い; exit 4\n"})
+        p = tool(root, cmd, "api")
+        assert p.returncode == 1 and "道具が無い" in p.stdout, (name, p.stdout)
+
+
 def test_無いと書いた入口は_見ていないと出す(tmp_path):
     p = part()
     del p["entry"]["lint"]

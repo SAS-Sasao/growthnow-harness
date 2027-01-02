@@ -819,7 +819,7 @@ def test_本物の_Excel_で刷ると成績書の本文は_9pt_以上で_画像�
 
 def test_案件に配る_workflow_は画面の画像と証跡を公開のリポジトリでは成果物に上げない():
     """公開のリポジトリの Actions の成果物は、サインインした誰でも取れる（GitHub Docs「Downloading workflow artifacts」）。
-    画面の画像・成績書の記録を actions/upload-artifact で上げる段は、非公開のときだけ動く条件を持つ（統括の指示 2026-12-25。指摘 11 の続き）。"""
+    画面の画像・成績書の記録を actions/upload-artifact で上げる段は、非公開のときだけ動く条件を持つ。"""
     import re
     bad = []
     for wf in sorted((ROOT / ".github/workflows").glob("*.yml")):
@@ -1103,7 +1103,7 @@ def test_記録の行の知らないキーは注意に出す(tmp_path):
 
 
 # ---------------------------------------------------------------- 原本を読む入口を 1 か所にし、知らないキーは全部止める（最後の確かめ G1・G2）
-# 証跡の判定に使う欄（統括の決め J2）。ここの書き間違いは誤り、ほかの欄は注意
+# 証跡の判定に使う欄。ここの書き間違いは誤り、ほかの欄は注意
 JUDGE_KEYS = {"item": {"id", "patterns", "pending"}, "pattern": {"id", "steps", "expected", "pending", "evidence"},
               "evidence": {"step", "db", "log", "screen"}, "db": {"table", "where"}}
 
@@ -1443,7 +1443,7 @@ def test_原本を読むほかの道具がシナリオとパターンで読む�
     assert not any(lack.values()), f"{tool} が読むのに evidence_book のキーの一覧に無い欄: {lack}"
 
 
-# ---------------------------------------------------------------- 成績書の置き場所はテストの段のフォルダ（#106 の取り込みの後。統括の決め 2026-12-25）
+# ---------------------------------------------------------------- 成績書の置き場所はテストの段のフォルダ（#106 の取り込みの後）
 XT = "docs/02-design/06-tests/external-tests.yaml"   # 外部結合の原本（#103。段は原本のファイルで決まる）
 
 
@@ -1691,7 +1691,7 @@ def DP_doc_dir(d: dict) -> str:
 
 # ---------------------------------------------------------------- 本物の Excel で開いた見た目の 6 点（backlog 448）
 def _look_book(tmp: pathlib.Path, run_name: str = "order") -> pathlib.Path:
-    """DB の前後とログのある見本（手順 2 に画面・ログ・DB）。統括が本物の Excel で見た見本と同じ形。"""
+    """DB の前後とログのある見本（手順 2 に画面・ログ・DB）。本物の Excel で見た見本と同じ形。"""
     root = data_project(tmp / "p")
     d = _db_run(root)
     if run_name != "order":

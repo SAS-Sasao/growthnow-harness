@@ -56,6 +56,28 @@ counts:
   - {name: "tsx 閉じない要素", path: a.tsx, code: null, text: "const a = <p>x;\n"}
   - {name: "sql 閉じない引用符", path: a.sql, code: null, text: "SELECT 'a;\n"}
   - {name: "sh 閉じない読み込み", path: a.sh, code: null, text: "cat <<EOF\nx\n"}
+  - {name: "yaml 計算の << は読み込みの文でない", path: a.yaml, code: 3, text: "run: |\n  x=$((1 << n))\n# 注\n# 注\n  echo 1\n"}
+  - {name: "yaml 括弧だけの計算の <<", path: a.yml, code: 3, text: "run: |\n  (( x = 1 << n ))\n# 注\n# 注\n  echo 1\n"}
+  - {name: "yaml 埋め込んだ手順の読み込みの中の # は字", path: a.yaml, code: 5, text: "run: |\n  cat <<EOF\n  # 字\n  EOF\n  # 注\n  echo 1\n"}
+  - {name: "yaml 終わりの来ない読み込みは数えられない", path: a.yaml, code: null, text: "run: |\n  cat <<EOF\n  # 字\n"}
+  - {name: "yaml 手順の外の << は字", path: a.yaml, code: 2, text: "name: a <<EOF b\n# 注\nbase: {<<: *x}\n"}
+  - {name: "Dockerfile の読み込み", path: Dockerfile, code: 4, text: "RUN <<EOF\n# 字\necho 1\nEOF\n# 注\n"}
+  - {name: "toml 複数行の文字の中の # は字", path: a.toml, code: 3, text: "a = \"\"\"\n# 字\n\"\"\"\n# 注\n"}
+  - {name: "toml 引用符 3 つの文字（'）と、1 行で閉じる物", path: a.toml, code: 4, text: "a = '''\n# 字\n'''\nb = \"\"\"x\"\"\"\n# 注\n"}
+  - {name: "toml 注の中の引用符は始まりでない", path: a.toml, code: 1, text: "# \"\"\"\n# 注\na = 1 # '''\n"}
+  - {name: "toml 閉じない文字", path: a.toml, code: null, text: "a = \"\"\"\n# 字\n"}
+  - {name: "js の #! の行は注（py・sh と同じ）", path: a.js, code: 1, text: "#!/usr/bin/env node\nconst x = 1;\n"}
+  - {name: "ts の #! の行は注", path: a.ts, code: 1, text: "#!/usr/bin/env node\nconst x = 1;\n"}
+  - {name: "py 括弧で囲んだ 2 行の説明", path: a.py, code: 2, text: "def f():\n    (\"説明\"\n     \"続き\")\n    return 1\n"}
+  - {name: "py 括弧で囲んだ説明の括弧だけの行", path: a.py, code: 1, text: "(\n    \"説明\"\n)\nx = 1\n"}
+  - {name: "py 括弧で囲んだ文字列の値は実コード", path: a.py, code: 3, text: "x = (\"a\"\n     \"b\")\nf((\"a\"))\n"}
+  - {name: "tsx const の付いた型の引数", path: a.tsx, code: 2, text: "const f = <const T,>(x: T) => x;\n// 注\nconst s = 1;\n"}
+  - {name: "tsx 初期値のある型の引数", path: a.tsx, code: 2, text: "const f = <T = any,>(x: T) => x;\n// 注\nconst s = 1;\n"}
+  - {name: "tsx 属性のある要素は要素のまま", path: a.tsx, code: 3, text: "const a = <p id=\"a\" b>\n  // 字\n</p>;\n// 注\n"}
+  - {name: "ts } の次の行の正規表現", path: a.ts, code: 5, text: "function f() {\n  return 1;\n}\n/[`]/.test(x);\n// 注\nconst s = 1;\n"}
+  - {name: "ts } と同じ行の割り算", path: a.ts, code: 2, text: "const a = { b: 1 }.b / 2; // 注\n// 注\nconst s = `a` / 2;\n"}
+  - {name: "sh $'…' の中の \\'", path: a.sh, code: 2, text: "x=$'it\\'s'\n# 注\ny=1\n"}
+  - {name: "css 引用符の無い url の中の /*", path: a.css, code: 2, text: ".a { b: url(//x/*y); }\n.c {}\n"}
 reads:
   - name: 読み込みの文は、実在するファイルに当たる分だけを、書いた名前の数だけ返す
     of: src/app/main.py
@@ -148,6 +170,35 @@ reads:
     of: a.test.ts
     want: {tests: [{name: UT-010 桁}, {name: 空の値}]}
     files: {a.test.ts: "describe(\"金額\", () => {\n  it(\"UT-010 桁\", () => {});\n  test('空の値', () => {});\n  // it(\"消した\", () => {});\n});\n"}
+  - name: 表で回す試験は、題の付いた 1 つを 1 本と数える
+    of: a.test.ts
+    want: {tests: [{name: 表}, {name: 表 2}, {name: 表 3}, {name: 絞った}, {name: 飛ばす}], unknown_tests: []}
+    files: {a.test.ts: "it.each([[f(1)], [(2)]])(\"表\", (x) => {});\nit.each`\n a | b\n ${1} | ${2}\n`(\"表 2\", () => {});\nit.only.each([1])(\"表 3\", () => {});\ntest.only(\"絞った\", () => {});\nit.skip(\"飛ばす\", () => {});\n"}
+  - name: 組・段・前後の処理・飛ばす理由は、試験に数えない
+    of: a.spec.ts
+    want: {tests: [{name: 本物}], unknown_tests: []}
+    files: {a.spec.ts: "test.describe(\"組\", () => {\n  test.beforeEach(async () => {});\n  test.use({ a: 1 });\n  test(\"本物\", async () => {\n    test.skip(x === 1, \"訳\");\n    await test.step(\"段\", async () => {});\n    /a/.test(\"b\");\n    r.it(\"c\");\n  });\n});\ntest.describe.configure({ mode: \"serial\" });\n"}
+  - name: 題が文字でない試験と、知らない書き方は、0 本にせず行を返す
+    of: a.test.ts
+    want: {tests: [{name: 読める}], unknown_tests: [2, 3, 4]}
+    files: {a.test.ts: "it(\"読める\", () => {});\nfor (const t of all) it(t.title, () => t.run());\nit.each(rows)(title, () => {});\ntest.strange(\"x\", () => {});\n"}
+  - name: 道具が試験だと渡したファイルは、名前の形によらず読む
+    of: checks/a.ts
+    test_files: [checks/a.ts]
+    want: {tests: [{name: a}]}
+    files: {checks/a.ts: "test(\"a\", () => {});\n"}
+  - name: クラスの中のクラスと、if と try と with の中の試験も数える
+    of: tests/test_a.py
+    want: {tests: [{name: test_a}, {name: test_b}, {name: test_c}, {name: test_d}, {name: test_e}]}
+    files: {tests/test_a.py: "class TestA:\n    class TestB:\n        def test_a(self): ...\n    def test_b(self):\n        def test_inner(): ...\nif X:\n    def test_c(): ...\nelse:\n    def test_d(): ...\ntry:\n    import x\nexcept ImportError:\n    pass\nelse:\n    async def test_e(): ...\n"}
+  - name: 説明を書けない形には、書けない印を付ける
+    of: a.csv.example
+    want: {no_head: true, head: []}
+    files: {a.csv.example: "a,b\n"}
+  - name: 説明を書ける形には、書けない印を付けない
+    of: .env.example
+    want: {no_head: false}
+    files: {.env.example: "A=1\n"}
 # 先頭の説明の形。want が null なら説明が無い
 heads:
   - {name: "py ふつうの 1 行", path: a.py, text: "\"\"\"受注の登録\"\"\"\nx = 1\n", want: "受注の登録"}
@@ -177,6 +228,19 @@ heads:
   - {name: "sh TODO だけ", path: a.sh, text: "# TODO: 書く\nx=1\n", want: null}
   - {name: "sh 点検の道具への指示だけ", path: a.sh, text: "# shellcheck disable=SC2086\nx=1\n", want: null}
   - {name: "sh #! の後", path: a.sh, text: "#!/usr/bin/env x\n# 受注の登録\nx=1\n", want: "受注の登録"}
+  - {name: "py 使用許諾を扱う業務の説明", path: a.py, text: "\"\"\"使用許諾の一覧を返す。\"\"\"\nx = 1\n", want: "使用許諾の一覧を返す。"}
+  - {name: "ts Type で始まる説明", path: a.ts, text: "// Type definitions for orders\nconst x = 1;\n", want: "Type definitions for orders"}
+  - {name: "ts License で始まる説明", path: a.ts, text: "// License の管理画面\nconst x = 1;\n", want: "License の管理画面"}
+  - {name: "ts 著作権を扱う業務の説明", path: a.ts, text: "/* 著作権の管理 */\nconst x = 1;\n", want: "著作権の管理"}
+  - {name: "py TODO を扱う画面の説明", path: a.py, text: "\"\"\"TODO の一覧の画面。\"\"\"\nx = 1\n", want: "TODO の一覧の画面。"}
+  - {name: "py 名前で始まる説明", path: a.py, text: "\"\"\"Format of the order file.\"\"\"\nx = 1\n", want: "Format of the order file."}
+  - {name: "html doctype の後", path: a.html, text: "<!doctype html>\n<!-- 受注の画面 -->\n<html></html>\n", want: "受注の画面"}
+  - {name: "css charset の後", path: a.css, text: "@charset \"utf-8\";\n/* 受注の見た目 */\n.a {}\n", want: "受注の見た目"}
+  - {name: "ts 使用許諾の 1 行と説明が続く", path: a.ts, text: "/* Licensed under the MIT License. */\n// 受注の登録\nconst x = 1;\n", want: "受注の登録"}
+  - {name: "py 型の点検への指示", path: a.py, text: "# type: ignore\nx = 1\n", want: null}
+  - {name: "py 点検の道具への指示（行）", path: a.py, text: "# mypy: disable-error-code=x\n# pylint: disable=x\nx = 1\n", want: null}
+  - {name: "ts 全部の権利の文", path: a.ts, text: "/* (c) 2026 Example. All rights reserved. */\nconst x = 1;\n", want: null}
+  - {name: "py 日本語の使用許諾の文", path: a.py, text: "# 著作権は例示社にある。\n# 使用許諾: MIT\nx = 1\n", want: null}
 base:
   map:
     schema: 1
@@ -249,7 +313,7 @@ cases:
   - {name: 前からあるソースの説明の無い物は、数を知らせるだけ, exit: 0, before: {src/app/domain/stock.py: "X = 1\n"}, says: [先頭の説明が無いソース 1 本]}
   - {name: 中身の無いファイルには説明を求めない, exit: 0, base: true, before: {src/app/domain/__init__.py: ""}, never: [先頭の説明が無い]}
   - {name: 読み手の無い言語は、0 でなく数えられないと出す, exit: 0, before: {src/app/domain/Credit.java: "class Credit {}\n"}, says: [数えられない, src/app/domain/Credit.java]}
-  - {name: 読めないソースは、0 行でなく数えられないと出し、合計に数えていない本数を付ける, exit: 0, before: {src/app/domain/order.py: "def (:\n"}, says: [src/app/domain/order.py, 数えられない, 1 行目, ほかに 1 本は数えていない]}
+  - {name: 読めないソースは、0 行でなく数えられないと出し、合計に数えていない本数を付ける, exit: 0, before: {src/app/domain/order.py: "def (:\n"}, says: [src/app/domain/order.py, 数えられない, 1 行目, うち 1 本は数えられない]}
   - {name: 数えられていたソースが読めなくなったら止める, exit: 1, after: {src/app/domain/order.py: "def (:\n"}, says: ["実コード 1 → 数えられない"]}
   - {name: 分け方だけあってソースがまだ無い案件は通す, exit: 0, only: [docs/02-design/05-modules/program-map.yaml], says: [まだ無い]}
   - {name: 何も無い案件は通す, exit: 0, only: [], says: [まだ無い]}
@@ -263,6 +327,10 @@ cases:
   - {name: 表を作る文は道具が作るので規模に数えない, exit: 0, before: {db/migrations/0001.sql: "SELECT 1;\n"}, map_late: {kinds: {glob: "**/*.sql", kind: SQL, count: true}}, row: {db/migrations/0001.sql: 数えない}}
   - {name: リンクは 2 回数えない, exit: 0, links: {src/app/domain/again.py: order.py}, absent: [src/app/domain/again.py]}
   - {name: 先頭の説明の社内の語は知らせる, exit: 0, before: {src/app/domain/stock.py: "\"\"\"Claude に書かせた在庫。\"\"\"\nX = 1\n"}, says: [src/app/domain/stock.py, 社内の語, Claude]}
+  - {name: 説明を書けない形の新しいファイルには、説明を求めない, exit: 0, base: true, before: {src/app/domain/x.csv.example: "a,b\n"}, map_late: {kinds: {glob: "**/*.example", kind: 見本, count: true}}, never: [先頭の説明が無い]}
+  - {name: 数えられない試験の書き方は、0 本にせず本数と行を知らせる, exit: 0, before: {src/web/internal/Orders.test.tsx: "it(title, () => {});\nit(title, () => {});\n"}, says: [数えられない試験 2 本, "src/web/internal/Orders.test.tsx", 1・2 行目]}
+  - {name: ファイルの名前の社内の語も知らせる, exit: 0, before: {src/app/domain/claude_helper.py: "\"\"\"補助。\"\"\"\nX = 1\n", src/app/domain/Claude.py: "\"\"\"補助。\"\"\"\nX = 1\n"}, says: ["src/app/domain/Claude.py", 社内の語]}
+  - {name: 版の管理の画面の語も知らせる, exit: 0, before: {src/app/domain/stock.py: "\"\"\"在庫。PR の時だけ GitHub で見る。\"\"\"\nX = 1\n"}, says: [社内の語, GitHub・PR]}
   - {name: 分け方の知らない欄, exit: 1, map: {colour: red}, says: [colour, 知らない欄]}
   - {name: 分け方の無い業務機能を指す, exit: 1, map: {files.0.area: nothing}, says: [nothing, areas]}
   - {name: 分け方の無い層を指す, exit: 1, map: {modules.0.layer: 上}, says: [上, layers]}

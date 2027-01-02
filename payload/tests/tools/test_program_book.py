@@ -17,7 +17,7 @@ import program_scan
 import pytest
 import source_yaml as yaml
 import xlsx_figures
-from test_program_list import MAP, SPEC, project, put, tool
+from test_program_list import MAP, SPEC, commit, project, put, tool
 
 pytestmark = pytest.mark.skipif(not doc_map._font_file("BIZ UDPGothic"), reason="和文の字体が無い")
 NAMES = {"短い": "f{}", "200 字": "n" * 190 + "{}", "日本語と空白": "受注 の 部品 {}", "同じ名前": "{}/same"}
@@ -94,7 +94,7 @@ def test_数えていないファイルは_0_行でなく_数えられないと�
     cell = next(x for x in shown(wb, m)["order"] if x[3] == "broken.py")
     assert cell[5] == "数えられない"
     said = " ".join(str(c.value) for ws in (wb["サマリ"], wb["読み方"]) for row in ws.iter_rows() for c in row if c.value)
-    assert said.count("ほかに 1 本は数えていない") >= 2, said[:900]                       # 文の読めない broken.py
+    assert said.count("うち 1 本は数えられない") >= 2, said[:900]                       # 文の読めない broken.py
 
 
 def test_一覧の表は四方の線_図は表に重ならず_社内の語が無い(made):
@@ -180,3 +180,75 @@ def test_行数が同じでも_本に出る中身が変われば_古いと知ら
     assert code == 0 and "古い" in out, (part, out)
     assert tool(root, "check", "--book")[0] == 1
     assert tool(root, "book")[0] == 0 and tool(root, "check", "--book")[0] == 0
+
+
+def words(path: pathlib.Path) -> str:
+    return customer_words.text_of(path)
+
+
+def test_本は客先に渡す物なので_開発の仕組みのファイルとソースの控えの番号を載せない(tmp_path):
+    """.github と .devcontainer は、文字の一覧には残し、本からは外す。規模に数えていないので、合計は変わらない。"""
+    root = project(tmp_path)
+    plan = yaml.safe_load((root / MAP).read_text(encoding="utf-8"))
+    plan["roots"] += [".github", ".devcontainer"]
+    plan["files"].append({"glob": ["**"], "area": "common"})
+    plan["kinds"].append({"glob": "**", "kind": "設定", "count": False})
+    put(root, {MAP: yaml.safe_dump(plan, allow_unicode=True), ".github/workflows/build-loop.yml": "# 自動の検査\nname: x\n", ".devcontainer/setup.sh": "# 準備\necho 1\n"})
+    commit(root)
+    assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    table, said = (root / program_list.TABLE).read_text(encoding="utf-8"), words(root / program_list.BOOK)
+    assert ".github/workflows/build-loop.yml" in table and ".devcontainer/setup.sh" in table
+    assert [x for x in ("build-loop", ".github", ".devcontainer", "setup.sh", "控え") if x in said] == []
+    assert program_scan.measure(root)["commit"] not in said
+    assert tool(root, "check", "--book")[0] == 0
+
+
+@pytest.mark.parametrize("files", [{"src/app/domain/stock.py": '"""在庫。GitHub の PR で見る。"""\nX = 1\n'}, {"src/app/domain/stock.py": '"""在庫。tools/gen_ddl.py が作る。"""\nX = 1\n'},
+                                   {"src/app/domain/Claude.py": '"""補助。"""\nX = 1\n'}], ids=["説明", "説明の中の道具の場所", "ファイルの名前"])
+def test_社内の語が残る本は_納める前の確かめで止める(tmp_path, files):
+    """ふだんの check は知らせるだけ。--book（納める前）は、本の全部の字を見て止める。"""
+    root = project(tmp_path)
+    put(root, files)
+    assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    assert tool(root, "check")[0] == 0
+    code, out = tool(root, "check", "--book")
+    assert code == 1 and "本に社内の語が残っている" in out and next(iter(files)) in out, out
+
+
+def test_読み方に_全部のソースの内訳と_数えられない試験の本数が出る(tmp_path):
+    root = project(tmp_path)
+    put(root, {"src/app/domain/Credit.java": "class Credit {}\n", "src/web/internal/Orders.test.tsx": "it(title, () => {});\n"})
+    assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    rows = {r[0]: r[1] for r in load(root / program_list.BOOK)["読み方"].iter_rows(min_row=3, max_col=2, values_only=True)}
+    assert "全部のソース 13 本 ＝ 実コード 6 ＋ 試験 4 ＋ 自動で作った物 1 ＋ 数えられない 1 ＋ 外すと決めた物 1" in rows["全部のソースの内訳"]
+    assert "空のフォルダを残すための印 1" in rows["全部のソースの内訳"]
+    assert "数えられない試験 1 本" in rows["数えていないファイル"] and "Orders.test.tsx" in rows["数えていないファイル"]
+
+
+def test_本の置き場所は_文書の目録の番号と名前から決まる(tmp_path):
+    """目録の文書として、ほかの成果物と同じ決まりの場所に置く。"""
+    import deliverable_paths
+    doc = next(d for d in yaml.safe_load((pathlib.Path(program_list.__file__).parents[1] / "docs/documents.yaml").read_text(encoding="utf-8"))["documents"] if d["id"] == "DOC-B10")
+    assert doc["name"] == "プログラム一覧" and doc["xlsx"] == "programs"
+    assert program_list.BOOK == "deliverables/" + deliverable_paths.doc_file(doc, "xlsx")
+
+
+def test_文書一式の生成からも同じ本が出て_中身が同じなら作り直さない(tmp_path):
+    import render
+    root = project(tmp_path)
+    doc = {"id": "DOC-B10", "name": "プログラム一覧", "stage": "実装", "phase": "実装", "file_name": "プログラム一覧", "formats": ["xlsx"], "xlsx": "programs", "purpose": "規模を示す。",
+           "parts": [{"part": "1", "name": "一覧", "expects": [MAP]}]}
+    put(root, {"docs/documents.yaml": yaml.safe_dump({"documents": [doc]}, allow_unicode=True), "project.yaml": "project: {name: 試し, business: main}\n"})
+    res = render.render(root, root / "deliverables", today="2028-04-01")
+    assert res["errors"] == [] and dict(res["documents"])["DOC-B10"] == [program_list.BOOK.removeprefix("deliverables/")], res["warnings"]
+    book = root / program_list.BOOK
+    made = book.stat().st_mtime_ns
+    assert book.with_name(book.stem + "_規模.tsv").is_file()
+    render.render(root, root / "deliverables", today="2028-04-02")
+    assert book.stat().st_mtime_ns == made, "中身が同じなのに作り直した"
+    put(root, {"src/app/domain/order.py": '"""受注。"""\nLIMIT = 1\nMORE = 2\n'})
+    render.render(root, root / "deliverables", today="2028-04-02")
+    assert book.stat().st_mtime_ns != made
+    put(root, {"scripts/run.sh": "echo 1\n"})                                             # 測れないときは、古い本を残して知らせる
+    res = render.render(root, root / "deliverables", today="2028-04-02")
+    assert any("scripts/run.sh" in w for w in res["warnings"]) and book.is_file()

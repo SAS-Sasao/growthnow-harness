@@ -99,7 +99,7 @@ def test_先頭の説明を読む(tmp_path, case):
 @pytest.mark.parametrize("case", rows("reads"))
 def test_ソースから相手と試験を読む(tmp_path, case):
     got = ask(tmp_path, case["files"], tables=case.get("tables") or [], scenarios=case.get("scenarios") or sorted({s for v in (case.get("features") or {}).values() for s in v}),
-              features=case.get("features") or {})[case["of"]]
+              features=case.get("features") or {}, test_files=case.get("test_files") or [])[case["of"]]
     assert {k: got[k] for k in case["want"]} == case["want"]
 
 
@@ -202,7 +202,7 @@ def test_業務機能ごとの規模を_見積の道具が読める表で出す(
     code, out = tool(root, "size")
     assert code == 0
     table = [line.split("\t") for line in out.splitlines()]
-    assert table == [["業務機能", "名前", "本数", "実コード", "キロライン", "数えられない本数", "単体", "シナリオ", "画面"],
+    assert table == [["業務機能", "名前", "本数", "実コード", "キロライン", "うち数えられない本数", "単体", "シナリオ", "画面"],
                      ["order", "受注", "6", "12", "0.012", "1", "2", "1", "0"], ["common", "共通", "1", "1", "0.001", "0", "0", "0", "1"],
                      ["data", "DB", "0", "0", "0.000", "0", "0", "0", "0"], ["合計", "", "7", "13", "0.013", "1", "2", "1", "1"]]
 
@@ -254,3 +254,21 @@ def test_読み手の欄と_CI_の段と_終わりの条件は_ほかの枝と�
     assert "entry.programs" in stack.FIELDS and "programs" in stack.ENTRIES
     assert "tools/program_list.py check --base" in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "tools/program_list.py check" in (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("edit, exit_", [("", 0), ("W = 1\n", 0), ("def a(): ...\ndef b(): ...\ndef c(): ...\ndef d(): ...\n", 1)], ids=["動かしただけ", "動かして 1 行足す", "動かして半分より多く書き直す"])
+@pytest.mark.parametrize("below", ["", "app"])
+def test_リポジトリの下の階層の案件でも_新しいソースの説明を見る(tmp_path, below, edit, exit_):
+    """案件がリポジトリの根に無いとき、比べた結果の道が根からの形だと、新しいファイルが全部「前からある」に化ける。"""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    root = tmp_path / below
+    put(root, {**SPEC["base"]["files"], MAP: yaml.safe_dump(SPEC["base"]["map"], allow_unicode=True, sort_keys=False), "src/app/domain/stock.py": "X = 1\nY = 2\nZ = 3\nV = 4\n"})
+    commit(tmp_path)
+    put(root, {"src/app/domain/stock.py": None, "src/app/domain/goods.py": "X = 1\nY = 2\nZ = 3\nV = 4\n" + edit})
+    assert tool(root, "write")[0] == 0
+    code, out = tool(root, "check", "--base", "HEAD")
+    assert code == exit_, out
+    put(root, {"src/app/domain/fresh.py": "N = 1\n"})
+    assert tool(root, "write")[0] == 0
+    code, out = tool(root, "check", "--base", "HEAD")
+    assert code == 1 and "src/app/domain/fresh.py: 新しく足した" in out, out

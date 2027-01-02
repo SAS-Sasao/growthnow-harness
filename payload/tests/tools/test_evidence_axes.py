@@ -556,6 +556,20 @@ def test_業務の値と_値でない言葉は_伏せず_漏れとも数えな�
     assert EC.scrub(text) == text and not EC.leaks(text)
 
 
+def test_崩れた書き方でも_伏せた後に見つける側が鳴らず_2_回目で変わらない():
+    """書き方の部品を無作為につなぐ（種は固定）。読めない形は行ごと伏せるので、直しようの無い誤りが残らない。"""
+    import random
+    rnd, wrong = random.Random(1), []
+    parts = ["[INFO]", "{", "}", "[", "(", ")", '"cookie":', "'password':", "token=", "abc123def", "'x'", '"y"', ",", ";", "Cookie: a=b", "\n", "api-1  | ", '{"a":1}', '["cookie","zzzz9999"]',
+             ":", "=", "9000.00", '\\"', "＊伏せ＊", "code=A1", "taro@example.com"]
+    for _ in range(3000):
+        text = "".join(rnd.choice(parts) + rnd.choice(["", " "]) for _ in range(rnd.randint(2, 9)))
+        got = EC.scrub(text)
+        if EC.leaks(got) or "taro@" in got or EC.scrub(got) != got:
+            wrong.append((text, got))
+    assert wrong == []
+
+
 def test_見つける側は_伏せる側の関数を使わない(monkeypatch):
     """伏せる側が素通しになっても、見つける側が鳴る（同じ関数で両方を見ると、漏れを見つけられない）。"""
     for f in ("_text", "_pairs"):

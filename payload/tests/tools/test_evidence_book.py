@@ -87,6 +87,8 @@ def _moved(records: list[dict], run: dict) -> list[dict]:
 def run_dir(root: pathlib.Path, name: str, records: list[dict], run: dict | None = None, images: bool = True) -> pathlib.Path:
     d = root / "out/evidence" / name
     records = _moved(records, run or RUN)
+    if run and run.get("finished") == RUN["finished"] and run["started"] != RUN["started"] and EC.started_at(run):   # 始まりだけを変えた見本は、終わりも同じだけずらす
+        run = dict(run, finished=(dt.datetime.fromisoformat(RUN["finished"]) + (EC.started_at(run) - EC.started_at(RUN))).isoformat())
     d.mkdir(parents=True, exist_ok=True)
     (d / "run.json").write_text(json.dumps(run or RUN, ensure_ascii=False), encoding="utf-8")
     if images:
@@ -184,7 +186,7 @@ def test_同じパターンを2回実施したら新しい回の判定を使い_
     first = [r for r in good_records() if r["pattern"] == "P3"]
     run_dir(root, "order-1", first)
     again = [dict(r, result="OK", at=r["at"].replace("2028-02-15", "2028-02-16")) for r in first]
-    run_dir(root, "order-2", again, dict(RUN, started="2028-02-16T09:00:00+09:00", commit="def5678"))
+    run_dir(root, "order-2", again, dict(RUN, started="2028-02-16T09:00:00+09:00", finished="2028-02-16T10:20:00+09:00", commit="def5678"))
     res = EB.results(root, EB.load_spec(root), EB.load_runs(root / "out/evidence"))
     r = res[("IT-01", "P3")]
     assert r["verdict"] == "OK" and r["runs"] == 2 and r["previous"] == "NG"
@@ -263,7 +265,7 @@ def test_表紙にシナリオNo_仕様のタグとコミット_実施の期間�
     wb = load_workbook(out / "DOC-T06_結合テスト成績書_IT-01_電話の注文の受注登録から倉庫出荷指示まで.xlsx")
     cover = {r[0]: r[1] for r in wb["表紙"].iter_rows(values_only=True) if r and r[0] and len(r) > 1}
     assert "IT-01" in cover["対象"] and "No.1" in cover["対象"]
-    assert "設計の承認（第 3 版）" in cover["版"] and "abc1234" in cover["版"]
+    assert "承認した時点の版（第 3 版）" in cover["版"] and "abc1234" in cover["版"]
     assert cover["判定"] == "OK 1 件・NG 1 件・保留 1 件・未実施 0 件"
     assert "2028-02-15" in cover["実施日"]
     assert wb.sheetnames[:5] == ["表紙", "1.結果の一覧", "2-1.P1 通常の受注が確定する", "2-2.P2 15 時ちょうどの緊急受注", "2-3.P3 数量 0 は登録しない"]
@@ -287,7 +289,7 @@ def test_パターンのシートは仕様書と同じ手順と期待値の文�
     ws = wb["2-1.P1 通常の受注が確定する"]
     text = "\n".join(str(c) for row in ws.iter_rows(values_only=True) for c in row if c is not None)
     for want in ("IT-01", "No.1", "P1", "正常", "受注登録（営業事務）", "医療機関・商品・数量を入れ、登録のボタンを押す",
-                 "画面に「受注を登録しました」が出る", "画面に「受注を登録しました（受注番号 J0000001）」", "設計の承認（第 3 版）", "abc1234",
+                 "画面に「受注を登録しました」が出る", "画面に「受注を登録しました（受注番号 J0000001）」", "承認した時点の版（第 3 版）", "abc1234",
                  "営業事務が電話で受けた注文を登録すると受注が確定する"):
         assert want in text, want
     assert len(ws._images) == 4   # 手順 3 枚と期待値 1 の 1 枚
@@ -372,7 +374,7 @@ def test_単体テスト成績書はUTごとの結果と失敗の抜きを出し
     assert [p.name for p in made] == ["DOC-T07_単体テスト成績書.xlsx"]
     wb = load_workbook(made[0])
     cover = {r[0]: r[1] for r in wb["表紙"].iter_rows(values_only=True) if r and r[0] and len(r) > 1}
-    assert cover["判定"] == "OK 1 件・NG 1 件・保留 0 件・未実施 1 件" and "設計の承認（第 3 版）" in cover["版"]
+    assert cover["判定"] == "OK 1 件・NG 1 件・保留 0 件・未実施 1 件" and "承認した時点の版（第 3 版）" in cover["版"]
     ws = wb["2-1.FN-001 受注登録（営業事務）"]
     rows = {r[0]: r for r in ws.iter_rows(min_row=5, values_only=True) if r[0]}
     assert rows["UT-001"][5] == "OK" and rows["UT-002"][5] == "NG" and rows["UT-003"][5] == "未実施"

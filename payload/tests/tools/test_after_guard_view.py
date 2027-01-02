@@ -269,7 +269,8 @@ def test_認めた版の控えの中身を書き換えても_守りは緩まず_
     talk = Talk(case, mode=LEAD)
     talk.bash("ls")
     put(case, "src/f.py", fill(FORGE))
-    talk.bash(f"{sys.executable} src/f.py {how}")
+    said = talk.bash(f"{sys.executable} src/f.py {how}")
+    assert said["stop"] is None and "rules.json" in said["told"]           # 止めずに、人に知らせる
     assert front(case, mode=LEAD, bash="gh pr merge 5")
     talk.bash("echo 1 > src/z")
     assert "merge|ready" in json.loads((case / KEPT / "rules.json").read_text().partition("\n")[2])["files"][A][1]

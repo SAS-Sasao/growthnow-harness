@@ -56,7 +56,7 @@ def test_一番重い組でも_目安が_3_分に収まる():
     """一番遅い組が PR の待ちを決める。テストが増えて越えたら、重いテストを速くするか組を増やす。"""
     assert WORKFLOW["jobs"]["shard"]["runs-on"] == "ubuntu-24.04-arm"
     heaviest = max(sum(map(ci_shard.seconds, g)) for g in ci_shard.split(len(MATRIX), ci_shard.files()))
-    wall = heaviest / 4 * 0.9   # CPU は 4 つ。目安は x86 の実行環境の秒で、arm は 2 組を測って 0.83 倍と 0.94 倍
+    wall = heaviest / 4 * 1.05 + 53   # CPU は 4 つ。1.05 と 53 秒（準備と、1 秒に満たないテストの分）は、10 組を 2 回測って合わせた値。ずれは多くて 31 秒
     assert wall <= 180, f"一番重い組が {wall:.0f} 秒"
 
 

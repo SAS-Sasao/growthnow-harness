@@ -382,3 +382,15 @@ def test_画面の単体の試験だけのコミットは_実装に数えない(
 def test_画面の単体の試験と実装を同じコミットに混ぜると_DL3(repo):
     commit(repo, "feat: 緑 シナリオ「x」", {WEB: "test('x', () => {});\n", "src/web/shared/money.ts": "export {};\n"})
     assert "DL3" in {i["code"] for i in LC.check(repo, "main")["items"]}
+
+
+def test_外部結合のテスト_tests_external_だけのコミットは赤の記録が無くても_DL4_にしない(repo):
+    """相手（本物・模擬）の無い所では外部結合の赤を見られないので、赤の記録は周の報告に書く（build-loop 2.5 の 1）。"""
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    ext = ("from pytest_bdd import scenario\n\n\n@scenario('sales/access.feature', '操作が無いまま 30 分でログアウトさせる')\n"
+           "def test_30_分でログアウト():\n    pass\n")
+    commit(repo, "test: 外部結合のシナリオを結び付ける", {"tests/external/access/test_access_partner.py": ext})
+    assert "DL4" not in codes(LC.check(repo, "main"))

@@ -82,7 +82,8 @@ TRIVIAL = {"なし", "無し", "ない", "無い", "-", "ー", "—", "―", "�
 REASON_MIN = 8                                                      # 外す理由の最短の字数（「なし」「不要」だけを拒む）
 EXTRA_VAGUE = re.compile(r"正しい|確認(する|できる)(こと)?\s*$|^\s*(済み?|完了|良い|よい)\s*$")
 PARTNER_FIELDS = (("environment", "環境"), ("window", "相手の窓口"), ("schedule", "つなぐ日程"))
-REAL = "本物"
+REAL, MOCK = "本物", "模擬"
+REAL_ENVS = ("相手の検証環境", "本番の相手")     # 本物の相手で回したと言える環境（partners の environment）
 
 
 def _s(v) -> str:
@@ -505,7 +506,7 @@ def branches(repo) -> list[dict]:
 
 
 RAN_KEYS = ("with", "date", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー
-RAN_WITH = ("模擬", REAL)       # 外部結合のパターンを回した相手（ran の with）
+RAN_WITH = (MOCK, REAL)       # 外部結合のパターンを回した相手（ran の with）
 RAN_RESULT = ("合格", "不合格")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -560,14 +561,82 @@ def run_state(p: dict) -> str:
     return "済み" if _s(real[-1].get("result")) == "合格" else "不合格"
 
 
+def env_problems(t: dict, doc) -> list[str]:
+    """本物の記録の裏付け: シナリオの通す外部 IF の環境（partners の environment）が、全部本物の環境と書いてあるか。
+    模擬・未定・ほかの語の外部 IF が 1 本でもあれば、その記録は本物で済んだことにしない。"""
+    rows = [x for x in _list(doc.get("partners") if isinstance(doc, dict) else None) if isinstance(x, dict)]
+    partners, twice = {_s(x.get("interface")): x for x in rows}, twice_partners(doc)
+    iids = [_s(x) for x in _filled(t.get("interfaces"))]
+    if not iids:
+        return ["通す外部 IF（interfaces）が無い"]
+    envs = {i: _s((partners.get(i) or {}).get("environment")) for i in iids}
+    return [f"{i} の環境の行が {twice[i]} 行" if i in twice else f"{i} の環境が「{e or '未定'}」" for i, e in envs.items() if i in twice or e not in REAL_ENVS]
+
+
+def twice_partners(doc) -> dict[str, int]:
+    """環境の行（partners）が 2 行以上ある外部 IF と、その行の数。どちらが正か決まらない。"""
+    ids = [_s(x.get("interface")) for x in _list(doc.get("partners") if isinstance(doc, dict) else None) if isinstance(x, dict)]
+    return {i: ids.count(i) for i in dict.fromkeys(ids) if i and ids.count(i) > 1}
+
+
+def _has_real(p: dict) -> bool:
+    return any(isinstance(r, dict) and _s(r.get("with")) == REAL for r in _list(p.get("ran")))
+
+
+def _runs(repo) -> list[tuple[dict, dict, str]]:
+    """外部結合の（シナリオ, パターン, 状態）。本物の記録があっても、環境が本物と書いていなければ「記録の不足」。"""
+    doc = repo.d(SOURCE["外部結合"])
+    out = []
+    for t in scenario_levels(repo.d(SOURCE["内部結合"]), doc)["外部結合"]:   # 前の版の形の案件では、外部結合に数えた結合テストの ran も実績に数える
+        for p in [p for p in _list(t.get("patterns")) if isinstance(p, dict)]:
+            st = run_state(p)
+            if doc and _has_real(p) and env_problems(t, doc):   # 前の版の形（外部結合の原本が無い）には、環境を書く所が無い
+                st = "記録の不足"
+            out.append((t, p, st))
+    return out
+
+
 def run_states(repo) -> dict[str, list[str]]:
     """外部結合のパターンを状態ごとに（{状態: [XT-01 P1, …]}）。"""
     out: dict[str, list[str]] = {k: [] for k in ("済み", "不合格", "記録の不足", "未実施")}
-    lv_of = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))
-    for t in lv_of["外部結合"]:   # 前の版の形の案件では、外部結合に数えた結合テストの ran も実績に数える
-        for p in [p for p in _list(t.get("patterns")) if isinstance(p, dict)]:
-            out[run_state(p)].append(f"{_s(t.get('id'))} {_s(p.get('id'))}".strip())
+    for t, p, st in _runs(repo):
+        out[st].append(f"{_s(t.get('id'))} {_s(p.get('id'))}".strip())
     return out
+
+
+def mock_state(p: dict) -> str:
+    """本物でまだのパターンを、相手の模擬で回した状態。いちばん下の記録が今の状態（run_state と同じ読み方）。"""
+    rows = _list(p.get("ran"))
+    if not rows:
+        return "模擬でもまだ"
+    if ran_problems(rows):
+        return "記録が読めない"
+    return "模擬で合格" if _s(rows[-1].get("result")) == "合格" else "模擬で不合格"
+
+
+def mock_counts(repo) -> dict[str, int]:
+    """未実施（本物でまだ）の内訳。はじめの 4 つを足すと未実施の数になる。模擬だけと決めた分も未実施から引かない。"""
+    import partner_mock
+    n = dict.fromkeys(("模擬で合格", "模擬で不合格", "記録が読めない", "模擬でもまだ", "模擬だけと決めた", "仮の値のある模擬で合格"), 0)
+    kari = {p["id"] for p in partner_mock.plan(_items(repo.d("interfaces.yaml"))) if p["assumed"]}
+    for t, p, st in _runs(repo):
+        if st != "未実施":
+            continue
+        m = mock_state(p)
+        n[m] += 1
+        n["模擬だけと決めた"] += reason_ok(p.get("mock_only"))
+        n["仮の値のある模擬で合格"] += m == "模擬で合格" and bool(kari & {_s(x) for x in _list(t.get("interfaces"))})
+    return n
+
+
+def _mock_line(repo) -> str:
+    """未実施の内訳の文。模擬の記録も、模擬だけの決めも無ければ空。"""
+    n = mock_counts(repo)
+    if not (n["模擬で合格"] or n["模擬で不合格"] or n["模擬だけと決めた"]):
+        return ""
+    kari = f"。模擬で合格のうち、仮に置いた値のある外部 IF を通る {n['仮の値のある模擬で合格']} 本は、値が決まったら回し直す" if n["仮の値のある模擬で合格"] else ""
+    return ("。未実施の内訳: " + "・".join(f"{k} {n[k]} 本" for k in ("模擬で合格", "模擬で不合格", "記録が読めない", "模擬でもまだ"))
+            + f"（うち模擬だけと決めた {n['模擬だけと決めた']} 本）{kari}")
 
 
 def not_run(repo) -> list[str]:
@@ -578,7 +647,7 @@ def not_run(repo) -> list[str]:
 def run_line(repo) -> str:
     n = run_states(repo)
     return (f"外部結合 未実施 {len(n['未実施'])} 本・不合格 {len(n['不合格'])} 本・記録の不足 {len(n['記録の不足'])} 本"
-            "（相手〈本物〉と回した記録で数える。記録は書いた順で、いちばん下の本物の記録が今の状態。どの行かに日付・結果の欠けや誤りがあれば済みに数えない。模擬で回した分は済みに数えない）")
+            "（相手〈本物〉と回した記録で数える。記録は書いた順で、いちばん下の本物の記録が今の状態。どの行かに日付・結果の欠けや誤りがあれば済みに数えない。模擬で回した分は済みに数えない）" + _mock_line(repo))
 
 
 def _not_needed(repo, level: str) -> list[dict]:
@@ -718,6 +787,8 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
         return []
     where, out = repo.dp(SOURCE["外部結合"]), []
     ifs = {_s(i.get("id")): i for i in _items(repo.d("interfaces.yaml"))}
+    for iid, n in twice_partners(doc).items():
+        out.append(("error", "LV2", where, f"外部結合: {iid} の相手と環境（partners）が {n} 行ある。どちらが正か決まらないので、1 行にする（直すまで、本物で回した記録も済みに数えない）"))
     for t in _items(doc):
         tid = _s(t.get("id"))
         for i in [_s(x) for x in _list(t.get("interfaces"))]:
@@ -739,6 +810,13 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
                                                   "（相手の取込の件数・ファイルの中身・画面の表示・データの状態を値で書く）"))
             for x in ran_problems(p.get("ran")):
                 out.append(("error", "LV2", where, f"{tid} のパターン「{pname}」の {x}"))
+            envs = env_problems(t, doc) if _has_real(p) else []
+            if envs:
+                out.append(("error", "LV2", where, f"{tid} のパターン「{pname}」に本物で回した記録があるのに、{'・'.join(envs)}"
+                                                   f"（partners の environment に回した環境〈{'・'.join(REAL_ENVS)}〉を書くか、模擬で回したなら with を模擬に直す。直すまで済みに数えない）"))
+            if "mock_only" in p and not reason_ok(p.get("mock_only")):
+                out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」の mock_only（模擬だけで確かめる理由）「{_s(p.get('mock_only'))}」が理由になっていない"
+                                                  f"（{REASON_MIN} 字以上で、なぜ本物の相手で回せないかと、根拠の決定・問合せの番号を書く）"))
             if not _filled(p.get("steps")) and not _filled(p.get("input")):
                 out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」に手順も入力も無い"))
             pre = _text([t.get("precondition"), p.get("precondition")])
@@ -747,6 +825,10 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
             elif not TT.CONCRETE.search(pre):
                 out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」の前提のデータ「{pre[:40]}」が具体的でない（架空のデータの名前・件数・値で書く）"))
         out += _dup_expected(tid, [(_s(p.get("name")) or _s(p.get("id")), _text(_filled(p.get("expected")))) for p in pats], "LV2", where)
+    left = run_states(repo)["未実施"]
+    if left and any(_list(p.get("ran")) for t in _items(doc) for p in _list(t.get("patterns")) if isinstance(p, dict)):   # 回し始めてから言う
+        out.append(("info", "LV2", where, f"外部結合: 本物の相手でまだ回していないパターンが {len(left)} 本{_mock_line(repo)}"
+                                          "（模擬で通っても本物の相手で確かめたことにはならない）"))
     partners = {_s(x.get("interface")): x for x in _list(doc.get("partners")) if isinstance(x, dict)}
     excluded = _exclusions(repo, "外部結合")
     for iid, itf in ifs.items():

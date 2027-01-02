@@ -10,6 +10,7 @@
 docs/00-project/runs/ は案件リードが記録の枝にだけ送るので、その下に置かない）。
 載ったファイルは test-writer が書けない（.claude/hooks）。hooks が読むので標準ライブラリだけで書く。
 指紋は確定の時点で tests/ の下にあったファイルの全部に取る（期待値のデータ・補助のモジュール・golden を後から変えさせない）。
+道具が原本から作った相手の模擬だけは外す（made_mocks。原本と同じかは partner_mock.py check が見る）。
 契約のテストに効く conftest.py・__init__.py（上の階層の分も）も一覧に入れ、確定したテストに効くものは後から足せない。
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ import sys
 
 LOCKS = "docs/00-project/test-locks"
 CONTRACT_DIRS = ("tests/unit", "tests/steps")
+# tests/external（外部結合）は入れない: 相手が無いと理由つきで飛ぶので、U4 が飛ばしを数えてしまう。確定の後の書き換えは lock_files の指紋で止める
 INTERNAL = "tests/unit/internal/"
 HOOK_NAMES = ("conftest.py", "__init__.py")      # 置いた場所より下のテストに効くファイル
 OUTER = ("conftest.py", "__init__.py", "tests/conftest.py", "tests/__init__.py")   # 契約のテストの上の階層の分。担当は書けない
@@ -38,6 +40,7 @@ WEB_TESTS = ("src/web/*.test.[jt]s", "src/web/*.test.[jt]sx", "src/web/*.test.[c
              "src/web/__tests__/*", "src/web/*/__tests__/*", "src/web/*.snap")          # .snap は道具が書く期待値の写し
 WEB_MADE = ("dist", "coverage")                  # 作った物の置き場。src/web の直下だけ（画面の名前と重なるので、深い所の同じ名前は試験として数える）
 WEB_LOOSE = "node_modules"                       # 取り寄せた物。どの深さでも数えない
+MOCKS = "tests/external/mocks/"                   # 外部結合の相手の模擬の置き場（tools/partner_mock.py が原本から作る）
 SYNCED = ("tests/conftest.py",)                  # 一覧に載るファイルのうち、汎用版の同期が書き換えるもの
 
 
@@ -74,9 +77,19 @@ def contract_files(root: pathlib.Path) -> list[str]:
     return sorted(out)
 
 
+def made_mocks(root: pathlib.Path) -> set[str]:
+    """道具が原本から作った模擬（置き場の .made の一覧に載る、試験でないファイル）。
+    仮の値を決めて作り直す・アプリが見本を取り込んで消すので、指紋を取らない。中身と一覧が原本どおりかは partner_mock.py の check（spec_check の LV2）が見る。"""
+    try:
+        rows = (root / MOCKS / ".made").read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return set()
+    return {MOCKS + r for r in rows if r.endswith((".csv", ".tsv", ".json", ".md")) and ".." not in r.split("/")}
+
+
 def lock_files(root: pathlib.Path) -> list[str]:
     """確定で指紋を取るファイル: 契約のテストと、tests/ の下のほかの全部。
-    実装者の細部のテスト・汎用版の道具のテスト・隠しファイル・Git が無視する実行の出力は除く。"""
+    実装者の細部のテスト・汎用版の道具のテスト・隠しファイル・Git が無視する実行の出力・道具が作った相手の模擬は除く。"""
     out = set(contract_files(root))
     more = set()
     for p in (root / "tests").rglob("*"):
@@ -87,7 +100,7 @@ def lock_files(root: pathlib.Path) -> list[str]:
     ignored = git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", "tests")
     if ignored.returncode == 0:
         more -= set(ignored.stdout.split("\0"))
-    return sorted(out | more)
+    return sorted(out | more - made_mocks(root))
 
 
 def digest(path: pathlib.Path) -> str:

@@ -277,7 +277,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>工程から探す: <a href="#s-PM-PJ-管理">PJ 管理</a>・<a href="#s-RQ-要件定義">要件定義</a>・<a href="#s-DS-設計">設計</a>・<a href="#s-IM-実装">実装</a>・<a href="#s-TS-テスト">テスト</a>・<a href="#s-RV-レビュー">レビュー</a>・<a href="#s-SC-インフラ-セキュリティ">インフラ・セキュリティ</a>・<a href="#s-MG-移行">移行</a>・<a href="#s-OP-運用-保守">運用・保守</a>・<a href="#s-WR-文書の読みやすさ">文書の読みやすさ</a>・<a href="#s-UI-UI">UI</a>・<a href="#s-KZ-改善の回し方">改善の回し方</a>・<a href="#s-CI-CI-とテストの速さ">CI とテストの速さ</a></p>
 <p><strong>今の状態</strong></p>
-<p>当てている割合は <strong>21 / 116</strong> である（「当てた」と「一部」の数を、「当てない」「置き換え」を除いた数で割る）。</p>
+<p>当てている割合は <strong>22 / 117</strong> である（「当てた」と「一部」の数を、「当てない」「置き換え」を除いた数で割る）。</p>
 <div class="tbl stack">
 <table class="n1 n2">
 <thead>
@@ -290,7 +290,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="状態">当てた</td>
-<td data-label="数">7</td>
+<td data-label="数">8</td>
 <td data-label="意味">求めることの全部を、検査が確かめている</td>
 </tr>
 <tr>
@@ -1018,6 +1018,16 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>当てた（5/5）</td>
 <td><div class="cw xl">LV1・LV1.未確認・LV1.模擬・LV2・LV3・LV4</div></td>
 <td><a href="#mt-ts-15">10 本・書き手 9</a></td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-TS-16</td>
+<td><div class="cw">外部結合の相手を模擬（サービスの仮想化）で置き換えて先に回し、本物の相手で確かめた数を別に数える</div></td>
+<td><div class="cw xl">WireMock のドキュメント（Simulating Faults・Docker）（WireMock の Simulating Faults・Docker、Prism の README と応答の作り方、Pact の向き不向き、Toxiproxy の README、atmoz/sftp の README（◎））</div></td>
+<td><div class="cw xl"><span class="s">a. 相手の応答を模擬で返し、遅延（fixedDelayMilliseconds）と接続の異常（CONNECTION_RESET_BY_PEER など）を起こして、こちらの扱いを確かめる。</span><span class="s">/ b. 遅延・時間切れ・切断は、相手との間に置く代理（Toxiproxy の latency・timeout・reset_peer）で、決めた値だけ起こす。</span><span class="s">/ c. ファイルで受け渡す相手は、SFTP の置き場を Docker で立て、見本のファイル（正常・形の誤り・文字コードの崩れ・0 件・上限を超える件数・二重）を置く。</span><span class="s">/ d. 模擬で通っても本物の相手で確かめたことにはしない。</span><span class="s">回した相手（模擬・本物）を記録し、本物の相手でまだの数を隠さず出す。</span></div></td>
+<td>当てた（4/4）</td>
+<td><div class="cw xl">LV2・tests/tools/test_partner_mock.py::test_API_の相手は_WireMock_の対応で正常_遅延_接続断_N_回失敗の後の成功を返す・tests/tools/test_partner_mock.py::test_compose_は版を固定し_模擬と遅延の道具を_IF_ごとに起こせる・tests/tools/test_partner_mock.py::test_受ける_IF_の見本のファイル_正常は読め_文字コードの崩れは読めず_二重は同じ中身・tests/tools/test_partner_mock.py::test_済みになるのは_通す外部_IF_が全部本物の環境で_本物の合格の記録があるときだけ</div></td>
+<td><a href="#mt-ts-16">10 本・書き手 10</a></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -2260,6 +2270,20 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>業務シナリオテストは、業務フローを分解して分岐の無い 1 本ずつのシナリオにし、分岐ごとに次のシナリオを起こす。内部結合テストが終わった後に行う。。本文: 「業務フローを分解し、分岐の無い１本ずつのシナリオにしていきます。」（SRC-A-ts-56: <a href="https://service.shiftinc.jp/column/8498/">シナリオテストとは？業務をどうやって分解していくの？</a>、会社の技術ブログ、2023-06-23）</li>
 <li>業務シナリオテストのテストベースは、業務フロー・イベント一覧・状態遷移・業務ルール・データフロー・ジョブフローで、アプリをまたぐ業務と外部システムと連携する業務も含む。。本文: 「業務シナリオテスト ・業務フロー ・イベント一覧 ・状態遷移モデル定義 ・業務ルール定義 ・データフロー ・システムフロー ・ネット・ジョブフロー」（SRC-A-ts-59: <a href="https://raw.githubusercontent.com/Fintan-contents/testing-viewpoint/master/docs/テスト種別カタログ.pdf">テスト種別カタログ（テスト種別＆テスト観点カタログ 第1.3版）</a>、会社の技術ブログ、2022-03-31）</li>
 <li>スタブ（模擬）を使った結合テストが通っても、本番の外部 API での動作を完全には保証しない。。本文: 「スタブを使った結合テストが通っても、本番環境での動作を完全に保証するわけではありません。」（SRC-A-ts-57: <a href="https://zenn.dev/tonbi_attack/articles/627ddc237e94f6">LocalStackとWireMockで段階的な結合テストをする</a>、個人、2026-06-18）</li>
+</ul>
+<h3 id="s-MT-TS-16-外部結合の相手を模擬-サービスの仮想化-で置き換えて先に回し-本物の相手で確かめた数を別に数える"><span id="mt-ts-16"></span>MT-TS-16 外部結合の相手を模擬（サービスの仮想化）で置き換えて先に回し、本物の相手で確かめた数を別に数える</h3>
+<p>記事 10 本・書き手 10（どれも 1 社・1 人の実例）</p>
+<ul>
+<li>開発中に自由に呼べない外部接続 API を WireMock で模擬し、応答の時間を延ばして時間切れの扱いを試した。。本文: 「レスポンスに要する時間を設定できるのでタイムアウトも表現できる」（SRC-A-ts-60: <a href="https://zenn.dev/wn_engineering/articles/00db6555658d70">WireMockを使用した外部接続APIのモック化</a>、会社の技術ブログ、2026-01-28）</li>
+<li>外部 API がほぼ使えない制約の中で、WireMock で模擬した外部 API を使って本番に近い負荷を再現した。外部 API の仕様が決まった時点で模擬の準備を始めるのがよい。。本文: 「外部APIのインターフェース仕様確定時点で準備開始」（SRC-A-ts-61: <a href="https://zenn.dev/sun_asterisk/articles/wiremock-nlb-loadtest">本番APIの揺らぎをレコーディングして再現する──WireMock×NLB×EC2で構築した負荷テスト基盤</a>、会社の技術ブログ、2025-12-11）</li>
+<li>Prism は OpenAPI の定義から模擬を作り、要求の頭 Prefer で返すステータスを選べる。。本文: 「ヘッダーに Prefer: code=404 と付与して /pets を叩くことによって404のステータスコードのレスポンスが返ってきます。」（SRC-A-ts-62: <a href="https://zenn.dev/wim/articles/prism_mock_server_from_swagger">OpenAPI(Swagger)からモックサーバーを作成できるPrismまとめ</a>、個人、2021-03-19）</li>
+<li>OpenAPI の定義と Prism の模擬を Docker で立てる。。本文: 「さらに、OpenAPIのYAMLファイルまたはJSONファイルを元に、モックサーバーとして活用できる「Prism」があります。」（SRC-A-ts-63: <a href="https://zenn.dev/kigi/articles/bb446df063ff54">Dockerを活用してOpenAPI(Swagger UI, ReDoc)とPrismでAPIドキュメントとモックサーバーを爆速で作る</a>、個人、2023-05-01）</li>
+<li>遅延・切断はプロキシ（Toxiproxy）で起こし、確かめるのはネットワークでなく、画面・API・データに何が残るか。。本文: 「通信が遅くなったり切れたりしたときに、画面がどう表示されるか、APIがどう応答するか、データに何が残るかを確認することを目的としています。」（SRC-A-ts-64: <a href="https://zenn.dev/team_nishika/articles/2e9c34a33618c5">Web・API・Windowsアプリのネットワーク異常系テストのツールと使い分け</a>、会社の技術ブログ、2026-11-24）</li>
+<li>Toxiproxy で相手への接続に遅延を足して試す。。本文: 「toxiproxy-cli toxic add smtp_test -t latency -a latency=5000」（SRC-A-ts-65: <a href="https://qiita.com/hiroysato/items/90cf4f5a1f01f16c4868">Toxiproxy ネットワークとシステムの状態をシミュレートするプロクシーサーバのメモ</a>、個人、2016-07-07）</li>
+<li>テストのための SFTP の置き場を docker-compose で単独に立て、手元のファイルとして見本を置き、結果を確かめる。。本文: 「ローカルファイルとしてテストデータを用意 プログラムはFTP経由でそのファイルを処理 ローカルファイルとして結果を検証・クリーンナップ」（SRC-A-ts-66: <a href="https://qiita.com/miyanaga/items/37d4e1632e575c83a745">テスト用途のSFTP/FTPS/FTPサーバーを単独で起動するdocker-compose.ymlの例</a>、個人、2018-10-25）</li>
+<li>SFTP の検証の置き場を atmoz/sftp の Docker で立てる。。本文: 「Dockerイメージは atmoz/sftp を使用しています。」（SRC-A-ts-67: <a href="https://zenn.dev/marushin/articles/6aa0136bd5c330">DockerでSTFP検証用のコンテナを用意し、LaravelでSFTPをする</a>、個人、2021-07-05）</li>
+<li>契約テストは 2 チーム以上の独立した開発などの条件がそろうときに入れる。サービス間の模擬を手書きしていて本番に出した後に壊れた例を挙げる。。本文: 「サービス間のモックを手書きしていたら、本番デプロイ後に「なぜか決済だけ壊れた」——そんな障害を経験したことがあるだろうか。」（SRC-A-ts-68: <a href="https://zenn.dev/miyan/articles/ci-pact-contract-testing-guide">マイクロサービスの契約テスト戦略：Pact導入判断からCI/CD統合まで</a>、個人、2026-04-20）</li>
+<li>CDC テストの導入では、連携先のサービスを巻き込むことが壁になる。。本文: 「基本的なテスト技法と思考法を使いこなすこと、連携先サービスを巻き込むことです。」（SRC-A-ts-69: <a href="https://www.ogis-ri.co.jp/otc/hiroba/technical/microservices-test/part1.html">マイクロサービスアーキテクチャに効く！テスト技法 サービス間インターフェースのテスト CDCテスト 概要編</a>、会社の技術ブログ、未確認）</li>
 </ul>
 <h3 id="s-MT-RV-02-指摘密度-工数密度-指摘効率"><span id="mt-rv-02"></span>MT-RV-02 指摘密度・工数密度・指摘効率</h3>
 <p>記事 3 本・書き手 3（どれも 1 社・1 人の実例）</p>

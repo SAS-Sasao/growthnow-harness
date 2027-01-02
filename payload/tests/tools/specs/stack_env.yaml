@@ -1,0 +1,60 @@
+# 部品の道具と DB をそろえる道具（tools/stacks/environment.py）の単体の仕様（内の輪）。試験は tests/tools/test_stack_env.py が、この表から 1 行 1 件で作る。
+#   compose  … 下の base.compose に手を入れて（set。null は消す）静的な確かめを回し、says の文字が全部出るか。says が空なら指摘 0 件
+#   versions … 入口 setup が書いた versions.txt（text）を env.tools（tools）と照らし、says の文字が全部出るか
+# 順・終了コード・Docker とのやりとりは test_stack_env.py に直に書き、id を試験の名前に入れる（Docker は偽の物。本物は汎用版の tests/harness/test_stack_env_real.py）
+target: tools/stacks/environment.py
+base:
+  compose:
+    services:
+      db:
+        image: mysql:8.4
+        ports: ["127.0.0.1:3306:3306"]
+        healthcheck: {test: [CMD, mysqladmin, ping]}
+    x-env: {DB_HOST: 127.0.0.1, DB_PORT: "3306", DB_PASSWORD: ci-only}
+items:
+  # ---- DB を起こす compose のファイル
+  - {id: SE-UT-01, what: 正しい書き方, compose: {}, says: []}
+  - {id: SE-UT-02, what: 版の無いイメージ, compose: {services.db.image: mysql}, says: [services.db.image, 版]}
+  - {id: SE-UT-03, what: latest と、外から変わる版, compose: {services.db.image: "mysql:latest", services.b: {image: "redis:${V:-7}", ports: ["6379:6379"], healthcheck: {test: [CMD, x]}}}, says: [services.db.image, services.b.image]}
+  - {id: SE-UT-04, what: 番号つきの置き場所の名前は、版ではない, compose: {services.db.image: "127.0.0.1:5000/mysql"}, says: [services.db.image]}
+  - {id: SE-UT-05, what: 指紋で固定したイメージと、自分で組み立てるイメージは通る, compose: {services.db.image: "mysql@sha256:0a", services.b: {build: ./b, healthcheck: {test: [CMD, x]}}}, says: []}
+  - {id: SE-UT-06, what: healthcheck が無い（起きる前に試験が始まる）, compose: {services.db.healthcheck: null}, says: [services.db.healthcheck]}
+  - {id: SE-UT-07, what: healthcheck を切っている, compose: {services.db.healthcheck: {disable: true}}, says: [services.db.healthcheck]}
+  - {id: SE-UT-08, what: 決まった入れ物の名前（ほかの作業場所の物とぶつかる）, compose: {services.db.container_name: db}, says: [services.db.container_name]}
+  - {id: SE-UT-09, what: ほかと共有する入れ物（止めるときにデータを消してしまう）, compose: {volumes: {a: {external: true}, b: {name: shared}, c: null}}, says: [volumes.a, volumes.b]}
+  - {id: SE-UT-10, what: ほかのファイルを取り込む書き方は、確かめられない, compose: {include: [a.yaml], services.db.extends: {file: b.yaml, service: db}}, says: [include, services.db.extends]}
+  - {id: SE-UT-11, what: 接続の値が無い（手元の設定の DB を消しに行きかねない）, compose: {x-env: null}, says: [x-env]}
+  - {id: SE-UT-12, what: 接続の値に使えない名前, compose: {x-env.PATH: /x, x-env.GITHUB_ENV: x, x-env.GN_RESULTS: x, x-env.db_name: x, x-env.COMPOSE_FILE: x}, says: [x-env.PATH, x-env.GITHUB_ENV, x-env.GN_RESULTS, x-env.db_name, x-env.COMPOSE_FILE]}
+  - {id: SE-UT-13, what: 接続の値の形（真偽値・改行・空）, compose: {x-env.A: true, x-env.B: "a\nC=d", x-env.C: ""}, says: [x-env.A, x-env.B, x-env.C]}
+  - {id: SE-UT-14, what: この機械の外の DB, compose: {x-env.DB_HOST: db.example.com}, says: [x-env.DB_HOST, この機械]}
+  - {id: SE-UT-15, what: URL と接続の文字の中の、外の DB, compose: {x-env.A_URL: "postgres://u:p@db.example.com:3306/app", x-env.B_DSN: "u:p@tcp(10.0.0.5:3306)/app"}, says: [x-env.A_URL, x-env.B_DSN]}
+  - {id: SE-UT-16, what: compose が出していない番号（同じ機械の、開発用の DB を指している）, compose: {x-env.DB_PORT: "3307"}, says: [x-env.DB_PORT, "3307"]}
+  - {id: SE-UT-17, what: URL の番号も見る, compose: {x-env.DB_URL: "jdbc:mysql://127.0.0.1:3399/app"}, says: [x-env.DB_URL, "3399"]}
+  - {id: SE-UT-18, what: 番号がどこにも無い（既定の番号は、開発用の DB と同じ）, compose: {x-env.DB_PORT: null}, says: [x-env, 番号]}
+  - {id: SE-UT-19, what: 外の番号が毎回変わる・幅で書いてある, compose: {services.db.ports: ["3306", "3300-3310:3306"]}, says: [services.db.ports]}
+  - {id: SE-UT-20, what: URL・コンマ区切り・組で書いた番号は通る, compose: {services.db.ports: [{target: 1433, published: 11433}], x-env: {A_URL: "x://u:p@localhost:11433/app", B: "Server=127.0.0.1,11433;User=sa"}}, says: []}
+  - {id: SE-UT-21, what: services が無い, compose: {services: null}, says: [services]}
+  # ---- 入った版の照らし
+  - {id: SE-UT-30, what: 点で区切った単位で、書いた分だけを照らす, versions: {tools: [{name: java, version: "21"}, {name: go, version: "3.1"}], text: "java\t21.0.5\ngo\t3.1.4\nextra\t1\n"}, says: []}
+  - {id: SE-UT-31, what: 3.1 は 3.10 に当たらない, versions: {tools: [{name: go, version: "3.1"}], text: "go\t3.10.0\n"}, says: [go, "3.1", "3.10.0"]}
+  - {id: SE-UT-32, what: 頭の v は読み飛ばす, versions: {tools: [{name: a, version: "24"}], text: "a\tv24.16.0\n"}, says: []}
+  - {id: SE-UT-33, what: 書いていない道具・読めない行, versions: {tools: [{name: a, version: "1"}, {name: b, version: "2"}], text: "a 1.0\n"}, says: [a 1.0, b]}
+  - {id: SE-UT-34, what: 同じ道具を 2 度書いた（どちらが使われるか分からない）, versions: {tools: [{name: a, version: "1"}], text: "a\t1.0\na\t2.0\n"}, says: [a, 2 度]}
+  # ---- 順とやりとり
+  - {id: SE-UT-40, what: "道具 → 版の照らし → DB を起こして待つ → db_reset を 2 度、の順に打ち、接続の値を後の段へ渡す"}
+  - {id: SE-UT-41, what: 手元の接続の設定より、compose の接続の値が勝つ}
+  - {id: SE-UT-42, what: 定義の無い案件と、同梱の部品では、何も起こさずに 0 で終わる}
+  - {id: SE-UT-43, what: 版が合わなければ、DB を起こす前に止まる}
+  - {id: SE-UT-44, what: 2 度目の db_reset が落ちたら止まる}
+  - {id: SE-UT-45, what: この道具が起こした DB が動いていなければ、db_reset を打たない}
+  - {id: SE-UT-46, what: 止めるのは自分の組だけで、作業場所ごとに組の名前が違う}
+  - {id: SE-UT-47, what: "同じ DB を使う部品の片方だけを選んでも、DB を戻す部品の道具と db_reset が動く"}
+  - {id: SE-UT-48, what: Docker が無い・定義が壊れている・知らない部品は、読める文と 2}
+  - {id: SE-UT-49, what: DB が起きなければ記録を見せ、起こした物を片付けて 1}
+  - {id: SE-UT-50, what: 終わらない入口は、子ごと止める}
+  - {id: SE-UT-51, what: setup が無い部品の版は「照らしていない」と出す}
+  - {id: SE-UT-52, what: "2 つのファイルで、同じ名前の接続の値か外の番号がぶつかれば止まる"}
+  - {id: SE-UT-53, what: compose を使わない DB（ファイルなど）は、Docker が無くても戻せる}
+  - {id: SE-UT-54, what: 試験の間に何度呼んでも、動いているかの確かめは 1 度}
+  - {id: SE-UT-55, what: CI から呼ぶ部品（tools/stacks/env/action.yml）は、この道具の prepare だけを打つ}
+  - {id: SE-UT-56, what: 同梱の compose のファイルは自分の確かめを通り、接続の値が今の CI と同じ}

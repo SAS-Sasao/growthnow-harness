@@ -485,6 +485,7 @@ def test_人がいない間の印を_命令が消すか変えたら_止めて人
     assert H.bash(case, "", "gh pr merge 5") and H.write(case, "", "src/app.py")      # ほかの守りも、無人のまま
     ask(case, ACTIVE)
     assert lead.bash("echo x > src/b.py")["stop"] is None
+    assert lead.before("uv run python tools/stacks/environment.py prepare")["stop"]      # launch の側は印で無人を見分けるので、入口は走らせない
     assert H.bash(case, "", "gh pr merge 5")
     sh(case, f"rm -f {ACTIVE}")
     human(case, "accept", ACTIVE)                                         # 人が、任せるのを終えた

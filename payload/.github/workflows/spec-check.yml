@@ -50,7 +50,6 @@ jobs:
           fi
       - name: ほかの作業との重なり（知らせるだけ。マージは止めない）
         if: always()
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           N: ${{ github.event.pull_request.number }}

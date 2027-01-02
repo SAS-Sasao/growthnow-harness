@@ -409,6 +409,10 @@ def test_人がいない時は_答えが無ければ_0_でない値で止まる(
     assert not (case / RUN).exists()
     BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
     assert BS.main([*root, "show", "受注", "--mode", "続き"]) == 0                                        # 前に人が答えた範囲と同じ
+    later = "docs/00-project/runs/20270103-0900-build.yaml"
+    assert BS.main([*root, "record", "受注", "--run", later]) == 1
+    assert BS.main([*root, "record", "受注", "--mode", "続き", "--run", later]) == 0                       # 続きの記録には、前に答えた人を写す
+    assert yaml.safe_load((case / later).read_text(encoding="utf-8"))["scope"]["answered_by"] == "hanako"
 
 
 # ---------------------------------------------------------------- 範囲の外
@@ -571,6 +575,9 @@ def test_workflow_は_一覧の答えが出てから_ループの_job_を動か�
     runs = "\n".join(s.get("run", "") for s in jobs["confirm"]["steps"])
     assert "tools/build_scope.py issue" in runs and not any("claude-code-action" in s.get("uses", "") for s in jobs["confirm"]["steps"])
     assert runs.index("gh label create loop:ok") < runs.index("gh issue comment") and "collaborators/$SENDER/permission" in runs
+    told = [s for s in jobs["confirm"]["steps"] if s.get("if") == "failure()"]
+    assert told and "gh issue comment" in told[0]["run"] and "loop:blocked" in told[0]["run"]      # 判定の途中で落ちても、黙って止まらない
+    assert "startsWith" not in jobs["confirm"]["concurrency"]["group"]                          # ほかのラベルが、待っている loop:ok を消さない
     for job in jobs.values():
         assert "${{" not in "\n".join(s.get("run", "") for s in job["steps"])      # 人が書いた字を、命令の中へ直に入れない
         assert job["concurrency"]["cancel-in-progress"] == "false" and "github.event.issue.number" in job["concurrency"]["group"]

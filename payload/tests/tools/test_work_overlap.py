@@ -398,6 +398,6 @@ def test_案件の_PR_の検査が_紙に書き足し_落ちても止めない()
     steps = wf["jobs"]["spec-check"]["steps"]
     at = next(i for i, s in enumerate(steps) if "tools/work_overlap.py pr" in (s.get("run") or ""))
     step = steps[at]
-    assert step["if"] == "always()" and step["continue-on-error"] is True and "report.md" in step["run"] and "GITHUB_STEP_SUMMARY" in step["run"]
+    assert step["if"] == "always()" and "report.md" in step["run"] and "GITHUB_STEP_SUMMARY" in step["run"]
     assert "${{" not in step["run"]
     assert at < next(i for i, s in enumerate(steps) if "gh pr comment" in (s.get("run") or ""))

@@ -143,7 +143,7 @@ def _at(root: pathlib.Path, ref: str) -> tuple[dict[str, dict], dict[str, dict |
         rows = CL._items(yaml.safe_load(text)) if text else []
     except yaml.YAMLError:
         rows = []
-    names = impact.git(root, "ls-tree", "--name-only", ref, f"./{FOLDER}/").stdout.splitlines()
+    names = impact.git(root, "ls-tree", "-z", "--name-only", ref, f"./{FOLDER}/").stdout.split("\0")
     docs = {pathlib.PurePosixPath(n).stem: _parse(text_at(root, ref, path_of(pathlib.PurePosixPath(n).stem)) or "") for n in names if n.endswith(".yaml")}
     return {s(r.get("id")): r for r in rows}, docs
 
@@ -154,7 +154,7 @@ def in_use(root: pathlib.Path) -> bool:
     if CL.load(root) or any((root / FOLDER).glob("*.yaml")) or unread(root):
         return True
     ref = main_ref(root)
-    return bool(ref and impact.git(root, "ls-tree", "--name-only", ref, f"./{CL.FILE}", f"./{FOLDER}/").stdout.strip() and any(at(root, ref)))
+    return bool(ref and impact.git(root, "ls-tree", "-z", "--name-only", ref, f"./{CL.FILE}", f"./{FOLDER}/").stdout.strip() and any(at(root, ref)))
 
 
 # ---------------------------------------------------------------- 1 件ずつ、main と手元を合わせて読む
@@ -403,7 +403,7 @@ def guard(root, base: str, head: str, author: str, sha: str = "HEAD") -> list[st
             out.append(f"{c} の{'と'.join(_label(ks[0]) for ks in sides)}が、一緒に変わっている。1 つの依頼で変えるのは、片方の側だけ")
     if why := _commits(root, base, sha):
         out.append(f"{why}。この依頼を閉じて、「{FLOW}」を起動し直す")
-    names = set(impact.git(root, "-c", "core.quotepath=false", "diff", "--name-only", "--relative", fork).stdout.splitlines())
+    names = set(impact.git(root, "diff", "--name-only", "--relative", "-z", fork).stdout.split("\0")) - {""}
     other = sorted(n for n in names if n != CL.FILE and not n.startswith("deliverables/"))
     if other:
         out.append(f"台帳と成果物のほかのファイルが混ざっている（{'・'.join(other[:3])}{' ほか' if len(other) > 3 else ''}）")

@@ -7,6 +7,7 @@ import pathlib
 import subprocess
 import sys
 
+import check_levels as CHECK
 import data_std as DS
 import master_values as MV
 import pytest
@@ -161,6 +162,27 @@ def levels(root, release) -> set[tuple[str, str]]:
 def test_決めの無い案件は_作業中も設計の凍結も_知らせるだけで止まらない(tmp_path):
     root = project(tmp_path, {"screen": ["受注番号 受注ヘッダ.受注番号", "医療機関名 医療機関.医療機関名"]})
     assert levels(root, None) == levels(root, "spec") == {("D33", "info")}
+
+
+@pytest.mark.parametrize("drop", ["D33", "D34."])
+def test_重さの表が古いままの案件でも_知らせるだけの番号は止めない(tmp_path, drop):
+    """表を案件で直していて新しい行が無いと、知らない番号は中として扱われ、凍結で止まる。知らせるだけの番号は、行が無くても知らせのままにする。"""
+    table = (HERE.parents[1] / CHECK.TABLE).read_text(encoding="utf-8")
+    old = "".join(x for x in table.splitlines(keepends=True) if not x.strip().startswith(drop))
+    assert old != table
+    root = project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, "why": "承認の前だけを出すため",
+                              "screen": ["受注番号 受注ヘッダ.受注番号", "医療機関名 医療機関.医療機関名"]})
+    (root / CHECK.TABLE).parent.mkdir(parents=True)
+    (root / CHECK.TABLE).write_text(old, encoding="utf-8")
+    assert levels(root, "spec") == {("D33", "info"), ("D34.外した", "info")}
+
+
+def test_重さの表で_決めの無い所を高に上げた案件は_設計の凍結で止まる(tmp_path):
+    table = yaml.safe_load((HERE.parents[1] / CHECK.TABLE).read_text(encoding="utf-8"))
+    table["levels"]["D33"]["level"] = "高"
+    root = project(tmp_path, {})
+    dump(root, CHECK.TABLE, table)
+    assert levels(root, "spec") == {("D33", "error")} and levels(root, None) == {("D33", "warn")}
 
 
 def test_残すと決めた値の食い違いは_作業中は警告_設計の凍結で止まる(tmp_path):

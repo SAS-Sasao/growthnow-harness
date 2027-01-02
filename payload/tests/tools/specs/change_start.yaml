@@ -30,3 +30,4 @@ values:
   - {id: CS-UT-31, what: 残す先の伝票の数量に付ける単位は、残した値から出す, field: {name: 数量, maps_to: 受注明細.数量, format: 最小単位をつけて出す}, hit: true}
   - {id: CS-UT-32, what: 残す先とつながらない在庫の数量の単位は、今の値でよい, field: {name: 預託数量, maps_to: 預託在庫.預託数量, format: 最小単位。預託在庫の残りの行だけ}, hit: false}
   - {id: CS-UT-33, what: マスタの項目をそのまま出す, field: {name: 単位, maps_to: 商品.最小単位}, hit: true}
+  - {id: CS-UT-34, what: 残す先でない伝票でも、マスタを指す項目に付ける名前は、確かめる所として出す, field: {name: 預けた商品, maps_to: 預託在庫.商品, format: コードと最小単位を並べて出す}, hit: true}

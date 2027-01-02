@@ -366,3 +366,13 @@ def test_大きい記録でも_使うメモリは_200MB_を超えない(tmp_path
     peak = int(done.stdout.split()[-1]) / 1024
     assert peak <= PEAK_MB, f"{peak:.0f}MB"
     assert sum(r["n"] for r in ur.load_records(tmp_path / "records")) == count   # 読み飛ばしていない
+
+
+def test_単価の無いモデルの保持時間の比べは_0_円にせず_数なしにする(tmp_path):
+    src = _session(tmp_path, [_resp(0, "a", w5=50_000, model="claude-unknown-9"),
+                              _resp(600, "b", w5=52_000, model="claude-unknown-9")])
+    transcript(tmp_path / "records", src)
+    html, data = page(tmp_path, tmp_path / "records")
+    assert [(r["re_usd"], r["t5"], r["t1"]) for r in data["rows"]] == [(None, None, None)] * len(data["rows"])
+    assert sum(r["re_n"] for r in data["rows"]) == 1      # 回数は数える
+    assert "単価の無いモデルの行は、金額と下の表に入れていない" in html

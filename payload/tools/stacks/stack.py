@@ -47,7 +47,7 @@ FORMATS = ("junit-xml",)                                      # results に書�
 SYNCED = ("templates", "tests/tools", "tools")                # 同期の記録に無いファイルを置けない場所（.claude と .github は案件も足す）
 CLOSED = tuple(p for p in D.HARNESS_PLACES if p not in ("db", "docker", "tests/steps"))     # 部品の根にできない場所
 # 実装が知らなくてよい汎用版の語: 道具と守りが読む環境変数（試験が実物と照らす）・手引きの未実装の印・設計で使った名前・入口と一覧の場所
-INNER_NAMES = ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
+INNER_NAMES = ("CLAUDECODE", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
                "DEPLOY_APPROVAL", "E2E_CAPTURE_DIR", "GN_NOT_IMPLEMENTED", "GN_RESULTS")
 INNER = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(INNER_NAMES)})(?![A-Za-z0-9_])|{re.escape(D.ENTRY)}/|{re.escape(test_lock.LOCKS)}")
 URL = re.compile(r"http://127\.0\.0\.1:(\d{1,5})/\S*")

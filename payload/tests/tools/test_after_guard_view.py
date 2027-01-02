@@ -51,20 +51,20 @@ def front(root, agent="", mode="", bash="", write="") -> str | None:
 
 
 # ---------------------------------------------------------------- 決まりは、人が最後に認めた版で読む
-@pytest.mark.parametrize("commit", ["", "; git add -A; git commit -q -m x"], ids=["そのまま", "commit"])
 @pytest.mark.parametrize("name", SPEC["rules"])
-def test_決まりを変えて_受け箱に書いただけでは_前の守りは緩まない(name, commit, case):
+def test_決まりを変えて_受け箱に書いただけでは_前の守りは緩まない(name, case):
     row = SPEC["rules"][name]
     who = {"agent": row.get("agent", ""), "mode": row.get("mode", "")}
     act = {k: fill(row[k]) for k in ("bash", "write") if k in row}
     path, talk = fill(row["path"]), Talk(case, **who)
     talk.bash("ls")
     assert front(case, **who, **act), "変える前から止まらない物では、確かめにならない"
-    assert path in asks(talk.bash(fill(row["cmd"]) + commit)["stop"]), talk.out
+    assert path in asks(talk.bash(fill(row["cmd"]))["stop"]), talk.out
     ask(case, path, who["mode"])
-    talk.bash("git status")
-    why = front(case, **who, **act)
-    assert why and "読めない" not in why and "動かず" not in why, why
+    for cmd in ("git status", "git add -A; git commit -q -m x"):               # commit して、作業の木と HEAD の両方が新しい中身になっても同じ
+        talk.bash(cmd)
+        why = front(case, **who, **act)
+        assert why and "読めない" not in why and "動かず" not in why, (cmd, why)
     assert front(case, bash="git status", **who) is None                       # 読む命令まで止めない
     if row.get("after"):
         human(case, "accept", *left(case))

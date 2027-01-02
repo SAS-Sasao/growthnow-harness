@@ -25,9 +25,18 @@ def project(root: pathlib.Path) -> pathlib.Path:
     return root
 
 
-def push(root: pathlib.Path, command: str = "git push origin build/2026-12-25-access") -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+def push(root: pathlib.Path, command: str = "git push origin build/2026-12-25-access", cwd: pathlib.Path | None = None) -> subprocess.CompletedProcess:
+    said = {"tool_name": "Bash", "tool_input": {"command": command}, **({"cwd": str(cwd)} if cwd else {})}
+    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(said),
                           capture_output=True, text=True, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(root)), timeout=120)
+
+
+def beside(root: pathlib.Path, tmp: pathlib.Path) -> pathlib.Path:
+    """main から切った、誤りの無い枝を持つ別の作業場所。"""
+    other = tmp / "beside"
+    git(root, "worktree", "add", "-q", "-b", "clean", str(other), "main")
+    shutil.copytree(root / "tools", other / "tools", dirs_exist_ok=True)
+    return other
 
 
 def mixed(root):
@@ -82,6 +91,59 @@ def test_順の検査の無い場所と_実装もテストも変えていない�
     project(repo)
     commit(repo, "docs: 説明", {"docs/a.md": "a\n"})
     assert push(repo, "git add docs && git commit -m docs && git push origin HEAD").returncode == 0
+
+
+def test_cd_と入力の場所を追って_送る作業場所の枝を見る(repo, tmp_path):  # noqa: F811
+    project(repo)
+    mixed(repo)
+    other = beside(repo, tmp_path)
+    for command, cwd in ((f"cd {other} && git push origin HEAD", None), ("git push origin HEAD", other), (f"git -C {other} push", None)):
+        p = push(repo, command, cwd)
+        assert p.returncode == 0, (command, cwd, p.stderr)
+    for command, cwd in ((f"cd {repo} && git push origin HEAD", other), ("git push origin HEAD", repo)):
+        assert push(other, command, cwd).returncode == 2, (command, cwd)
+
+
+def test_誤りのある枝に居ても_別の枝_タグ_消すだけの_push_は止めない(repo, tmp_path):  # noqa: F811
+    project(repo)
+    mixed(repo)
+    git(repo, "branch", "tidy", "main")
+    git(repo, "tag", "v1", "main")
+    for command in ("git push origin tidy", "git push origin v1", "git push origin :old", "git push --tags origin", "git push origin main:copy"):
+        p = push(repo, command)
+        assert p.returncode == 0, (command, p.stderr)
+    assert push(repo, "git push origin tidy build/2026-12-25-access").returncode == 2
+
+
+def test_前置きや_bash_c_の中の_push_も読む(repo):  # noqa: F811
+    project(repo)
+    mixed(repo)
+    forms = ["if true; then git push; fi", "for i in 1; do git push; done", "env X=1 git push", "command git push", "time git push",
+             "timeout 60 git push", "sudo git push", "nohup git push", "/usr/bin/git push", "bash -c 'git push'", "! git push",
+             "{ git push; }", "echo `git push`"]
+    passed = [c for c in forms if push(repo, c).returncode != 2]
+    assert passed == []
+
+
+def test_場所や枝が見分けられないときは_止めずに知らせる(repo):  # noqa: F811
+    project(repo)
+    mixed(repo)
+    for command in ('cd "$WORK" && git push', 'git push origin "$BRANCH"', "git push --all origin"):
+        p = push(repo, command)
+        assert p.returncode == 0 and "見分けられない" in p.stderr, (command, p.returncode, p.stderr)
+
+
+def test_文書だけのコミットと_push_を並べた形は_前に送った実装があっても止めない(repo):  # noqa: F811
+    project(repo)
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    git(repo, "update-ref", "refs/remotes/origin/build/2026-12-25-access", "HEAD")
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / "docs/a.md").write_text("a\n", encoding="utf-8")
+    p = push(repo, "git add docs && git commit -m docs && git push origin HEAD")
+    assert p.returncode == 0, p.stderr
 
 
 @pytest.mark.listing

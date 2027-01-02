@@ -1,0 +1,143 @@
+# PostgreSQL の決まり。部品の DB（env.services）か技術スタックに名前があるときに当たる
+tech: PostgreSQL
+when: {db: postgres, word: postgresql}
+places:
+  - [データベース, db/schema.sql, 表の定義。データベース設計から作り、手で直さない, 契約単価の表 contract_price, —]
+names:
+  - [表（テーブル）, 単数形の英語を下線でつなぐ, customer（得意先）, T_TOKUI・customers, CS-205]
+  - [ヘッダと明細の表, 末尾を header・detail にする, order_header（受注ヘッダ）・order_detail（受注明細）, order1・order2, CS-205]
+  - [履歴の表, 元の表の名前の末尾に history を付ける, order_header_history, order_old, CS-205]
+  - [コード・番号の列, 末尾を code・no・id にする, customer_code（得意先コード）・order_no（受注番号）, cust_cd・number1, CS-205]
+  - [日時の列, 末尾を at にする, approved_at（承認日時）, approve_time, CS-205]
+  - [日付の列, 末尾を on か date にする, allocated_on（引当日）・order_date（受注日）, date1・juchubi, CS-205]
+  - [はい・いいえの列, is で始めるか、状態を表す語, is_urgent（緊急）・shipping_stopped（出荷停止）, urgent_flg・kbn, CS-203]
+  - [制約, 表・列・種類（pk・fk・uq・ck）の順につなぐ, contract_price_product_code_fk, fk01, CS-206]
+rules:
+  - id: CS-205
+    name: 表と列の名前
+    title: 表の名前は単数形の英語を下線でつなぎ、末尾をヘッダは header、明細は detail、履歴は history にする。日時の列は at、日付の列は on か date で終える
+    level: 必須
+    quality: 保守性
+    why: 表の役割と、時刻まで持つ列かどうかが名前で分かる。日付だけの列を日時と比べると、締め日の当日分が漏れる。
+    see: データベース設計のレビューで、名前の表（2 章）と照らす
+    basis: テーブル定義書の物理名
+    lang: text
+    good: |
+      order_header         受注ヘッダ
+      order_detail         受注明細
+      order_header_history 受注ヘッダの履歴
+      approved_at          承認日時（日時）
+      allocated_on         引当日（日付）
+    bad: |
+      T_JUCHU              ローマ字と接頭辞
+      orders_meisai        複数形とローマ字
+      order_header_bk      役割の分からない語尾
+      approve_date         日時なのに日付の名前
+  - id: CS-206
+    name: 制約の名前
+    title: 制約の名前は、表・列・種類の順に下線でつなぐ。種類は pk・fk・uq・ck の 4 つ
+    level: 必須
+    quality: 保守性
+    why: 登録に失敗したとき、記録に出た制約の名前だけで、どの表のどの列かが分かる。
+    see: 表の定義は設計書から作る（CS-602）ので、名前も道具が付ける
+    basis: テーブル定義書の制約の名前
+    check: {tool: 定義の照合}
+    lang: sql
+    good: |
+      CONSTRAINT contract_price_product_code_fk
+        FOREIGN KEY (product_code)
+        REFERENCES product (product_code)
+    bad: |
+      CONSTRAINT fk01
+        FOREIGN KEY (product_code)
+        REFERENCES product (product_code)
+  - id: CS-406
+    name: ロックの順番
+    title: 行をロックする順番は、方式設計書で決めた表の順にする。同じ表の中は主キーの小さい順にする
+    level: 必須
+    quality: 信頼性
+    why: 受注の確定と与信限度の変更が逆の順に行を取ると、互いに待ち続けて両方が止まる。
+    see: ロックの順番。2 つ以上の表を取る処理は必ず見る
+    basis: 方式設計書の異常とデータの保護（悲観ロック）
+    lang: text
+    good: |
+      1. 得意先の行をロックする
+      2. 受注の行を、受注番号の小さい順にロックする
+    bad: |
+      1. 受注の行をロックする
+      2. 得意先の行をロックする（ほかの処理と逆の順）
+  - id: CS-601
+    name: 検索の値
+    title: 検索の値は「:名前」などの置き場所の印で渡す。文字をつないで SQL を作らない
+    level: 必須
+    quality: セキュリティ
+    why: つないだ文字に SQL の一部を入れられると、ほかの取引先のデータまで読まれる（SQL インジェクション）。
+    see: 文字をつないだ SQL が無いか
+    basis: IPA「安全なウェブサイトの作り方」SQL インジェクション
+  - id: CS-602
+    name: 表の定義
+    title: 表の定義は、データベース設計から作った文で変える。環境で直接変えない
+    level: 必須
+    quality: 信頼性
+    why: 直接変えた環境だけが動き、ほかの環境や本番で失敗する。設計書と実物が食い違うと、次の追加開発の見積も外れる。
+    see: データベース設計と、表の定義の文の差
+    basis: 方式設計書の技術スタック（表の定義は設計から作る）
+    check: {tool: 定義の照合}
+    lang: text
+    good: |
+      1. データベース設計の「在庫」に項目を足す
+      2. 設計から表の定義の文を作り直す
+      3. 検証の環境に流して確かめる
+    bad: |
+      ALTER TABLE stock ADD COLUMN memo text;
+      （検証の環境で手で実行。設計書は後で直す）
+  - id: CS-603
+    name: 並び順と上限
+    title: 一覧の検索には、並び順と件数の上限を必ず付ける。並び順の最後は主キーにする
+    level: 必須
+    quality: 性能効率性
+    why: 並び順が決まらないと、次のページで同じ受注が 2 回出たり抜けたりする。上限が無いと、件数が増えたときに画面が返ってこない。
+    see: 並び順の最後が主キーか。上限があるか
+    basis: API 一覧の件数の上限
+    lang: sql
+    good: |
+      SELECT order_no, order_date
+        FROM order_header
+       WHERE customer_code = :customer_code
+       ORDER BY order_date DESC, order_no
+       LIMIT :limit OFFSET :offset
+    bad: |
+      SELECT *
+        FROM order_header
+       WHERE customer_code = :customer_code
+       ORDER BY order_date DESC
+  - id: CS-604
+    name: 登録と更新の部品
+    title: 登録・更新は共通の部品で行う。更新者・版・履歴は部品が書く
+    level: 必須
+    quality: 信頼性
+    why: 直接 UPDATE すると、誰がいつ直したかと履歴が残らず、契約単価の変更の経緯を後から説明できない。
+    see: 業務の表への INSERT・UPDATE の直書き
+    basis: 方式設計書の異常とデータの保護・データ設計の標準（共通カラム）
+    lang: text
+    good: |
+      共通の登録の部品に、表の名前・値・操作した人を渡す
+      → 更新者・版・履歴の行は部品が書く
+    bad: |
+      UPDATE stock SET shipping_stopped = true
+      （更新者・版・履歴が書かれない）
+examples_in:         # ほかの技術があるときだけの例と自動の検査
+  Python:
+    CS-601:
+      lang: python
+      check: {tool: Ruff, codes: [S608]}
+      see: 文字をつないだ SQL。決めた列名を組み立てる共通部品だけは、理由を書いて外す
+      prelude: "from sqlalchemy import text"
+      good: |
+        sql = text(
+            "SELECT stock_no, lot_no FROM stock WHERE lot_no = :lot_no"
+        )
+        rows = session.execute(sql, {"lot_no": lot_no})
+      bad: |
+        sql = f"SELECT stock_no FROM stock WHERE lot_no = '{lot_no}'"
+        rows = session.execute(text(sql))

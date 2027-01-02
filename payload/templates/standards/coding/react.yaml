@@ -1,0 +1,86 @@
+# React の決まり
+tech: React
+when: {ext: [tsx, jsx], word: react}
+names_in_stack: [React]
+names:
+  - [画面のフック, use で始める, useContractPane, contractHook, CS-506]
+rules:
+  - id: CS-502
+    name: 共通部品
+    title: 表・入力欄・確認の窓は共通部品で作る。画面の中で作り直さない
+    level: 必須
+    quality: 保守性
+    why: 画面ごとに作ると、並べ替えやキーの動きが少しずつ違い、使う人が画面ごとに操作を覚え直すことになる。
+    see: 業務の画面での table・input・select・dialog の直書き
+    basis: 画面一覧の「画面の型と共通部品」
+    needs: [shared]
+    check: {tool: Biome, codes: [correctness/noRestrictedElements]}
+    lang: tsx
+    file: "{internal}/src/screens/OrderList.tsx"
+    good: |
+      <DataTable
+        caption="受注の一覧"
+        columns={columns}
+        rows={orders.rows}
+      />;
+    bad: |
+      <table>
+        <tbody>{orders.rows.map(toRow)}</tbody>
+      </table>;
+  - id: CS-505
+    name: メッセージ
+    title: 画面に出すメッセージは、共通メッセージの番号で呼ぶ。画面に文を書かない
+    level: 必須
+    quality: 保守性
+    why: 同じ場面に同じ文が出る。文を直すときも、メッセージの一覧の 1 行を直せば全画面に届く。
+    see: 共通メッセージの一覧に同じ場面が無いか
+    basis: 画面一覧の「画面の型と共通部品」
+    lang: tsx
+    good: |
+      notify(message("MSG-C01", { target: "受注" }));
+    bad: |
+      notify("受注の登録が完了しました！");
+  - id: CS-506
+    name: フック
+    title: React のフック（use で始まる関数）は部品の先頭で呼ぶ。条件の中で呼ばず、使う値を依存の一覧に全部書く
+    level: 必須
+    quality: 信頼性
+    why: 条件の中で呼ぶと画面が止まる。依存の書き漏れは、得意先を選び直しても前の得意先の単価が残る原因になる。
+    see: 呼ぶ場所と依存の書き漏れ
+    basis: React の公式の決まり（Rules of React）
+    check: {tool: Biome, codes: [correctness/useHookAtTopLevel, correctness/useExhaustiveDependencies]}
+    lang: tsx
+    file: "{internal}/src/screens/PricePane.tsx"
+    prelude: 'import { useEffect } from "react";'
+    good: |
+      export function PricePane({ code, load }: Props) {
+        useEffect(() => {
+          load(code);
+        }, [code, load]);
+        return null;
+      }
+    bad: |
+      export function PricePane({ code, load }: Props) {
+        if (!code) return null;
+        useEffect(() => {
+          load(code);
+        }, []);
+        return null;
+      }
+  - id: CS-508
+    name: キーボード操作
+    title: 押せる所は button で作り、キーボードだけで操作できるようにする
+    level: 必須
+    quality: 使用性
+    why: 続けて入力する人は、手をキーボードから離さない。見た目だけのボタンは、キーでも読み上げでも使えない。
+    see: button でない押せる所
+    basis: 使いやすさの決まり（WCAG 2.2 の 2.1.1 キーボード）
+    check: {tool: Biome, codes: [a11y/noStaticElementInteractions, a11y/useKeyWithClickEvents]}
+    lang: tsx
+    file: "{internal}/src/screens/ApproveAction.tsx"
+    good: |
+      <button type="button" onClick={onApprove}>
+        承認する
+      </button>;
+    bad: |
+      <div onClick={onApprove}>承認する</div>;

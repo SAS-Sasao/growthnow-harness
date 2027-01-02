@@ -1,0 +1,143 @@
+# TypeScript の決まりと例
+tech: TypeScript
+when: {ext: [ts, tsx, js, jsx]}
+names_in_stack: [TypeScript, JavaScript]
+places:
+  - [画面（社内向け）, "{internal}", 社内向けの画面。1 画面 1 部品, screens/ContractPrice.tsx（契約単価の登録）, 画面の共通だけ]
+  - [画面（社外向け）, "{external}", 社外向けの画面。1 画面 1 部品, screens/PortalMenu.tsx（メニュー）, 画面の共通だけ]
+  - [画面の共通, "{shared}", 部品・書式・メッセージ・API の呼び出し・色と寸法, parts/DataTable.tsx（一覧の表）, 画面の共通だけ]
+names:
+  - [画面の部品とそのファイル, 単語の頭だけ大文字。ファイル名も同じ, ContractPrice.tsx（契約単価の登録）, contract_price.tsx, CS-204]
+  - [画面の関数と変数, 小文字始まり, formatMoney・customerCode, format_money, CS-204]
+rules:
+  - id: CS-103
+    name: 2 つの画面の分離
+    title: 画面の共通部品は共通の場所に置き、社内向けと社外向けは互いに読み込まない
+    level: 必須
+    quality: セキュリティ
+    why: 2 つの画面は別々に配る。互いに読み込むと、社内だけの項目（与信限度など）が社外向けの画面に混ざるおそれがある。
+    see: 2 つの画面の間の読み込み
+    basis: 方式設計書の画面の配り方
+    applies: [internal, external]      # 社内向けと社外向けの画面が両方ある案件だけに当たる
+    check: {tool: Biome, codes: [style/noRestrictedImports]}
+    lang: tsx
+    file: "{external}/src/screens/OrderEntry.tsx"
+    good: |
+      // portal/src/screens/OrderEntry.tsx
+      import { CodeField } from "../../../shared";
+    bad: |
+      // portal/src/screens/OrderEntry.tsx
+      import { CreditField } from "../../../internal/src/screens/CreditField";
+  - id: CS-204
+    name: TypeScript の名前
+    title: TypeScript の名前は、変数と関数を小文字始まり、部品と型を大文字始まりにし、部品のファイル名は部品の名前と同じにする
+    level: 必須
+    quality: 保守性
+    why: 画面の部品と普通の関数を形で見分けられ、ファイルの一覧から部品をすぐ開ける。API の項目名は API の定義のまま使う。
+    see: 名前とファイル名の形
+    basis: Google の TypeScript の規約の名前の節
+    check: {tool: Biome, codes: [style/useNamingConvention, style/useFilenamingConvention]}
+    lang: tsx
+    file: "{internal}/src/screens/CreditLimit.tsx"
+    bad_file: "{internal}/src/screens/credit_limit.tsx"
+    good: |
+      // CreditLimit.tsx
+      export function CreditLimit({ customerCode }: Props) {
+        const isOver = useCreditOver(customerCode);
+        return <StatusMark over={isOver} />;
+      }
+    bad: |
+      // credit_limit.tsx
+      export function credit_limit({ customerCode }: Props) {
+        const is_over = useCreditOver(customerCode);
+        return <StatusMark over={is_over} />;
+      }
+  - id: CS-501
+    name: any の禁止
+    title: any を使わない。形の分からない値は unknown で受けて、確かめてから使う
+    level: 必須
+    quality: 信頼性
+    why: any を使うと、API の項目名が変わっても気づけず、画面に空欄が出てから分かる。
+    see: any の利用。型の食い違いは組み立てのときに止まる
+    basis: Google の TypeScript の規約（any の節）
+    check: {tool: Biome, codes: [suspicious/noExplicitAny]}
+    lang: tsx
+    good: |
+      export interface ContractRow {
+        customer_code: string;
+        unit_price: string;
+      }
+
+      export const priceOf = (row: ContractRow) => row.unit_price;
+    bad: |
+      export const priceOf = (row: any) => row.unitPrice;
+  - id: CS-503
+    name: API の呼び出し
+    title: API の呼び出しは共通の関数だけで行う
+    level: 必須
+    quality: 信頼性
+    why: ログインの期限切れと通信の失敗の扱いを、共通の関数に 1 つだけ置く。直接呼ぶと、その画面だけ案内が出ない。
+    see: 画面の場所での fetch の直接の利用
+    basis: 画面一覧の「画面の型と共通部品」
+    needs: [shared]
+    check: {tool: Biome, codes: [style/noRestrictedGlobals]}
+    lang: tsx
+    file: "{internal}/src/screens/orderData.ts"
+    good: |
+      export const readOrder = (orderNo: string) =>
+        request<OrderDetail>(`/api/orders/${orderNo}`);
+    bad: |
+      export const readOrder = (orderNo: string) =>
+        fetch(`/api/orders/${orderNo}`);
+  - id: CS-507
+    name: 金額と日付の表示
+    title: 金額・数量・日付は共通の書式の関数で出す。画面で計算し直さない
+    level: 必須
+    quality: 信頼性
+    why: 画面で計算し直すと小数の桁が落ち、画面と請求書の金額が合わなくなる。計算と端数の扱いはサーバだけで行う。
+    see: 金額の項目に Number・toFixed を使っていないか
+    basis: 画面一覧の「画面の型と共通部品」
+    lang: tsx
+    good: |
+      const price = formatMoney(row.unit_price, { decimals: 2 });
+    bad: |
+      const price = `${Number(row.unit_price).toFixed(0)}円`;
+  - id: CS-509
+    name: 公開の仕方
+    title: 部品と関数は、名前を付けて公開する（export default を使わない）
+    level: 推奨
+    quality: 保守性
+    why: 読み込む側が別の名前を付けられなくなり、名前で検索すると使っている所が全部見つかる。
+    see: export default の利用
+    basis: Google の TypeScript の規約（公開の節）
+    check: {tool: Biome, codes: [style/noDefaultExport]}
+    lang: tsx
+    good: |
+      export function OrderStatusMark() {
+        return null;
+      }
+    bad: |
+      export default function OrderStatusMark() {
+        return null;
+      }
+examples:
+  CS-301:
+    lang: tsx
+    check: {tool: Biome, codes: [format]}
+    see: 保存のときに整え、整っていなければ検査で止める
+    good: |
+      const amount = calculateAmount(unitPrice, 12);
+    bad: |
+      const amount=calculateAmount( unitPrice,
+              12 )
+  CS-701:
+    lang: tsx
+    check: {tool: 仕様との照合}
+    good: |
+      test("UT-104 金額が空なら横線を出す", () => {
+        assert.equal(formatMoney(null), "—");
+      });
+    bad: |
+      test("formatMoney 2", () => {
+        assert.ok(formatMoney(null));
+      });

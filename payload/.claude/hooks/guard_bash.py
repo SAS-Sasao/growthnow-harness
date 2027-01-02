@@ -4,6 +4,7 @@
 import fnmatch
 import itertools
 import json
+import math
 import os
 import pathlib
 import re
@@ -397,7 +398,7 @@ def filled(t: str) -> list[str] | None:
     if re.search(r"[$`]", VARIABLE.sub("", t)):
         return None
     rows = [values(n) for n in names]
-    if any(r is None for r in rows) or len(names) > 3 or any(len(r) > 50 for r in rows):
+    if any(r is None for r in rows) or len(names) > 3 or any(len(r) > 50 for r in rows) or math.prod(map(len, rows)) > 1000:      # 重ねた for は、掛けた数で長くかかる
         return None
     return [VARIABLE.sub(lambda m: pick[m[1] or m[2]], t) for pick in (dict(zip(names, x)) for x in itertools.product(*rows))]
 

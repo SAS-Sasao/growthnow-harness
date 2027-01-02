@@ -9,6 +9,8 @@ name: ci
 # - parts: 作り方の定義（build-definition.yaml）で案件が自分で書いた部品ごとに、道具を入れて組み立て、点検・試験・生成物の作り直しを見る
 #   （tools/stacks/parts.py）。PR では、試験を確定したコミットを取り出し、足した試験が実装の前に赤だったかも走らせて見る。
 #   確定した試験が残っているのに定義から消えた部品も組に入れて落とす。定義の無い案件では「-」の 1 組が、部品が無いことを確かめて合格する
+# - conform: 同じ部品ごとに、適合の試し（tools/stacks/conform.py）を回す。正しい変更が通り、悪い変更を守りが止めるかを、案件の写しの中で見る。
+#   結果は使い回さず、PR ごとに回す。部品の無い案件では「-」の 1 組が合格する
 # - test: 上の全部をまとめる。どれかが失敗・打ち切り・飛ばしなら落ちる（tools/ci_result.py と、その後の道具を使わない段）。組ごとの結果と時間は、実行の頁の要約に出る
 # 目安: どの PR も 12 分以内。超えてきたら要約の表で重い組を見て、tools/ci_shard.py の SECONDS（目安の秒）と SHARDS（組の数）を見直す。
 # test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）。job を足したら test の needs にも足す
@@ -222,8 +224,34 @@ jobs:
           git fetch --no-tags origin "$GITHUB_BASE_REF"
           uv run python tools/stacks/parts.py replay "$PART" --base FETCH_HEAD
 
+  conform:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(vars.CONFORM_MINUTES || '30') }}   # 組み立てか試験の遅い技術は、GitHub の変数 CONFORM_MINUTES（分）で延ばす
+    strategy:
+      fail-fast: false   # 1 つの部品が落ちても、ほかの部品の結果を見る
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      PART: ${{ matrix.part }}
+      MINUTES: ${{ vars.CONFORM_MINUTES || '30' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 入口を main の記録と照らすため
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
+      - run: uv sync --frozen || uv sync
+      - name: 適合の試し（この部品の定義と入口で、守りが効くか）
+        run: |
+          set -euo pipefail
+          base=()
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then git fetch --no-tags origin "$GITHUB_BASE_REF"; base=(--base FETCH_HEAD); fi
+          uv run python tools/stacks/conform.py run "$PART" "${base[@]}" --limit "$(( (MINUTES - 5) * 60 ))"   # job より先に時間切れにし、表を出す（1 件が 5 分を超えると、1 件ごとの行だけが残る）
+
   test:
-    needs: [plan, tools, app, web, parts]
+    needs: [plan, tools, app, web, parts, conform]
     if: always()   # 前の job が落ちても飛ばさず、必ず結果を返す
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -236,7 +264,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
-          LIMITS: '{"plan": 5, "tools": 30, "app": 30, "web": 10, "parts": 30}'   # 上の timeout-minutes と同じ値（時間切れを見分ける）
+          LIMITS: '{"plan": 5, "tools": 30, "app": 30, "web": 10, "parts": 30, "conform": ${{ vars.CONFORM_MINUTES || ''30'' }}}'   # 上の timeout-minutes と同じ値（時間切れを見分ける）
         run: |
           set -euo pipefail
           jobs="$RUNNER_TEMP/jobs.json"
